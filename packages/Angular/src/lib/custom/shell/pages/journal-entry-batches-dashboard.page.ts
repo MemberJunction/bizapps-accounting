@@ -65,7 +65,7 @@ interface BatchListRows {
 @Component({
   standalone: false,
   selector: 'mj-batches-dashboard-page',
-  templateUrl: './accounting-dashboard.html',
+  templateUrl: './batches-dashboard.page.html',
   styleUrls: ['./accounting-dashboard.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -89,6 +89,21 @@ export class JournalEntryBatchesDashboardPageComponent extends AccountingDashboa
   }
   public BreakdownPercent(b: DashboardBreakdown, s: DashboardBreakdownSegment): number {
     return BreakdownPercent(b, s);
+  }
+
+  /** Maps stat card IDs onto built-in @memberjunction/ui-primitives-core icon slugs. */
+  public StatIconName(stat: DashboardStat): string {
+    switch (stat.Id) {
+      case 'awaiting':
+        return 'user';
+      case 'failed':
+      case 'unstamped':
+        return 'alert-triangle';
+      case 'open':
+        return 'activity';
+      default:
+        return 'chart-line';
+    }
   }
 
   ngOnInit(): void {

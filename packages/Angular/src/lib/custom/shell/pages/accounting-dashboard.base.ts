@@ -1,7 +1,26 @@
 import { Directive, ChangeDetectorRef, EventEmitter, Output, inject } from '@angular/core';
 import { RunView, RunViewParams } from '@memberjunction/core';
 import { BaseAngularComponent } from '@memberjunction/ng-base-types';
+import type { PrimitiveTone } from '@memberjunction/ui-primitives-core';
 import { BusinessTimeZoneEngine, FirstDayOfMonth } from '@mj-biz-apps/common-entities';
+import type { MJASummaryFigure } from '../../shared/summary-strip.component';
+
+/** Maps Accounting summary-figure tone values onto standardized MJ UI Primitive tones. */
+export function SummaryToneToPrimitiveTone(tone?: MJASummaryFigure['Tone']): PrimitiveTone {
+  switch (tone) {
+    case 'credit':
+    case 'success':
+      return 'success';
+    case 'warning':
+      return 'warning';
+    case 'danger':
+      return 'error';
+    case 'info':
+      return 'info';
+    default:
+      return 'neutral';
+  }
+}
 
 /** One stat card. `Value` is null while loading so the card can show a placeholder, not a wrong 0. */
 export interface DashboardStat {
