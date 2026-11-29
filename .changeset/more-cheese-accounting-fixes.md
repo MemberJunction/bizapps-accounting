@@ -1,5 +1,5 @@
 ---
-"@mj-biz-apps/accounting-core-entities-server": patch
+"@mj-biz-apps/accounting-core-entities-server": minor
 "@mj-biz-apps/accounting-ng": patch
 ---
 
