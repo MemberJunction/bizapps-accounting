@@ -85,6 +85,7 @@ describe('AccountingPeriodHealthWidget (Tier 1 Contract, Rollup & Hygiene)', () 
 
   it('AC-S1-3: enforces UI primitives composition, RunView simple reads, zero-any, no .Get()/.Set(), no localStorage, no FA-Pro, and semantic CSS tokens', () => {
     const ts = readWidgetFile('accounting-period-health-widget.component.ts');
+    const domTest = readWidgetFile('accounting-period-health-widget.component.dom.test.ts');
     const html = readWidgetFile('accounting-period-health-widget.component.html');
     const css = readWidgetFile('accounting-period-health-widget.component.css');
 
@@ -93,10 +94,12 @@ describe('AccountingPeriodHealthWidget (Tier 1 Contract, Rollup & Hygiene)', () 
     expect(ts).toContain("ResultType: 'simple'");
     expect(ts).toContain("@RegisterClass(BaseDashboardPart, 'AccountingPeriodHealthWidget')");
 
-    expect(ts).not.toMatch(/:\s*any\b|\bas\s+any\b|<any>/);
-    expect(ts).not.toMatch(/\bas\s+unknown\b/);
-    expect(ts).not.toMatch(/\.\s*(Get|Set)\s*\(/);
-    expect(ts).not.toMatch(/\blocalStorage\b|\bsessionStorage\b/);
+    for (const source of [ts, domTest]) {
+      expect(source).not.toMatch(/:\s*any\b|\bas\s+any\b|<any>/);
+      expect(source).not.toMatch(/\bunknown\b/);
+      expect(source).not.toMatch(/\.\s*(Get|Set)\s*\(/);
+      expect(source).not.toMatch(/\blocalStorage\b|\bsessionStorage\b/);
+    }
     expect(ts).not.toMatch(/\bfa-(light|thin|duotone|sharp)\b/);
 
     for (const tag of ['<mj-card', '<mj-surface', '<mj-stat-tile', '<mj-badge', '<mj-row']) {

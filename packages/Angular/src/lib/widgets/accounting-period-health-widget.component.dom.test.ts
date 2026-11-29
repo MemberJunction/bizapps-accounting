@@ -60,12 +60,12 @@ function createWidgetProvider(options: { canReadProfiles?: boolean } = {}): IMet
   } as ReturnType<EntityInfo['GetUserPermisions']>);
 
   const catalog = [profilesInfo, batchesInfo, entriesInfo];
-  return {
+  const provider: Pick<IMetadataProvider, 'CurrentUser' | 'Entities' | 'EntityByName'> = {
     CurrentUser: user,
     Entities: catalog,
     EntityByName: (name: string) => catalog.find((e) => e.Name === name),
-    FindEntityByName: (name: string) => catalog.find((e) => e.Name === name),
-  } as unknown as IMetadataProvider;
+  };
+  return provider as never;
 }
 
 describe('AccountingPeriodHealthWidgetComponent (DOM + ClassFactory)', () => {
