@@ -404,6 +404,20 @@ export class ManualJournalEntryApprovalService {
 
   // ─── Task writes (called inside JournalEntryEntityServer.Save's transaction) ───────────────────
 
+  /**
+   * Vouch for server-chosen approval assignments before saving an approval Task.
+   * Required by bizapps-tasks@6.3 (`TaskAssignmentEntityServer.AuthorizeApprovalAssignment`)
+   * when a non-Owner operator (e.g. a Finance Controller) triggers an approval workflow.
+   */
+  private static vouchForApprovalAssignments(task: { Assignments?: { Items?: ReadonlyArray<object> } }): void {
+    for (const item of task.Assignments?.Items ?? []) {
+      const sanctionable = item as { AuthorizeApprovalAssignment?: () => void };
+      if (typeof sanctionable.AuthorizeApprovalAssignment === 'function') {
+        sanctionable.AuthorizeApprovalAssignment();
+      }
+    }
+  }
+
   /** Raise the approval Task for a saved entry and return its ID. */
   public async RaiseApprovalTask(je: JournalEntryEntityServer, plan: ManualJournalEntryApprovalPlan, contextUser: UserInfo): Promise<string> {
     if (!je.IsSaved || !je.ID) throw new Error('A journal entry must be saved before its approval can be raised.');
@@ -422,7 +436,8 @@ export class ManualJournalEntryApprovalService {
       LinkRecordID: je.ID,
       ApproverPersonEntityID: this.entityId(USER_ENTITY),
       ApproverPersonRecordIDs: plan.ApproverUserIDs,
-    }, contextUser);
+      BeforeSave: (pendingTask) => ManualJournalEntryApprovalService.vouchForApprovalAssignments(pendingTask),
+    }, contextUser, this.provider);
     if (!task?.ID) throw new Error(`Journal entry ${je.EntryNumber}: its approval task was not created.`);
     return task.ID;
   }
@@ -436,11 +451,11 @@ export class ManualJournalEntryApprovalService {
    */
   public async AssertStandaloneLineChangeAllowed(journalEntryId: string, contextUser: UserInfo): Promise<void> {
     if (!isSqlGuid(journalEntryId)) return; // the line's own validation and the FK refuse a bad id
-    const res = await this.viewProvider.RunView<{ EntryNumber: string; Status: string; CompanyID: string; LinkedEntityID: string | null; LinkedRecordID: string | null; ApprovalLevel: string | null }>(
+    const res = await this.viewProvider.RunView<{ EntryNumber: string; EntryTypeID: string; Status: string; CompanyID: string; LinkedEntityID: string | null; LinkedRecordID: string | null; ApprovalLevel: string | null }>(
       {
         EntityName: JE_ENTITY,
         ExtraFilter: `ID=${sqlGuidLiteral(journalEntryId, 'ManualJournalEntryApproval.AssertStandaloneLineChangeAllowed')}`,
-        Fields: ['EntryNumber', 'Status', 'CompanyID', 'LinkedEntityID', 'LinkedRecordID', 'ApprovalLevel'],
+        Fields: ['EntryNumber', 'EntryTypeID', 'Status', 'CompanyID', 'LinkedEntityID', 'LinkedRecordID', 'ApprovalLevel'],
         MaxRows: 1,
         ResultType: 'simple',
         BypassCache: true,
@@ -450,6 +465,7 @@ export class ManualJournalEntryApprovalService {
     if (!res.Success) throw new Error(`Could not check the journal entry this line belongs to: ${res.ErrorMessage ?? 'unknown error'}`);
     const entry = res.Results?.[0];
     if (!entry || entry.Status !== 'Pending' || !IsManualJournalEntry(entry)) return;
+    if (await this.isBatchSummary(entry.EntryTypeID, contextUser)) return;
     if (!entry.ApprovalLevel && !(await this.loadPolicy(entry.CompanyID, contextUser))) return;
     throw new ManualJournalEntryApprovalError(
       `Journal entry ${entry.EntryNumber} is a manual entry that needs approval, so its lines can be changed only by saving the journal entry itself, ` +

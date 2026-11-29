@@ -185,6 +185,28 @@ const BATCH_OVERVIEW_CSS = `
     text-align: center;
     font-style: italic;
 }
+
+.card-metric {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    width: 100%;
+}
+
+.card-metric__label {
+    color: var(--mj-text-muted, #64748b);
+    font-weight: 500;
+}
+
+.card-metric__val {
+    color: var(--mj-text-primary, #0f172a);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
 `;
 
 @Component({

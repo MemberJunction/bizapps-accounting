@@ -181,7 +181,15 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
       LinkRecordID: batchId,
       ApproverPersonEntityID: personEntityId,
       ApproverPersonRecordIDs: [cfoPersonId],
-    }, contextUser);
+      BeforeSave: (pendingTask) => {
+        for (const item of pendingTask.Assignments?.Items ?? []) {
+          const sanctionable = item as { AuthorizeApprovalAssignment?: () => void };
+          if (typeof sanctionable.AuthorizeApprovalAssignment === 'function') {
+            sanctionable.AuthorizeApprovalAssignment();
+          }
+        }
+      },
+    }, contextUser, this.provider);
     // CreateApprovalRequest logs (not throws) on a failed link — verify the link actually persisted,
     // else assertApproved would block the send forever with no recoverable signal. (This read runs
     // on the same provider as the open build transaction, so it sees the uncommitted Task.)

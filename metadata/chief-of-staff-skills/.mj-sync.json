@@ -8,6 +8,10 @@
       "MJ: AI Agent Skills": {
         "entity": "MJ: AI Agent Skills",
         "foreignKey": "SkillID"
+      },
+      "MJ: AI Skill Actions": {
+        "entity": "MJ: AI Skill Actions",
+        "foreignKey": "SkillID"
       }
     }
   }

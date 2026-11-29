@@ -22,6 +22,30 @@
             "ID": "39D8A7FC-A3C5-4725-9DC1-A50086EF6E89"
           }
         }
+      ],
+      "MJ: AI Skill Actions": [
+        {
+          "fields": {
+            "SkillID": "@parent:ID",
+            "ActionID": "@lookup:MJ: Actions.Name=Get Records",
+            "Role": "Tool",
+            "ExposeToModel": true
+          },
+          "primaryKey": {
+            "ID": "A1C03E10-7D24-4B8F-91A2-4E6B8D3F0101"
+          }
+        },
+        {
+          "fields": {
+            "SkillID": "@parent:ID",
+            "ActionID": "@lookup:MJ: Actions.Name=Get Record",
+            "Role": "Tool",
+            "ExposeToModel": true
+          },
+          "primaryKey": {
+            "ID": "A1C03E10-7D24-4B8F-91A2-4E6B8D3F0102"
+          }
+        }
       ]
     },
     "primaryKey": {
