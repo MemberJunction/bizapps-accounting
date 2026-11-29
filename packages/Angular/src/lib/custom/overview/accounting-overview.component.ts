@@ -151,7 +151,7 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                             <span class="mja-card-subtitle">Monthly transaction posting volume across all subledgers</span>
                         </div>
                         <div class="mja-chart-badge">
-                            <strong>{{ KPIs.PendingJournalEntries }}</strong> total entries
+                            <strong>{{ TotalChartEntries }}</strong> total entries
                         </div>
                     </div>
 
@@ -775,6 +775,10 @@ export class AccountingOverviewPageComponent implements OnInit {
             this.IsLoading = false;
             this.cdr.markForCheck();
         }
+    }
+
+    public get TotalChartEntries(): number {
+        return this.MonthlyBars.reduce((sum, bar) => sum + bar.Count, 0);
     }
 
     private computeMonthlyBars(entries: Array<{ EffectiveDate: string }>): void {
