@@ -11,7 +11,8 @@ import {
     JOURNAL_ENTRY_ENTITY,
     JOURNAL_ENTRY_HEADER_SETTING_KEY,
     journalLineTotals,
-    journalStatusChipClass,
+    journalStatusBadgeProps,
+    type StatusBadgeAppearance,
 } from './journal-entry-panel.helpers';
 
 /**
@@ -63,23 +64,43 @@ export class JournalEntryHeaderPanel extends BaseFormPanel<mjBizAppsAccountingJo
     }
 
     public get Title(): string {
-        return this.Record.EntryNumber || 'New journal entry';
+        return this.Record?.EntryNumber || 'New journal entry';
     }
 
-    public get StatusClass(): string {
-        return journalStatusChipClass(this.Record.Status);
+    public get EntryTypeLabel(): string | null {
+        return this.Record?.EntryType ?? null;
+    }
+
+    public get CompanyName(): string | null {
+        return this.Record?.Company ?? null;
+    }
+
+    public get CompanyIDValue(): string | null {
+        return this.Record?.CompanyID ?? null;
+    }
+
+    public get DescriptionText(): string | null {
+        return this.Record?.Description ?? null;
+    }
+
+    public get StatusLabel(): string {
+        return this.Record?.Status || 'Pending';
+    }
+
+    public get StatusBadge(): StatusBadgeAppearance {
+        return journalStatusBadgeProps(this.Record?.Status);
     }
 
     public get IsReversal(): boolean {
-        return this.Record.EntryType === 'Reversal' || !!this.Record.ReversesJournalEntryID;
+        return this.Record?.EntryType === 'Reversal' || !!this.Record?.ReversesJournalEntryID;
     }
 
     public get EffectiveDateLabel(): string {
-        return formatJournalDate(this.Record.EffectiveDate);
+        return formatJournalDate(this.Record?.EffectiveDate);
     }
 
     public get Totals(): { Debits: number; Credits: number } {
-        return journalLineTotals(this.Record.Lines.Items);
+        return journalLineTotals(this.Record?.Lines?.Items ?? []);
     }
 
     public get DebitsLabel(): string {
@@ -103,8 +124,12 @@ export class JournalEntryHeaderPanel extends BaseFormPanel<mjBizAppsAccountingJo
     }
 
     private async loadLines(force = false): Promise<void> {
+        if (!this.Record) {
+            this.LinesReady = true;
+            return;
+        }
         await ensureJournalEntryLines(this.Record, force);
         this.LinesReady = true;
-        this.FormComponent.cdr.detectChanges();
+        this.FormComponent?.cdr?.detectChanges();
     }
 }

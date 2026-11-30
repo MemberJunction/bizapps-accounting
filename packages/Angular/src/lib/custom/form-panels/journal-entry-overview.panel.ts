@@ -5,11 +5,14 @@ import { BaseFormPanel } from '@memberjunction/ng-base-forms';
 import { NavigationService } from '@memberjunction/ng-shared';
 import type { mjBizAppsAccountingJournalEntryEntity } from '@mj-biz-apps/accounting-entities';
 import { UserCanOperateJournalEntryBatches } from '@mj-biz-apps/accounting-engine-base';
-import { awaitsApproval } from '../shared/je-rules';
+import { awaitsApproval, isBalanced } from '../shared/je-rules';
 import {
     formatJournalTimestamp,
     JOURNAL_ENTRY_BATCH_ENTITY,
     JOURNAL_ENTRY_ENTITY,
+    journalLineTotals,
+    journalStatusBadgeProps,
+    type StatusBadgeAppearance,
 } from './journal-entry-panel.helpers';
 
 interface TimelineStep {
@@ -55,7 +58,7 @@ export class JournalEntryOverviewPanel extends BaseFormPanel<mjBizAppsAccounting
     private navService = inject(NavigationService, { optional: true });
 
     public get Timeline(): TimelineStep[] {
-        const status = this.Record.Status ?? 'Pending';
+        const status = this.Record?.Status ?? 'Pending';
         const reached = STATUS_ORDER[status] ?? 0;
         return [
             { Key: 'Pending', Label: 'Pending', Icon: 'fa-solid fa-pen', Done: reached >= 0, Current: status === 'Pending' },
@@ -64,21 +67,34 @@ export class JournalEntryOverviewPanel extends BaseFormPanel<mjBizAppsAccounting
         ];
     }
 
+    public get StatusLabel(): string {
+        return this.Record?.Status || 'Pending';
+    }
+
+    public get StatusBadge(): StatusBadgeAppearance {
+        return journalStatusBadgeProps(this.Record?.Status);
+    }
+
+    public get Balanced(): boolean {
+        const totals = journalLineTotals(this.Record?.Lines?.Items ?? []);
+        return isBalanced(totals.Debits, totals.Credits);
+    }
+
     public get AwaitsReview(): boolean {
-        return awaitsApproval(this.Record);
+        return this.Record ? awaitsApproval(this.Record) : false;
     }
 
     public get PostedAtLabel(): string {
         // GLPostedAt is a DATETIMEOFFSET (a true timestamp), not a DATE column, so it stays on
         // local-parts formatting — see `formatJournalTimestamp`'s doc comment.
-        return formatJournalTimestamp(this.Record.GLPostedAt);
+        return formatJournalTimestamp(this.Record?.GLPostedAt);
     }
 
     public OpenBatch(): void {
-        if (!this.Record.JournalEntryBatchID) {
+        if (!this.Record?.JournalEntryBatchID) {
             return;
         }
-        this.FormComponent.OnFormNavigate({
+        this.FormComponent?.OnFormNavigate({
             Kind: 'record',
             EntityName: JOURNAL_ENTRY_BATCH_ENTITY,
             PrimaryKey: CompositeKey.FromID(this.Record.JournalEntryBatchID),
