@@ -173,4 +173,27 @@ describe('CompanyAccountingOverviewPanel (DOM + ClassFactory + ui-primitives-cor
         const alertEl = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
         expect(alertEl?.textContent).toContain('Query failed in LoadBatches');
     });
+
+    it('logs via LogError and renders error state when RunView throws (AC-3)', async () => {
+        vi.spyOn(RunView.prototype, 'RunView').mockRejectedValue(new Error('Network drop in LoadBatches'));
+
+        const provider = new AuthenticatedPanelTestProvider(
+            [buildPanelEntityInfo(COMPANY_ENTITY, ['ID', 'Name'])],
+            createPanelTestUser(),
+        );
+        const company = await provider.GetEntityObject<MJCompanyEntity>(COMPANY_ENTITY);
+        company.NewRecord();
+        company.ID = COMPANY_ID;
+
+        const fixture = TestBed.createComponent(CompanyAccountingOverviewComponent);
+        fixture.componentRef.setInput('Record', company);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.IsLoading).toBe(false);
+        expect(LogError).toHaveBeenCalledWith(expect.stringContaining('CompanyAccountingOverviewComponent.LoadBatches failed'));
+        const alertEl = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
+        expect(alertEl?.textContent).toContain('Network drop in LoadBatches');
+    });
 });

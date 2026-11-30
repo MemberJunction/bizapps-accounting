@@ -149,4 +149,33 @@ describe('JournalEntryBatchOverviewPanel (DOM + ClassFactory + ui-primitives-cor
         const alertEl = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
         expect(alertEl?.textContent).toContain('Network timeout loading members');
     });
+
+    it('logs via LogError and renders error state when RunView returns Success:false (AC-3)', async () => {
+        vi.spyOn(RunView.prototype, 'RunView').mockResolvedValue({
+            Success: false,
+            Results: [],
+            RowCount: 0,
+            TotalRowCount: 0,
+            ExecutionTime: 1,
+            ErrorMessage: 'Permission denied loading members',
+        });
+        const provider = new AuthenticatedPanelTestProvider(
+            [buildPanelEntityInfo(BATCH_ENTITY, ['ID', 'JournalEntryBatchNumber', 'Status', 'TargetSystem', 'TotalEntries', 'TotalDebits'])],
+            createPanelTestUser(),
+        );
+        const batch = await provider.GetEntityObject<mjBizAppsAccountingJournalEntryBatchEntity>(BATCH_ENTITY);
+        batch.NewRecord();
+        batch.ID = BATCH_ID;
+
+        const fixture = TestBed.createComponent(JournalEntryBatchOverviewComponent);
+        fixture.componentRef.setInput('Record', batch);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.IsLoading).toBe(false);
+        expect(LogError).toHaveBeenCalledWith(expect.stringContaining('JournalEntryBatchOverviewComponent.LoadMembers failed'));
+        const alertEl = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
+        expect(alertEl?.textContent).toContain('Permission denied loading members');
+    });
 });

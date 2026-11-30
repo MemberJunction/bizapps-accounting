@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { LogError } from '@memberjunction/core';
 import { MJGlobal } from '@memberjunction/global';
 import { BaseFormPanel } from '@memberjunction/ng-base-forms';
 import { MJCompanyEntity, UserInfoEngine } from '@memberjunction/core-entities';
@@ -13,7 +14,16 @@ import {
     createPanelTestUser,
     createTestHostFormComponent,
     installTypedPanelProvider,
+    UnauthenticatedPanelTestProvider,
 } from '../../../__tests__/support/form-panel-test-stubs';
+
+vi.mock('@memberjunction/core', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@memberjunction/core')>();
+    return {
+        ...actual,
+        LogError: vi.fn(),
+    };
+});
 
 const COMPANY_ENTITY = 'MJ: Companies';
 const COMPANY_ID = '11111111-1111-4111-8111-111111111111';
@@ -22,6 +32,7 @@ describe('CompanyAccountingHeaderPanel (DOM + ClassFactory + ui-primitives-core)
     beforeEach(async () => {
         LoadJournalEntryFormPanels();
         void CompanyAccountingHeaderPanel;
+        vi.mocked(LogError).mockClear();
 
         const provider = new AuthenticatedPanelTestProvider(
             [buildPanelEntityInfo(COMPANY_ENTITY, ['ID', 'Name'])],
@@ -100,5 +111,65 @@ describe('CompanyAccountingHeaderPanel (DOM + ClassFactory + ui-primitives-core)
         const labels = Array.from(el.querySelectorAll('mj-metric .mj-metric-label')).map((n) => n.textContent?.trim());
         expect(labels).toEqual(['Legal Structure', 'Currency', 'Operating Timezone', 'Fiscal Year Start']);
         expect(el.textContent).toContain('International Cheese Federation');
+    });
+
+    it('skips AccountingEngineBase.Config when CurrentUser is missing or Company ID is invalid (AC-4)', async () => {
+        const configSpy = vi.mocked(AccountingEngineBase.Instance.Config);
+        configSpy.mockClear();
+
+        const unauthProvider = new UnauthenticatedPanelTestProvider([
+            buildPanelEntityInfo(COMPANY_ENTITY, ['ID', 'Name']),
+        ]);
+        installTypedPanelProvider(unauthProvider);
+
+        const company1 = await unauthProvider.GetEntityObject<MJCompanyEntity>(COMPANY_ENTITY);
+        company1.NewRecord();
+        company1.ID = COMPANY_ID;
+
+        const fixture1 = TestBed.createComponent(CompanyAccountingHeaderPanel);
+        fixture1.componentRef.setInput('Record', company1);
+        fixture1.componentRef.setInput('FormComponent', createTestHostFormComponent());
+        fixture1.detectChanges();
+        await fixture1.whenStable();
+        expect(configSpy).not.toHaveBeenCalled();
+
+        const authProvider = new AuthenticatedPanelTestProvider(
+            [buildPanelEntityInfo(COMPANY_ENTITY, ['ID', 'Name'])],
+            createPanelTestUser(),
+        );
+        installTypedPanelProvider(authProvider);
+
+        const company2 = await authProvider.GetEntityObject<MJCompanyEntity>(COMPANY_ENTITY);
+        company2.NewRecord();
+        company2.ID = 'invalid-company-uuid';
+
+        const fixture2 = TestBed.createComponent(CompanyAccountingHeaderPanel);
+        fixture2.componentRef.setInput('Record', company2);
+        fixture2.componentRef.setInput('FormComponent', createTestHostFormComponent());
+        fixture2.detectChanges();
+        await fixture2.whenStable();
+        expect(configSpy).not.toHaveBeenCalled();
+    });
+
+    it('logs via LogError when AccountingEngineBase.Config throws (AC-3)', async () => {
+        vi.mocked(AccountingEngineBase.Instance.Config).mockRejectedValueOnce(new Error('Engine config failure'));
+
+        const authProvider = new AuthenticatedPanelTestProvider(
+            [buildPanelEntityInfo(COMPANY_ENTITY, ['ID', 'Name'])],
+            createPanelTestUser(),
+        );
+        installTypedPanelProvider(authProvider);
+
+        const company = await authProvider.GetEntityObject<MJCompanyEntity>(COMPANY_ENTITY);
+        company.NewRecord();
+        company.ID = COMPANY_ID;
+
+        const fixture = TestBed.createComponent(CompanyAccountingHeaderPanel);
+        fixture.componentRef.setInput('Record', company);
+        fixture.componentRef.setInput('FormComponent', createTestHostFormComponent());
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(LogError).toHaveBeenCalledWith(expect.stringContaining('CompanyAccountingHeaderPanel.LoadProfile failed'));
     });
 });

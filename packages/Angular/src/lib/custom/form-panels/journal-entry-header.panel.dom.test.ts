@@ -131,6 +131,32 @@ describe('JournalEntryHeaderPanel (DOM + ClassFactory + Balance Badge + Fail-Clo
         expect(badge?.getAttribute('style')).toContain('--mj-tone-success-');
     });
 
+    it('transitions from neutral Loading to Balanced only after zero-line RunView resolves (AC-2)', async () => {
+        let resolveLines!: (value: RunViewResult<JournalLineAmountRow>) => void;
+        const pendingPromise = new Promise<RunViewResult<JournalLineAmountRow>>((resolve) => {
+            resolveLines = resolve;
+        });
+        vi.spyOn(RunView.prototype, 'RunView').mockReturnValue(pendingPromise);
+
+        const je = await savedJournalEntry(authProvider);
+        const fixture = TestBed.createComponent(JournalEntryHeaderPanel);
+        fixture.componentRef.setInput('Record', je);
+        fixture.componentRef.setInput('FormComponent', createTestHostFormComponent());
+        fixture.detectChanges();
+
+        const badge = (fixture.nativeElement as HTMLElement).querySelector('mj-badge.mja-je-balance-badge');
+        expect(fixture.componentInstance.LinesReady).toBe(false);
+        expect(badge?.textContent?.trim()).toBe('Loading');
+
+        resolveLines(viewResult<JournalLineAmountRow>([]));
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.LinesReady).toBe(true);
+        expect(badge?.textContent?.trim()).toBe('Balanced');
+        expect(badge?.getAttribute('style')).toContain('--mj-tone-success-');
+    });
+
     it('renders Unbalanced when loaded debits and credits differ', async () => {
         vi.spyOn(RunView.prototype, 'RunView').mockResolvedValue(viewResult<JournalLineAmountRow>([
             { ID: 'l-1', DebitAmount: 250, CreditAmount: null },
