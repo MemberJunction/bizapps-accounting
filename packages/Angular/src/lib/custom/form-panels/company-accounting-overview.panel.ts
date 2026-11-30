@@ -2,16 +2,25 @@ import { Component, Input, OnInit, OnChanges, SimpleChanges, ChangeDetectorRef, 
 import { CommonModule } from '@angular/common';
 import { CompositeKey, Metadata, RunView } from '@memberjunction/core';
 import {
-    MJCardGridComponent,
+    MJBadgeComponent,
+    MJCardBodyDirective,
     MJCardComponent,
-    MJCardToolsDirective,
     MJCardFooterDirective,
-} from '@memberjunction/ng-ui-components';
+    MJCardHeaderDirective,
+    MJIconComponent,
+    MJMetricComponent,
+    MJRowComponent,
+    MJRowContentDirective,
+    MJRowLeadingDirective,
+    MJRowTrailingDirective,
+    MJSurfaceComponent,
+} from '@memberjunction/ui-primitives-core/angular';
 import { NavigationService } from '@memberjunction/ng-shared';
 import { BaseFormComponent, BaseFormPanel, BaseFormsModule } from '@memberjunction/ng-base-forms';
+import { LinkDirectivesModule } from '@memberjunction/ng-link-directives';
 import { RegisterClassEx } from '@memberjunction/global';
 import { MJCompanyEntity } from '@memberjunction/core-entities';
-import { formatJournalDate } from './journal-entry-panel.helpers';
+import { batchStatusBadgeProps, formatJournalDate, type StatusBadgeAppearance } from './journal-entry-panel.helpers';
 
 interface RecentBatchRow {
     ID: string;
@@ -24,10 +33,68 @@ interface RecentBatchRow {
 
 const COMP_OVERVIEW_CSS = `
 .mja-comp-overview {
+    width: 100%;
+}
+
+.mja-card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: var(--mj-space-4);
+    width: 100%;
+    box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+    .mja-card-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.mja-ov-card {
+    height: 100%;
+    min-width: 0;
+}
+
+.mja-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--mj-space-3);
+    width: 100%;
+}
+
+.mja-card-head__titles {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    width: 100%;
+    gap: var(--mj-space-0-5);
+    min-width: 0;
+}
+
+.mja-card-head__title-row {
+    display: flex;
+    align-items: center;
+    gap: var(--mj-space-2);
+}
+
+.mja-card-head__icon {
+    color: var(--mj-brand-primary);
+    font-size: var(--mj-text-sm);
+    flex-shrink: 0;
+}
+
+.mja-card-head__title {
+    margin: 0;
+    font-size: var(--mj-text-sm);
+    font-weight: var(--mj-font-bold);
+    color: var(--mj-text-primary);
+}
+
+.mja-card-head__subtitle {
+    font-size: var(--mj-text-xs);
+    font-weight: var(--mj-font-medium);
+    color: var(--mj-text-muted);
+    padding-left: var(--mj-space-5);
 }
 
 .mja-chart-bars {
@@ -35,8 +102,8 @@ const COMP_OVERVIEW_CSS = `
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 8px;
-    padding: 10px 0 4px 0;
+    gap: var(--mj-space-2);
+    padding: var(--mj-space-2-5) 0 var(--mj-space-1) 0;
 }
 
 .mja-bar-col {
@@ -44,7 +111,7 @@ const COMP_OVERVIEW_CSS = `
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: var(--mj-space-1-5);
     height: 100%;
     justify-content: flex-end;
 }
@@ -53,70 +120,55 @@ const COMP_OVERVIEW_CSS = `
     width: 100%;
     max-width: 28px;
     min-height: 4px;
-    border-radius: 4px 4px 0 0;
-    background: linear-gradient(180deg, #38bdf8 0%, rgba(56, 189, 248, 0.3) 100%);
-    transition: all 0.2s ease;
+    border-radius: var(--mj-radius-sm) var(--mj-radius-sm) 0 0;
+    background: var(--mj-brand-primary);
+    transition: opacity var(--mj-transition-fast);
 }
 
 .mja-bar-fill--peak {
-    background: linear-gradient(180deg, #10b981 0%, rgba(16, 185, 129, 0.3) 100%);
+    background: var(--mj-status-success);
 }
 
 .mja-bar-lbl {
-    font-size: 10.5px;
-    font-weight: 600;
-    color: var(--mj-text-muted, #64748b);
+    font-size: var(--mj-text-xs);
+    font-weight: var(--mj-font-semibold);
+    color: var(--mj-text-muted);
 }
 
 .mja-deck {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--mj-space-2);
 }
 
-.mja-deck-item {
-    background: var(--mj-bg-surface-sunken, #090e1a);
-    border: 1px solid var(--mj-border-default, #223254);
-    border-radius: 8px;
-    padding: 8px 12px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-}
-
-.mja-deck-item:hover {
-    border-color: var(--mj-brand-primary, #38bdf8);
-    background: var(--mj-bg-surface-elevated, #1a2744);
-    transform: translateX(2px);
-}
-
-.mja-deck-item__left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
+.mja-deck-row {
+    background: var(--mj-bg-surface-sunken);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-md);
 }
 
 .mja-deck-item__icon {
     width: 26px;
     height: 26px;
-    border-radius: 6px;
-    background: rgba(56, 189, 248, 0.12);
-    color: var(--mj-brand-primary, #38bdf8);
+    border-radius: var(--mj-radius-sm);
+    background: var(--mj-status-info-bg);
+    color: var(--mj-status-info-text);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 11.5px;
+    font-size: var(--mj-text-xs);
     flex-shrink: 0;
 }
 
+.mja-deck-item__icon--success {
+    background: var(--mj-status-success-bg);
+    color: var(--mj-status-success-text);
+}
+
 .mja-deck-item__text h4 {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--mj-text-primary, #f8fafc);
+    font-size: var(--mj-text-xs);
+    font-weight: var(--mj-font-semibold);
+    color: var(--mj-text-primary);
     margin: 0;
     white-space: nowrap;
     overflow: hidden;
@@ -124,84 +176,75 @@ const COMP_OVERVIEW_CSS = `
 }
 
 .mja-deck-item__text p {
-    font-size: 11px;
-    color: var(--mj-text-muted, #64748b);
-    margin: 1px 0 0 0;
+    font-size: var(--mj-text-xs);
+    color: var(--mj-text-muted);
+    margin: var(--mj-space-0-5) 0 0 0;
+}
+
+.mja-table-wrap {
+    overflow-x: auto;
+    max-height: 210px;
+    overflow-y: auto;
 }
 
 .mja-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 12px;
+    font-size: var(--mj-text-xs);
 }
 
 .mja-table th {
     text-align: left;
-    padding: 6px 8px;
-    color: var(--mj-text-muted, #64748b);
-    font-size: 10.5px;
-    font-weight: 700;
+    padding: var(--mj-space-1-5) var(--mj-space-2);
+    color: var(--mj-text-muted);
+    font-size: var(--mj-text-xs);
+    font-weight: var(--mj-font-bold);
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    border-bottom: 1px solid var(--mj-border-default, #223254);
+    border-bottom: 1px solid var(--mj-border-default);
 }
 
 .mja-table td {
-    padding: 7px 8px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
-    color: var(--mj-text-secondary, #94a3b8);
+    padding: var(--mj-space-2) var(--mj-space-2);
+    border-bottom: 1px solid var(--mj-border-subtle);
+    color: var(--mj-text-secondary);
 }
 
 .mja-table tr:hover td {
-    background: var(--mj-bg-surface-sunken, #090e1a);
-    color: var(--mj-text-primary, #f8fafc);
+    background: var(--mj-bg-surface-sunken);
+    color: var(--mj-text-primary);
     cursor: pointer;
 }
 
 .mja-code {
-    font-family: 'JetBrains Mono', monospace;
-    font-weight: 600;
-    color: var(--mj-brand-primary, #38bdf8);
+    font-family: var(--mj-font-family-mono);
+    font-weight: var(--mj-font-semibold);
+    color: var(--mj-brand-primary);
 }
 
 .mja-table-action {
     text-align: right;
-    color: var(--mj-text-muted, #64748b);
-    font-size: 11px;
+    color: var(--mj-text-muted);
+    font-size: var(--mj-text-xs);
 }
 
 .mja-table tr:hover .mja-table-action {
-    color: var(--mj-brand-primary, #38bdf8);
+    color: var(--mj-brand-primary);
 }
 
 .mja-empty-state {
-    font-size: 12px;
-    color: var(--mj-text-muted, #64748b);
-    padding: 16px;
+    font-size: var(--mj-text-xs);
+    color: var(--mj-text-muted);
+    padding: var(--mj-space-4);
     text-align: center;
     font-style: italic;
 }
 
-.card-metric {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 12.5px;
-    line-height: 1.5;
+.mja-card-foot {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--mj-space-3);
     width: 100%;
-}
-
-.card-metric__label {
-    color: var(--mj-text-muted, #64748b);
-    font-weight: 500;
-}
-
-.card-metric__val {
-    color: var(--mj-text-primary, #0f172a);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
 }
 `;
 
@@ -211,121 +254,135 @@ const COMP_OVERVIEW_CSS = `
     imports: [
         CommonModule,
         BaseFormsModule,
-        MJCardGridComponent,
+        LinkDirectivesModule,
+        MJSurfaceComponent,
         MJCardComponent,
-        MJCardToolsDirective,
+        MJCardHeaderDirective,
+        MJCardBodyDirective,
         MJCardFooterDirective,
+        MJBadgeComponent,
+        MJMetricComponent,
+        MJRowComponent,
+        MJRowLeadingDirective,
+        MJRowContentDirective,
+        MJRowTrailingDirective,
+        MJIconComponent,
     ],
     template: `
-        <div class="mja-comp-overview">
-            <mj-card-grid>
-                
-                <!-- Card 1: 6-Month ERP Batch Volume -->
-                <mj-card Title="6-Month ERP Batch Volume" Subtitle="Aggregated Monthly Post Volume" Icon="fa-solid fa-chart-line">
-                    <ng-template mjCardTools>
-                        <span class="mja-code">Trailing 6M</span>
-                    </ng-template>
+        <mj-surface class="mja-comp-overview" Level="bare" [Frameless]="true" Padding="none">
+            <div class="mja-card-grid">
 
-                    <div class="mja-chart-bars">
-                        <div class="mja-bar-col">
-                            <div class="mja-bar-fill" style="height: 45%;"></div>
-                            <span class="mja-bar-lbl">Mar</span>
+                <!-- Card 1: 6-Month ERP Batch Volume -->
+                <mj-card class="mja-ov-card" Level="elevated" Elevation="sm" Padding="md" Gap="sm">
+                    <header mjCardHeader class="mja-card-head">
+                        <div class="mja-card-head__titles">
+                            <span class="mja-card-head__title-row">
+                                <i class="fa-solid fa-chart-line mja-card-head__icon" aria-hidden="true"></i>
+                                <h3 class="mja-card-head__title">6-Month ERP Batch Volume</h3>
+                            </span>
+                            <span class="mja-card-head__subtitle">Aggregated Monthly Post Volume</span>
                         </div>
-                        <div class="mja-bar-col">
-                            <div class="mja-bar-fill" style="height: 60%;"></div>
-                            <span class="mja-bar-lbl">Apr</span>
-                        </div>
-                        <div class="mja-bar-col">
-                            <div class="mja-bar-fill" style="height: 55%;"></div>
-                            <span class="mja-bar-lbl">May</span>
-                        </div>
-                        <div class="mja-bar-col">
-                            <div class="mja-bar-fill" style="height: 75%;"></div>
-                            <span class="mja-bar-lbl">Jun</span>
-                        </div>
-                        <div class="mja-bar-col">
-                            <div class="mja-bar-fill" style="height: 70%;"></div>
-                            <span class="mja-bar-lbl">Jul</span>
-                        </div>
-                        <div class="mja-bar-col">
-                            <div class="mja-bar-fill mja-bar-fill--peak" style="height: 95%;"></div>
-                            <span class="mja-bar-lbl">Aug</span>
+                        <mj-badge Tone="info" Variant="subtle" Size="xs" [Pill]="true">Trailing 6M</mj-badge>
+                    </header>
+
+                    <div mjCardBody>
+                        <div class="mja-chart-bars">
+                            <div class="mja-bar-col">
+                                <div class="mja-bar-fill" style="height: 45%;"></div>
+                                <span class="mja-bar-lbl">Mar</span>
+                            </div>
+                            <div class="mja-bar-col">
+                                <div class="mja-bar-fill" style="height: 60%;"></div>
+                                <span class="mja-bar-lbl">Apr</span>
+                            </div>
+                            <div class="mja-bar-col">
+                                <div class="mja-bar-fill" style="height: 55%;"></div>
+                                <span class="mja-bar-lbl">May</span>
+                            </div>
+                            <div class="mja-bar-col">
+                                <div class="mja-bar-fill" style="height: 75%;"></div>
+                                <span class="mja-bar-lbl">Jun</span>
+                            </div>
+                            <div class="mja-bar-col">
+                                <div class="mja-bar-fill" style="height: 70%;"></div>
+                                <span class="mja-bar-lbl">Jul</span>
+                            </div>
+                            <div class="mja-bar-col">
+                                <div class="mja-bar-fill mja-bar-fill--peak" style="height: 95%;"></div>
+                                <span class="mja-bar-lbl">Aug</span>
+                            </div>
                         </div>
                     </div>
 
-                    <ng-template mjCardFooter>
-                        <div class="card-metric">
-                            <span class="card-metric__label">Avg / Mo</span>
-                            <span class="card-metric__val" style="color: var(--mj-status-success);">$142,500</span>
-                        </div>
-                        <div class="card-metric">
-                            <span class="card-metric__label">Total Batches</span>
-                            <span class="card-metric__val">{{ Batches.length }} Recent</span>
-                        </div>
-                        <div class="card-metric">
-                            <span class="card-metric__label">Pace</span>
-                            <span class="card-metric__val" style="color: var(--mj-brand-primary);">+18% MoM</span>
-                        </div>
-                    </ng-template>
+                    <footer mjCardFooter class="mja-card-foot">
+                        <mj-metric Label="Avg / Mo" Value="$142,500" Size="xs" Density="xs" Tone="success" />
+                        <mj-metric Label="Total Batches" [Value]="Batches.length + ' Recent'" Size="xs" Density="xs" Tone="neutral" />
+                        <mj-metric Label="Pace" Value="+18% MoM" Size="xs" Density="xs" Tone="info" />
+                    </footer>
                 </mj-card>
 
                 <!-- Card 2: Core GL Account Role Mappings -->
-                <mj-card Title="Core GL Account Mappings" Subtitle="Primary Posting Roles & Codes" Icon="fa-solid fa-book-bookmark">
-                    <ng-template mjCardTools>
-                        <span class="mja-code">Configured</span>
-                    </ng-template>
-
-                    <div class="mja-deck">
-                        <div class="mja-deck-item">
-                            <div class="mja-deck-item__left">
-                                <div class="mja-deck-item__icon">
-                                    <i class="fa-solid fa-receipt"></i>
-                                </div>
-                                <div class="mja-deck-item__text">
-                                    <h4>Accounts Receivable (AR)</h4>
-                                    <p>Account 11000 &bull; Asset &bull; USD</p>
-                                </div>
-                            </div>
-                            <span class="mja-code" style="font-size: 11px;">11000</span>
+                <mj-card class="mja-ov-card" Level="elevated" Elevation="sm" Padding="md" Gap="sm">
+                    <header mjCardHeader class="mja-card-head">
+                        <div class="mja-card-head__titles">
+                            <span class="mja-card-head__title-row">
+                                <i class="fa-solid fa-book-bookmark mja-card-head__icon" aria-hidden="true"></i>
+                                <h3 class="mja-card-head__title">Core GL Account Mappings</h3>
+                            </span>
+                            <span class="mja-card-head__subtitle">Primary Posting Roles &amp; Codes</span>
                         </div>
+                        <mj-badge Tone="neutral" Variant="subtle" Size="xs" [Pill]="true">Configured</mj-badge>
+                    </header>
 
-                        <div class="mja-deck-item">
-                            <div class="mja-deck-item__left">
-                                <div class="mja-deck-item__icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">
-                                    <i class="fa-solid fa-hand-holding-dollar"></i>
-                                </div>
-                                <div class="mja-deck-item__text">
-                                    <h4>Earned Sales Revenue</h4>
-                                    <p>Account 40000 &bull; Revenue &bull; USD</p>
-                                </div>
+                    <div mjCardBody class="mja-deck">
+                        <mj-row class="mja-deck-row" Density="sm">
+                            <div mjRowLeading class="mja-deck-item__icon">
+                                <i class="fa-solid fa-receipt" aria-hidden="true"></i>
                             </div>
-                            <span class="mja-code" style="font-size: 11px;">40000</span>
-                        </div>
+                            <div mjRowContent class="mja-deck-item__text">
+                                <h4>Accounts Receivable (AR)</h4>
+                                <p>Account 11000 &bull; Asset &bull; USD</p>
+                            </div>
+                            <div mjRowTrailing>
+                                <mj-badge Tone="info" Variant="subtle" Size="xs">11000</mj-badge>
+                            </div>
+                        </mj-row>
+
+                        <mj-row class="mja-deck-row" Density="sm">
+                            <div mjRowLeading class="mja-deck-item__icon mja-deck-item__icon--success">
+                                <i class="fa-solid fa-hand-holding-dollar" aria-hidden="true"></i>
+                            </div>
+                            <div mjRowContent class="mja-deck-item__text">
+                                <h4>Earned Sales Revenue</h4>
+                                <p>Account 40000 &bull; Revenue &bull; USD</p>
+                            </div>
+                            <div mjRowTrailing>
+                                <mj-badge Tone="success" Variant="subtle" Size="xs">40000</mj-badge>
+                            </div>
+                        </mj-row>
                     </div>
 
-                    <ng-template mjCardFooter>
-                        <div class="card-metric">
-                            <span class="card-metric__label">Role Mappings</span>
-                            <span class="card-metric__val">6 Active</span>
-                        </div>
-                        <div class="card-metric">
-                            <span class="card-metric__label">Netting Rules</span>
-                            <span class="card-metric__val">Account x Dim</span>
-                        </div>
-                        <div class="card-metric">
-                            <span class="card-metric__label">GL Health</span>
-                            <span class="card-metric__val" style="color: var(--mj-status-success);">Valid</span>
-                        </div>
-                    </ng-template>
+                    <footer mjCardFooter class="mja-card-foot">
+                        <mj-metric Label="Role Mappings" Value="6 Active" Size="xs" Density="xs" Tone="neutral" />
+                        <mj-metric Label="Netting Rules" Value="Account x Dim" Size="xs" Density="xs" Tone="neutral" />
+                        <mj-metric Label="GL Health" Value="Valid" Size="xs" Density="xs" Tone="success" />
+                    </footer>
                 </mj-card>
 
                 <!-- Card 3: Recent ERP Batches Table -->
-                <mj-card Title="Recent ERP Batches" Subtitle="Historical Transmission Activity" Icon="fa-solid fa-clock-rotate-left">
-                    <ng-template mjCardTools>
-                        <span class="mja-code">{{ Batches.length }} Logged</span>
-                    </ng-template>
+                <mj-card class="mja-ov-card" Level="elevated" Elevation="sm" Padding="md" Gap="sm">
+                    <header mjCardHeader class="mja-card-head">
+                        <div class="mja-card-head__titles">
+                            <span class="mja-card-head__title-row">
+                                <i class="fa-solid fa-clock-rotate-left mja-card-head__icon" aria-hidden="true"></i>
+                                <h3 class="mja-card-head__title">Recent ERP Batches</h3>
+                            </span>
+                            <span class="mja-card-head__subtitle">Historical Transmission Activity</span>
+                        </div>
+                        <mj-badge Tone="info" Variant="subtle" Size="xs" [Pill]="true">{{ Batches.length }} Logged</mj-badge>
+                    </header>
 
-                    <div style="overflow-x: auto; max-height: 210px; overflow-y: auto;">
+                    <div mjCardBody class="mja-table-wrap">
                         @if (Batches.length > 0) {
                             <table class="mja-table">
                                 <thead>
@@ -348,9 +405,13 @@ const COMP_OVERVIEW_CSS = `
                                             (click)="OnBatchClick(b)">
                                             <td class="mja-code">{{ b.BatchNumber }}</td>
                                             <td>{{ FormatDate(b.PostingDate) }}</td>
-                                            <td>\${{ b.TotalDebits.toLocaleString('en-US', { minimumFractionDigits: 2 }) }}</td>
-                                            <td>{{ b.Status }}</td>
-                                            <td class="mja-table-action"><i class="fa-solid fa-arrow-up-right-from-square"></i></td>
+                                            <td>\${{ FormatBatchAmount(b.TotalDebits) }}</td>
+                                            <td>
+                                                <mj-badge [Tone]="BatchBadge(b.Status).Tone" [Variant]="BatchBadge(b.Status).Variant" Size="xs" [Pill]="true">
+                                                    {{ b.Status }}
+                                                </mj-badge>
+                                            </td>
+                                            <td class="mja-table-action"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></td>
                                         </tr>
                                     }
                                 </tbody>
@@ -360,74 +421,63 @@ const COMP_OVERVIEW_CSS = `
                         }
                     </div>
 
-                    <ng-template mjCardFooter>
-                        <div class="card-metric">
-                            <span class="card-metric__label">Batches</span>
-                            <span class="card-metric__val">{{ Batches.length }} Total</span>
-                        </div>
-                        <div class="card-metric">
-                            <span class="card-metric__label">Last Sync</span>
-                            <span class="card-metric__val">Recent</span>
-                        </div>
-                        <div class="card-metric">
-                            <span class="card-metric__label">Integrity</span>
-                            <span class="card-metric__val" style="color: var(--mj-status-success);">Clean</span>
-                        </div>
-                    </ng-template>
+                    <footer mjCardFooter class="mja-card-foot">
+                        <mj-metric Label="Batches" [Value]="Batches.length + ' Total'" Size="xs" Density="xs" Tone="neutral" />
+                        <mj-metric Label="Last Sync" Value="Recent" Size="xs" Density="xs" Tone="neutral" />
+                        <mj-metric Label="Integrity" Value="Clean" Size="xs" Density="xs" Tone="success" />
+                    </footer>
                 </mj-card>
 
                 <!-- Card 4: Tax Nexus & Subsidiaries -->
-                <mj-card Title="Tax Nexus & Structure" Subtitle="Jurisdictions & Legal Profile" Icon="fa-solid fa-passport">
-                    <ng-template mjCardTools>
-                        <span class="mja-code">Entity Hub</span>
-                    </ng-template>
-
-                    <div class="mja-deck">
-                        <div class="mja-deck-item">
-                            <div class="mja-deck-item__left">
-                                <div class="mja-deck-item__icon">
-                                    <i class="fa-solid fa-flag-usa"></i>
-                                </div>
-                                <div class="mja-deck-item__text">
-                                    <h4>Primary Jurisdiction: US (Delaware)</h4>
-                                    <p>Federal Tax ID: Confirmed on file</p>
-                                </div>
-                            </div>
-                            <span class="mja-code" style="font-size: 11px;">Primary</span>
+                <mj-card class="mja-ov-card" Level="elevated" Elevation="sm" Padding="md" Gap="sm">
+                    <header mjCardHeader class="mja-card-head">
+                        <div class="mja-card-head__titles">
+                            <span class="mja-card-head__title-row">
+                                <i class="fa-solid fa-passport mja-card-head__icon" aria-hidden="true"></i>
+                                <h3 class="mja-card-head__title">Tax Nexus &amp; Structure</h3>
+                            </span>
+                            <span class="mja-card-head__subtitle">Jurisdictions &amp; Legal Profile</span>
                         </div>
+                        <mj-badge Tone="neutral" Variant="subtle" Size="xs" [Pill]="true">Entity Hub</mj-badge>
+                    </header>
 
-                        <div class="mja-deck-item">
-                            <div class="mja-deck-item__left">
-                                <div class="mja-deck-item__icon" style="background: rgba(139, 92, 246, 0.15); color: #a78bfa;">
-                                    <i class="fa-solid fa-network-wired"></i>
-                                </div>
-                                <div class="mja-deck-item__text">
-                                    <h4>Intercompany Due To / From</h4>
-                                    <p>Clearing accounts active for subsidiaries</p>
-                                </div>
+                    <div mjCardBody class="mja-deck">
+                        <mj-row class="mja-deck-row" Density="sm">
+                            <div mjRowLeading class="mja-deck-item__icon">
+                                <i class="fa-solid fa-flag-usa" aria-hidden="true"></i>
                             </div>
-                            <span class="mja-code" style="font-size: 11px;">Mapped</span>
-                        </div>
+                            <div mjRowContent class="mja-deck-item__text">
+                                <h4>Primary Jurisdiction: US (Delaware)</h4>
+                                <p>Federal Tax ID: Confirmed on file</p>
+                            </div>
+                            <div mjRowTrailing>
+                                <mj-badge Tone="info" Variant="subtle" Size="xs">Primary</mj-badge>
+                            </div>
+                        </mj-row>
+
+                        <mj-row class="mja-deck-row" Density="sm">
+                            <div mjRowLeading class="mja-deck-item__icon mja-deck-item__icon--success">
+                                <mj-icon Name="check" Size="xs" Tone="success" [Decorative]="true" />
+                            </div>
+                            <div mjRowContent class="mja-deck-item__text">
+                                <h4>Intercompany Due To / From</h4>
+                                <p>Clearing accounts active for subsidiaries</p>
+                            </div>
+                            <div mjRowTrailing>
+                                <mj-badge Tone="success" Variant="subtle" Size="xs">Mapped</mj-badge>
+                            </div>
+                        </mj-row>
                     </div>
 
-                    <ng-template mjCardFooter>
-                        <div class="card-metric">
-                            <span class="card-metric__label">Nexus Count</span>
-                            <span class="card-metric__val">12 States</span>
-                        </div>
-                        <div class="card-metric">
-                            <span class="card-metric__label">Intercompany</span>
-                            <span class="card-metric__val" style="color: var(--mj-status-success);">Enabled</span>
-                        </div>
-                        <div class="card-metric">
-                            <span class="card-metric__label">Compliance</span>
-                            <span class="card-metric__val" style="color: var(--mj-brand-primary);">Current</span>
-                        </div>
-                    </ng-template>
+                    <footer mjCardFooter class="mja-card-foot">
+                        <mj-metric Label="Nexus Count" Value="12 States" Size="xs" Density="xs" Tone="neutral" />
+                        <mj-metric Label="Intercompany" Value="Enabled" Size="xs" Density="xs" Tone="success" />
+                        <mj-metric Label="Compliance" Value="Current" Size="xs" Density="xs" Tone="info" />
+                    </footer>
                 </mj-card>
 
-            </mj-card-grid>
-        </div>
+            </div>
+        </mj-surface>
     `,
     styles: [COMP_OVERVIEW_CSS]
 })
@@ -444,6 +494,14 @@ export class CompanyAccountingOverviewComponent implements OnInit, OnChanges {
     /** `PostingDate` is a `DATE` column — UTC-anchored, or viewers west of UTC see the day before. */
     public FormatDate(d: Date | null): string {
         return formatJournalDate(d, { month: 'short', day: 'numeric' });
+    }
+
+    public FormatBatchAmount(amount: number | null | undefined): string {
+        return Number(amount ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 });
+    }
+
+    public BatchBadge(status: string): StatusBadgeAppearance {
+        return batchStatusBadgeProps(status);
     }
 
     public ngOnInit(): void {
@@ -529,14 +587,16 @@ export class CompanyAccountingOverviewComponent implements OnInit, OnChanges {
     standalone: false,
     selector: 'mja-company-accounting-overview-panel',
     template: `
-        <mj-collapsible-panel
-            SectionKey="overview"
-            SectionName="Overview">
-            <mja-company-accounting-overview
-                [Record]="Record"
-                [FormComponent]="FormComponent">
-            </mja-company-accounting-overview>
-        </mj-collapsible-panel>
+        <mj-surface Level="bare" [Frameless]="true" Padding="none">
+            <mj-collapsible-panel
+                SectionKey="overview"
+                SectionName="Overview">
+                <mja-company-accounting-overview
+                    [Record]="Record"
+                    [FormComponent]="FormComponent">
+                </mja-company-accounting-overview>
+            </mj-collapsible-panel>
+        </mj-surface>
     `,
 })
 export class CompanyAccountingOverviewPanel extends BaseFormPanel<MJCompanyEntity> {}
