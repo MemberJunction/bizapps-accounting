@@ -38,7 +38,7 @@ function entry(id: string, overrides: Partial<FakeEntry> = {}): FakeEntry {
   };
 }
 
-function world(entries: FakeEntry[], depth = 0) {
+function world(entries: FakeEntry[], depth = 0, tasks: Array<{ ID: string; Status: string }> = []) {
   const filters: string[] = [];
   const tx = { begin: vi.fn(), commit: vi.fn(), rollback: vi.fn() };
   const provider = {
@@ -46,9 +46,9 @@ function world(entries: FakeEntry[], depth = 0) {
     BeginTransaction: tx.begin,
     CommitTransaction: tx.commit,
     RollbackTransaction: tx.rollback,
-    RunView: async (params: { ExtraFilter: string }) => {
+    RunView: async (params: { EntityName: string; ExtraFilter: string }) => {
       filters.push(params.ExtraFilter);
-      return { Success: true, Results: entries };
+      return { Success: true, Results: params.EntityName === 'MJ_BizApps_Tasks: Tasks' ? tasks : entries };
     },
   } as unknown as IMetadataProvider;
   return { provider, filters, tx };
@@ -108,7 +108,7 @@ describe('Accounting.VoidPendingJournalEntries — refusals', () => {
     ['reversed', { ReversedByJournalEntryID: 'aaaaaaaa-0000-4000-8000-000000000009' }, /JE-2 has been reversed/],
     ['a reversal', { ReversesJournalEntryID: 'aaaaaaaa-0000-4000-8000-000000000009' }, /JE-2 reverses another entry/],
     ['a batch summary', { EntryTypeID: SUMMARY_TYPE }, /JE-2 is a batch summary/],
-    ['awaiting approval', { ApprovalTaskID: 'tttttttt-0000-4000-8000-000000000001' }, /JE-2 is waiting for its manual-entry approval/],
+    ['awaiting approval', { ApprovalTaskID: 'ffffffff-0000-4000-8000-000000000001' }, /JE-2 is waiting for its manual-entry approval/],
   ])('refuses when any entry is %s, and voids none of them', async (_label, overrides, message) => {
     const entries = [entry(JE_1), entry(JE_2, overrides as Partial<FakeEntry>)];
     const { provider, tx } = world(entries);
@@ -117,8 +117,22 @@ describe('Accounting.VoidPendingJournalEntries — refusals', () => {
     expect(tx.begin).not.toHaveBeenCalled();
   });
 
+  it.each([['Completed'], ['Cancelled']])('voids a manual entry whose approval was rejected (task %s, no approval stamp)', async (taskStatus) => {
+    const rejected = entry(JE_1, { ApprovalTaskID: 'ffffffff-0000-4000-8000-000000000001' });
+    const { provider } = world([rejected], 0, [{ ID: 'FFFFFFFF-0000-4000-8000-000000000001', Status: taskStatus }]);
+    await new TestOperation().Run(voiding(JE_1), provider, USER);
+    expect(rejected.SaveVoided).toHaveBeenCalled();
+  });
+
+  it('still refuses a manual entry whose approval task is open', async () => {
+    const waiting = entry(JE_1, { ApprovalTaskID: 'ffffffff-0000-4000-8000-000000000001' });
+    const { provider } = world([waiting], 0, [{ ID: 'ffffffff-0000-4000-8000-000000000001', Status: 'In Progress' }]);
+    await expect(new TestOperation().Run(voiding(JE_1), provider, USER)).rejects.toThrow(/waiting for its manual-entry approval/);
+    expect(waiting.SaveVoided).not.toHaveBeenCalled();
+  });
+
   it('voids a manual entry whose approval is already recorded', async () => {
-    const approved = entry(JE_1, { ApprovalTaskID: 'tttttttt-0000-4000-8000-000000000001', ApprovedAt: new Date() });
+    const approved = entry(JE_1, { ApprovalTaskID: 'ffffffff-0000-4000-8000-000000000001', ApprovedAt: new Date() });
     const { provider } = world([approved]);
     await new TestOperation().Run(voiding(JE_1), provider, USER);
     expect(approved.SaveVoided).toHaveBeenCalled();

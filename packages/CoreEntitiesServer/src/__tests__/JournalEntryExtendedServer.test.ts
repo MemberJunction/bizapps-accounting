@@ -35,6 +35,7 @@ describe('JournalEntryEntityServer & JournalEntryLineEntityServer (Extended Vali
       info.Name = name;
       info.Status = 'Active';
       info.AllowDirectSQL = true;
+      info._fieldByNameMap = null; // Object.create skips the constructor that initialises it
 
       const fields = fieldNames.map(fn => ({
         Name: fn,
@@ -63,7 +64,7 @@ describe('JournalEntryEntityServer & JournalEntryLineEntityServer (Extended Vali
       return info;
     };
 
-    jeEntityInfo = createMockEntity(JE_ENTITY, ['ID', 'CompanyID', 'EffectiveDate', 'EntryTypeID', 'Status', 'EntryNumber', 'ReversesJournalEntryID', 'ReversedByJournalEntryID', 'FileID', 'VoidReason', 'VoidedAt', 'VoidedByUserID']);
+    jeEntityInfo = createMockEntity(JE_ENTITY, ['ID', 'CompanyID', 'EffectiveDate', 'EntryTypeID', 'Status', 'EntryNumber', 'ReversesJournalEntryID', 'ReversedByJournalEntryID', 'FileID', 'JournalEntryBatchID', 'ApprovalTaskID', 'ApprovedAt', 'VoidReason', 'VoidedAt', 'VoidedByUserID', 'PredictedAnomalyRiskBand']);
     jelEntityInfo = createMockEntity(JEL_ENTITY, ['ID', 'JournalEntryID', 'LineNumber', 'GLAccountID', 'DebitAmount', 'CreditAmount', 'Description']);
     const glEntityInfo = createMockEntity(GL_ENTITY, ['ID', 'CompanyID', 'Code', 'IsActive']);
 
@@ -386,6 +387,70 @@ describe('JournalEntryEntityServer & JournalEntryLineEntityServer (Extended Vali
 
     it('SaveVoided refuses an entry that was never saved', async () => {
       await expect(je.SaveVoided('returned', 'U-1')).rejects.toThrow('Only a saved journal entry is voided');
+    });
+
+    /** A saved entry as `Load` leaves it: every field's OldValue is what was read. */
+    const savedEntry = async (status: string, extra: Record<string, unknown> = {}): Promise<JournalEntryEntityServer> => {
+      const saved = new JournalEntryEntityServer(jeEntityInfo as any);
+      vi.spyOn(saved, 'LoadLines').mockResolvedValue(undefined as never); // no lines to read in a unit test
+      await saved.LoadFromData({
+        ID: 'JE-SAVED-1', CompanyID: 'CO_100', EffectiveDate: new Date('2026-07-01'), EntryTypeID: JET_ORDERBOOKING,
+        Status: status, EntryNumber: 'JE-0001', ReversesJournalEntryID: null, ReversedByJournalEntryID: null, FileID: null, JournalEntryBatchID: null, ApprovalTaskID: null, ApprovedAt: null,
+        VoidReason: null, VoidedAt: null, VoidedByUserID: null, PredictedAnomalyRiskBand: null, ...extra,
+      });
+      return saved;
+    };
+    const voidedEntry = (): Promise<JournalEntryEntityServer> =>
+      savedEntry('Voided', { VoidReason: 'Order line fully returned', VoidedAt: new Date('2026-11-20'), VoidedByUserID: 'U-1' });
+    /** The void rules the entity enforces on save, as `Save` would meet them; no provider round trip. */
+    const saveThroughValidation = (entity: JournalEntryEntityServer) =>
+      vi.spyOn(entity, 'Save').mockImplementation(async () => entity.Validate().Success);
+
+    it('SaveVoided moves a saved Pending entry to Voided and writes the audit, passing its own rules (golive #378)', async () => {
+      const entry = await savedEntry('Pending');
+      expect(entry.IsSaved).toBe(true);
+      saveThroughValidation(entry);
+      expect(await entry.SaveVoided('Order line fully returned', 'U-1')).toBe(true);
+      expect(entry.Status).toBe('Voided');
+      expect(entry.VoidReason).toBe('Order line fully returned');
+      expect(entry.VoidedByUserID).toBe('U-1');
+      expect(entry.VoidedAt).toBeInstanceOf(Date);
+    });
+
+    it('moving a saved entry to Voided by any save other than SaveVoided fails', async () => {
+      const entry = await savedEntry('Pending');
+      entry.Status = 'Voided';
+      const result = entry.Validate();
+      expect(result.Success).toBe(false);
+      expect(result.Errors.some(e => getErrorText(e).includes('voided only through Accounting.VoidPendingJournalEntries'))).toBe(true);
+    });
+
+    it('a void that does not save leaves the entry as it was read, not a dirty Voided object', async () => {
+      const entry = await savedEntry('Pending');
+      vi.spyOn(entry, 'Save').mockResolvedValue(false);
+      expect(await entry.SaveVoided('Order line fully returned', 'U-1')).toBe(false);
+      expect(entry.Status).toBe('Pending');
+      expect(entry.VoidReason).toBeNull();
+      expect(entry.VoidedByUserID).toBeNull();
+      expect(entry.Dirty).toBe(false);
+    });
+
+    it('a voided entry cannot change', async () => {
+      const entry = await voidedEntry();
+      entry.EntryNumber = 'JE-0002';
+      const result = entry.Validate();
+      expect(result.Success).toBe(false);
+      expect(result.Errors.some(e => getErrorText(e).includes('is voided and cannot be changed'))).toBe(true);
+    });
+
+    it('a voided entry still takes a Predictive Studio anomaly score', async () => {
+      const entry = await voidedEntry();
+      entry.PredictedAnomalyRiskBand = 'Low';
+      expect(entry.Validate().Success).toBe(true);
+    });
+
+    it('a voided entry cannot be deleted', async () => {
+      await expect((await voidedEntry()).Delete()).rejects.toThrow('is voided and cannot be deleted');
     });
 
     it('passes validation for a valid, balanced 2-line Journal Entry with matching company GL accounts', () => {

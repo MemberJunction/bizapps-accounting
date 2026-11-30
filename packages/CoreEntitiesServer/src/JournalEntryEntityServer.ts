@@ -101,6 +101,12 @@ const JE_LEGAL_TRANSITIONS: Record<string, ReadonlyArray<string>> = {
  */
 const VOID_FIELDS = ['VoidReason', 'VoidedAt', 'VoidedByUserID'] as const;
 
+/**
+ * The anomaly-score fields Predictive Studio writes back through the entity. Scoring a voided entry
+ * changes no amount, account or status, so the void freeze lets these through, as its trigger does.
+ */
+const SCORE_FIELDS_ON_VOIDED: ReadonlySet<string> = new Set(['PredictedAnomalyProbability', 'PredictedAnomalyRiskBand', 'PredictedAnomalyScoredAt']);
+
 @RegisterClass(BaseEntity, JE_ENTITY)
 export class JournalEntryEntityServer extends JournalEntryEntity {
   // `_lines` and `_deletedLines` are gone. `Lines` is a RelatedRecordCollection on the GENERATED
@@ -648,10 +654,27 @@ export class JournalEntryEntityServer extends JournalEntryEntity {
     this.VoidedByUserID = voidedByUserID;
     const previous = this.voidInProgress;
     this.voidInProgress = true;
+    let saved = false;
     try {
-      return await this.Save();
+      saved = await this.Save();
+      return saved;
     } finally {
       this.voidInProgress = previous;
+      // A failed void leaves the object as it was read, not a dirty "Voided" one a later save could carry.
+      if (!saved) this.restoreVoidFields();
+    }
+  }
+
+  /** The names of the fields this save would change. */
+  private changedFieldNames(): string[] {
+    return this.Fields.filter(f => f.Dirty).map(f => f.Name);
+  }
+
+  /** Put Status and the void audit back to their saved values after a void that did not save. */
+  private restoreVoidFields(): void {
+    for (const name of ['Status', ...VOID_FIELDS]) {
+      const field = this.GetFieldByName(name);
+      if (field?.Dirty) field.Value = field.OldValue;
     }
   }
 
@@ -662,7 +685,7 @@ export class JournalEntryEntityServer extends JournalEntryEntity {
   private voidProblems(): string[] {
     const problems: string[] = [];
     const oldStatus = this.IsSaved ? (this.GetFieldByName('Status')?.OldValue as string | undefined) : undefined;
-    if (oldStatus === 'Voided' && this.Dirty) {
+    if (oldStatus === 'Voided' && this.changedFieldNames().some(f => !SCORE_FIELDS_ON_VOIDED.has(f))) {
       problems.push(`Journal entry ${this.EntryNumber} is voided and cannot be changed. Book a new entry if the amount is still owed.`);
       return problems;
     }

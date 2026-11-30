@@ -34,6 +34,9 @@ import { isSqlGuid } from './SqlGuards.js';
 
 const OPERATION_KEY = 'Accounting.VoidPendingJournalEntries';
 const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
+const TASK_ENTITY = 'MJ_BizApps_Tasks: Tasks';
+/** A task in one of these is decided or withdrawn: its entry no longer waits on it. */
+const CLOSED_TASK_STATUSES: ReadonlySet<string> = new Set(['Completed', 'Cancelled']);
 
 export interface VoidPendingJournalEntriesInput {
   /** The entries to void. Every ID must exist. */
@@ -63,6 +66,11 @@ export interface VoidCandidate {
   ReversedByJournalEntryID: string | null;
   ApprovalTaskID: string | null;
   ApprovedAt: Date | string | null;
+  /**
+   * The status of the entry's approval task when it has one and no approval: an open task means the
+   * decision is still to come; a closed one means it was rejected or withdrawn, and the entry may be voided.
+   */
+  ApprovalTaskStatus?: string | null;
 }
 
 @RegisterClass(BaseRemotableOperation, OPERATION_KEY)
@@ -80,7 +88,9 @@ export class VoidPendingJournalEntriesOperation extends BaseRemotableOperation<V
 
     const entries = await loadEntries(ids, provider, user);
     const summaryType = await GetJournalEntryBatchSummaryEntryType(user, provider);
-    const problems = VoidProblems(entries, summaryType.ID);
+    const taskStatuses = await loadApprovalTaskStatuses(entries, provider, user);
+    const candidates = entries.map(e => asCandidate(e, taskStatuses));
+    const problems = VoidProblems(candidates, summaryType.ID);
     if (problems.length > 0) throw new Error(`The entries were not voided. ${problems.join(' ')}`);
 
     const voided = await inTransaction(provider, () => voidAll(entries, reason, user));
@@ -109,8 +119,46 @@ function voidProblem(e: VoidCandidate, summaryEntryTypeID: string): string | nul
   if (UUIDsEqual(e.EntryTypeID, summaryEntryTypeID)) return `Journal entry ${e.EntryNumber} is a batch summary, which belongs to its batch and is never voided.`;
   if (e.ReversedByJournalEntryID) return `Journal entry ${e.EntryNumber} has been reversed, so voiding it would leave its reversal standing alone.`;
   if (e.ReversesJournalEntryID) return `Journal entry ${e.EntryNumber} reverses another entry, so voiding it would leave that entry marked reversed.`;
-  if (e.ApprovalTaskID && !e.ApprovedAt) return `Journal entry ${e.EntryNumber} is waiting for its manual-entry approval; record that decision first.`;
+  if (e.ApprovalTaskID && !e.ApprovedAt && !CLOSED_TASK_STATUSES.has(e.ApprovalTaskStatus ?? '')) {
+    return `Journal entry ${e.EntryNumber} is waiting for its manual-entry approval; record that decision first.`;
+  }
   return null;
+}
+
+/** The entry as the pure check reads it, with its approval task's status where that matters. */
+function asCandidate(e: JournalEntryEntityServer, taskStatuses: Map<string, string>): VoidCandidate {
+  return {
+    ID: e.ID,
+    EntryNumber: e.EntryNumber,
+    Status: e.Status,
+    EntryTypeID: e.EntryTypeID,
+    JournalEntryBatchID: e.JournalEntryBatchID,
+    ReversesJournalEntryID: e.ReversesJournalEntryID,
+    ReversedByJournalEntryID: e.ReversedByJournalEntryID,
+    ApprovalTaskID: e.ApprovalTaskID,
+    ApprovedAt: e.ApprovedAt,
+    ApprovalTaskStatus: e.ApprovalTaskID ? taskStatuses.get(e.ApprovalTaskID.toLowerCase()) ?? null : null,
+  };
+}
+
+/**
+ * The status of each unapproved entry's approval task, keyed by lower-cased task ID. A rejection
+ * closes the task but leaves the entry's ApprovedAt empty, so the task is the only place that tells
+ * a rejected entry from one still waiting.
+ */
+async function loadApprovalTaskStatuses(entries: JournalEntryEntityServer[], provider: IMetadataProvider, user: UserInfo): Promise<Map<string, string>> {
+  const taskIds = [...new Set(entries.filter(e => e.ApprovalTaskID && !e.ApprovedAt).map(e => e.ApprovalTaskID as string))];
+  const statuses = new Map<string, string>();
+  if (taskIds.length === 0) return statuses;
+  const bad = taskIds.filter(id => !isSqlGuid(id));
+  if (bad.length > 0) throw new Error(`The entries were not voided: approval task ${bad.join(', ')} is not a valid ID.`);
+  const res = await (provider as unknown as IRunViewProvider).RunView<{ ID: string; Status: string }>(
+    { EntityName: TASK_ENTITY, ExtraFilter: `ID IN (${taskIds.map(id => `'${id}'`).join(',')})`, Fields: ['ID', 'Status'], ResultType: 'simple', BypassCache: true, IgnoreMaxRows: true },
+    user,
+  );
+  if (!res.Success) throw new Error(`The entries were not voided: could not read their approval tasks: ${res.ErrorMessage ?? 'unknown error'}`);
+  for (const t of res.Results ?? []) statuses.set(String(t.ID).toLowerCase(), t.Status);
+  return statuses;
 }
 
 /** The named entries as server entities. Throws naming any ID with no entry. */
