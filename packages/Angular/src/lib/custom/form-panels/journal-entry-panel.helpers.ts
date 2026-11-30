@@ -1,5 +1,9 @@
 import { ToCalendarDay, FromCalendarDay, type CalendarDay } from '@mj-biz-apps/common-entities';
-import type { mjBizAppsAccountingJournalEntryEntity } from '@mj-biz-apps/accounting-entities';
+import type {
+    mjBizAppsAccountingJournalEntryBatchEntity,
+    mjBizAppsAccountingJournalEntryEntity,
+} from '@mj-biz-apps/accounting-entities';
+import type { BadgeVariant, PrimitiveTone } from '@memberjunction/ui-primitives-core';
 import type { JEStatus } from '../shared/je-rules';
 
 const DATE_DISPLAY_OPTIONS: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' };
@@ -56,6 +60,60 @@ export function journalStatusChipClass(status: JEStatus | null | undefined): str
             return 'mja-je-chip mja-je-chip--warn';
         default:
             return 'mja-je-chip';
+    }
+}
+
+export type BatchStatusValue = mjBizAppsAccountingJournalEntryBatchEntity['Status'];
+
+export interface StatusBadgeAppearance {
+    readonly Tone: PrimitiveTone;
+    readonly Variant: BadgeVariant;
+}
+
+/**
+ * Pure, strictly typed mapping from Journal Entry status to `<mj-badge>` Tone/Variant.
+ */
+export function journalStatusBadgeProps(status: JEStatus | string | null | undefined): StatusBadgeAppearance {
+    switch (status) {
+        case 'GLPosted':
+        case 'Posted':
+            return { Tone: 'success', Variant: 'subtle' };
+        case 'Batched':
+            return { Tone: 'info', Variant: 'subtle' };
+        case 'Pending':
+            return { Tone: 'warning', Variant: 'subtle' };
+        case 'Reversed':
+            return { Tone: 'warning', Variant: 'outline' };
+        case 'Failed':
+            return { Tone: 'error', Variant: 'subtle' };
+        case 'Draft':
+        default:
+            return { Tone: 'neutral', Variant: 'subtle' };
+    }
+}
+
+/**
+ * Pure, strictly typed mapping from Journal Entry Batch status to `<mj-badge>` Tone/Variant.
+ */
+export function batchStatusBadgeProps(status: BatchStatusValue | string | null | undefined): StatusBadgeAppearance {
+    switch (status) {
+        case 'Posted':
+            return { Tone: 'success', Variant: 'subtle' };
+        case 'Approved':
+            return { Tone: 'info', Variant: 'subtle' };
+        case 'Sent':
+            return { Tone: 'warning', Variant: 'subtle' };
+        case 'Failed':
+            return { Tone: 'error', Variant: 'subtle' };
+        case 'Reversed':
+            return { Tone: 'warning', Variant: 'outline' };
+        case 'Archived':
+        case 'Cancelled':
+            return { Tone: 'neutral', Variant: 'outline' };
+        case 'Pending':
+        case 'Draft':
+        default:
+            return { Tone: 'neutral', Variant: 'subtle' };
     }
 }
 

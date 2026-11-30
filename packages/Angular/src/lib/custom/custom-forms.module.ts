@@ -22,6 +22,24 @@ import {
   MJPageBodyInteriorComponent,
   MJStatBadgeComponent,
 } from '@memberjunction/ng-ui-components';
+import {
+  MJBadgeComponent,
+  MJCardBodyDirective,
+  MJCardComponent,
+  MJCardFooterDirective,
+  MJCardHeaderDirective,
+  MJIconComponent,
+  MJMetricComponent,
+  MJRowComponent,
+  MJRowContentDirective,
+  MJRowLeadingDirective,
+  MJRowTrailingDirective,
+  MJStatTileComponent,
+  MJSurfaceBodyDirective,
+  MJSurfaceComponent,
+  MJSurfaceFooterDirective,
+  MJSurfaceHeaderDirective,
+} from '@memberjunction/ui-primitives-core/angular';
 
 import { GLAccountFormComponentExtended, LoadGLAccountFormComponentExtended } from './GLAccount/gl-account-form.component';
 import { JournalEntryHeaderPanel } from './form-panels/journal-entry-header.panel';
@@ -72,6 +90,22 @@ const ACCOUNTING_PANELS = [
     MJDropdownComponent,
     MJPageBodyInteriorComponent,
     MJStatBadgeComponent,
+    MJBadgeComponent,
+    MJCardBodyDirective,
+    MJCardComponent,
+    MJCardFooterDirective,
+    MJCardHeaderDirective,
+    MJIconComponent,
+    MJMetricComponent,
+    MJRowComponent,
+    MJRowContentDirective,
+    MJRowLeadingDirective,
+    MJRowTrailingDirective,
+    MJStatTileComponent,
+    MJSurfaceBodyDirective,
+    MJSurfaceComponent,
+    MJSurfaceFooterDirective,
+    MJSurfaceHeaderDirective,
     WorkspaceTabStripComponent,
     WorkspaceCardComponent,
     WorkspaceTipDirective,
@@ -100,7 +134,14 @@ export function LoadCustomForms(): void {
   LoadGLAccountFormComponentExtended();
 }
 
-/** Tree-shaking prevention — anchors the JE form-panel @RegisterClassEx decorators. */
+/** Tree-shaking prevention — anchors the JE & accounting form-panel @RegisterClassEx decorators. */
 export function LoadJournalEntryFormPanels(): void {
-  // No-op.
+  void CompanyAccountingHeaderPanel;
+  void CompanyAccountingOverviewPanel;
+  void JournalEntryBatchHeaderPanel;
+  void JournalEntryBatchOverviewPanel;
+  void JournalEntryHeaderPanel;
+  void JournalEntryOverviewPanel;
+  void JournalEntryLinesPanel;
+  void JournalEntryReversalPanel;
 }
