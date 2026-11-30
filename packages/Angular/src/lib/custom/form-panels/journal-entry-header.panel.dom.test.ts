@@ -165,6 +165,58 @@ describe('JournalEntryHeaderPanel (DOM + Balance Loading + ClassFactory)', () =>
         expect(badge?.textContent?.trim()).toBe('Unbalanced (175.00)');
     });
 
+    it('recovers out of loading into error state when RunView returns Success: false', async () => {
+        vi.spyOn(RunView.prototype, 'RunView').mockResolvedValue({
+            Success: false,
+            Results: [],
+            RowCount: 0,
+            TotalRowCount: 0,
+            ExecutionTime: 0,
+            ErrorMessage: 'Permission denied',
+            UserViewRunID: '',
+        });
+
+        const entry = await createSavedEntry();
+        const fixture = TestBed.createComponent(JournalEntryHeaderPanel);
+        fixture.componentInstance.Record = entry;
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.LinesReady).toBe(true);
+        expect(fixture.componentInstance.LinesLoadError).toBe(true);
+        expect(fixture.componentInstance.BalanceStatus).toBe('error');
+        expect(fixture.componentInstance.BalanceBadgeTone).toBe('warning');
+        const badge = (fixture.nativeElement as HTMLElement).querySelector(
+            '.mja-je-hero__stats mj-badge',
+        ) as HTMLElement | null;
+        expect(badge?.style.getPropertyValue('--_mj-tone-text')).toContain('--mj-tone-warning-text');
+        expect(badge?.textContent?.trim()).toBe('Unavailable');
+    });
+
+    it('recovers out of loading into error state when RunView rejects', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.spyOn(RunView.prototype, 'RunView').mockRejectedValue(new Error('Network failure'));
+
+        const entry = await createSavedEntry();
+        const fixture = TestBed.createComponent(JournalEntryHeaderPanel);
+        fixture.componentInstance.Record = entry;
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.LinesReady).toBe(true);
+        expect(fixture.componentInstance.LinesLoadError).toBe(true);
+        expect(fixture.componentInstance.BalanceStatus).toBe('error');
+        expect(fixture.componentInstance.BalanceBadgeTone).toBe('warning');
+        const badge = (fixture.nativeElement as HTMLElement).querySelector(
+            '.mja-je-hero__stats mj-badge',
+        ) as HTMLElement | null;
+        expect(badge?.style.getPropertyValue('--_mj-tone-text')).toContain('--mj-tone-warning-text');
+        expect(badge?.textContent?.trim()).toBe('Unavailable');
+        expect(warnSpy).toHaveBeenCalled();
+    });
+
     it('renders bare frameless mj-surface, mj-card, mj-metric, and baseline stat label order', async () => {
         vi.spyOn(RunView.prototype, 'RunView').mockResolvedValue(viewResult<JournalLineAmount>([]));
 

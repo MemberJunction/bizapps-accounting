@@ -47,14 +47,18 @@ export function journalLineTotals(lines: readonly JournalLineAmount[]): JournalL
     return { Debits: debits, Credits: credits };
 }
 
-export type JournalBalanceStatus = 'loading' | 'balanced' | 'unbalanced';
+export type JournalBalanceStatus = 'loading' | 'balanced' | 'unbalanced' | 'error';
 
 export function journalBalanceStatus(
     linesReady: boolean,
     totals: JournalLineTotals,
+    loadError = false,
 ): JournalBalanceStatus {
     if (!linesReady) {
         return 'loading';
+    }
+    if (loadError) {
+        return 'error';
     }
     return isBalanced(totals.Debits, totals.Credits) ? 'balanced' : 'unbalanced';
 }

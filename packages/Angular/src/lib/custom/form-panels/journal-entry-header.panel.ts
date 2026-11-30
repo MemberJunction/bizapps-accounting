@@ -42,6 +42,7 @@ export class JournalEntryHeaderPanel extends BaseFormPanel<mjBizAppsAccountingJo
     private cdr = inject(ChangeDetectorRef);
     public Collapsed = false;
     public LinesReady = false;
+    public LinesLoadError = false;
     public LoadedLineAmounts: readonly JournalLineAmount[] = [];
 
     public async ngOnInit(): Promise<void> {
@@ -102,7 +103,7 @@ export class JournalEntryHeaderPanel extends BaseFormPanel<mjBizAppsAccountingJo
     }
 
     public get BalanceStatus(): JournalBalanceStatus {
-        return journalBalanceStatus(this.LinesReady, this.Totals);
+        return journalBalanceStatus(this.LinesReady, this.Totals, this.LinesLoadError);
     }
 
     public get Balanced(): boolean {
@@ -115,6 +116,8 @@ export class JournalEntryHeaderPanel extends BaseFormPanel<mjBizAppsAccountingJo
                 return 'success';
             case 'unbalanced':
                 return 'error';
+            case 'error':
+                return 'warning';
             default:
                 return 'neutral';
         }
@@ -125,6 +128,7 @@ export class JournalEntryHeaderPanel extends BaseFormPanel<mjBizAppsAccountingJo
             case 'balanced':
                 return 'check';
             case 'unbalanced':
+            case 'error':
                 return 'alert-triangle';
             default:
                 return null;
@@ -137,6 +141,8 @@ export class JournalEntryHeaderPanel extends BaseFormPanel<mjBizAppsAccountingJo
                 return 'Balanced';
             case 'unbalanced':
                 return `Unbalanced (${this.DifferenceLabel})`;
+            case 'error':
+                return 'Unavailable';
             default:
                 return 'Loading…';
         }
@@ -148,6 +154,7 @@ export class JournalEntryHeaderPanel extends BaseFormPanel<mjBizAppsAccountingJo
 
     private async loadLines(): Promise<void> {
         this.LinesReady = false;
+        this.LinesLoadError = false;
         this.LoadedLineAmounts = [];
         this.detectChanges();
 
@@ -168,11 +175,14 @@ export class JournalEntryHeaderPanel extends BaseFormPanel<mjBizAppsAccountingJo
             });
             if (res?.Success && res.Results) {
                 this.LoadedLineAmounts = res.Results;
-                this.LinesReady = true;
+            } else {
+                this.LinesLoadError = true;
             }
         } catch (e) {
             console.warn('[JournalEntryHeader] Error loading line totals:', e);
+            this.LinesLoadError = true;
         } finally {
+            this.LinesReady = true;
             this.detectChanges();
         }
     }

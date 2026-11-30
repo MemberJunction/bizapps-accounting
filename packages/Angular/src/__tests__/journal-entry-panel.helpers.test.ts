@@ -166,6 +166,11 @@ describe('journalBalanceStatus', () => {
     expect(journalBalanceStatus(true, { Debits: 150, Credits: 100 })).toBe('unbalanced');
     expect(journalBalanceStatus(true, { Debits: 100, Credits: 100.01 })).toBe('unbalanced');
   });
+
+  it('returns error when lines are ready with a load error, without falsely reporting balanced', () => {
+    expect(journalBalanceStatus(true, { Debits: 0, Credits: 0 }, true)).toBe('error');
+    expect(journalBalanceStatus(false, { Debits: 0, Credits: 0 }, true)).toBe('loading');
+  });
 });
 
 describe('journalStatusBadgeTone', () => {
