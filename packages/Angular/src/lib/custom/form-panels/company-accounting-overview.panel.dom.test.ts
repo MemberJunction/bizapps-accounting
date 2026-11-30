@@ -48,3 +48,75 @@ describe('CompanyAccountingOverviewComponent — PostingDate reads as the stored
     expect(row!.cells[1].textContent?.trim()).toBe('Oct 1');
   });
 });
+
+describe('CompanyAccountingOverviewComponent — ui-primitives-core KPI, card, and null/zero handling (DOM)', () => {
+  beforeEach(() => {
+    vi.spyOn(RunView.prototype, 'RunView').mockResolvedValue(viewResult([], 0));
+  });
+
+  it('renders bare mj-surface root, 4 mj-cards, mj-rows, mj-badges, and 12 mj-metrics with zero batches', async () => {
+    const fixture = TestBed.createComponent(CompanyAccountingOverviewComponent);
+    fixture.componentInstance.Record = { ID: '11111111-0000-4000-8000-000000000002' } as MJCompanyEntity;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const rootSurface = el.querySelector('mj-surface');
+    expect(rootSurface).not.toBeNull();
+    expect(rootSurface?.classList.contains('mj-surface-bare')).toBe(true);
+    expect(rootSurface?.classList.contains('mj-surface-frameless')).toBe(true);
+
+    const cards = Array.from(el.querySelectorAll('mj-card'));
+    expect(cards).toHaveLength(4);
+    expect(Array.from(el.querySelectorAll('mj-row')).length).toBe(4);
+    expect(Array.from(el.querySelectorAll('mj-badge')).length).toBeGreaterThanOrEqual(8);
+
+    const metricLabels = Array.from(el.querySelectorAll('mj-metric .mj-metric-label')).map((n) =>
+      n.textContent?.trim(),
+    );
+    expect(metricLabels).toEqual([
+      'Avg / Mo',
+      'Total Batches',
+      'Pace',
+      'Role Mappings',
+      'Netting Rules',
+      'GL Health',
+      'Batches',
+      'Last Sync',
+      'Integrity',
+      'Nexus Count',
+      'Intercompany',
+      'Compliance',
+    ]);
+
+    const metricValues = Array.from(el.querySelectorAll('mj-metric .mj-metric-value')).map((n) =>
+      n.textContent?.trim(),
+    );
+    expect(metricValues[1]).toBe('0 Recent');
+    expect(metricValues[6]).toBe('0 Total');
+    expect(el.textContent).toContain('0 Logged');
+    expect(el.textContent).toContain('No recent ERP batches found for this company.');
+  });
+
+  it('formats null and zero TotalDebits cleanly without throwing when batches have 0 or null amounts', async () => {
+    vi.spyOn(RunView.prototype, 'RunView').mockResolvedValue(
+      viewResult([
+        { ID: 'b-zero', JournalEntryBatchNumber: 'JEB-ZERO', PostingDate: '2026-10-02T00:00:00.000Z', TotalDebits: 0, Status: 'Draft' },
+        { ID: 'b-null', JournalEntryBatchNumber: 'JEB-NULL', PostingDate: null, TotalDebits: null, Status: 'Pending' },
+      ]),
+    );
+
+    const fixture = TestBed.createComponent(CompanyAccountingOverviewComponent);
+    fixture.componentInstance.Record = { ID: '11111111-0000-4000-8000-000000000003' } as MJCompanyEntity;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.Batches).toHaveLength(2));
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('2 Logged');
+    expect(el.textContent).toContain('$0.00');
+    expect(el.textContent).toContain('—');
+  });
+});

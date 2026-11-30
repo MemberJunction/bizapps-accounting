@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
+  batchStatusBadgeProps,
   calendarDaySpan,
   calendarMonthOf,
   formatJournalDate,
   formatJournalMoney,
   journalLineTotals,
+  journalStatusBadgeProps,
   journalStatusChipClass,
 } from '../lib/custom/form-panels/journal-entry-panel.helpers';
 import { isBalanced } from '../lib/custom/shared/je-rules';
@@ -62,6 +64,44 @@ describe('journalStatusChipClass', () => {
 
   it('falls back without throwing when Status is missing', () => {
     expect(journalStatusChipClass(null)).toBe('mja-je-chip');
+  });
+});
+
+describe('journalStatusBadgeProps', () => {
+  it('maps Journal Entry statuses to mj-badge Tone and Variant', () => {
+    expect(journalStatusBadgeProps('GLPosted')).toEqual({ Tone: 'success', Variant: 'subtle' });
+    expect(journalStatusBadgeProps('Posted')).toEqual({ Tone: 'success', Variant: 'subtle' });
+    expect(journalStatusBadgeProps('Batched')).toEqual({ Tone: 'info', Variant: 'subtle' });
+    expect(journalStatusBadgeProps('Pending')).toEqual({ Tone: 'warning', Variant: 'subtle' });
+    expect(journalStatusBadgeProps('Reversed')).toEqual({ Tone: 'warning', Variant: 'outline' });
+    expect(journalStatusBadgeProps('Failed')).toEqual({ Tone: 'error', Variant: 'subtle' });
+    expect(journalStatusBadgeProps('Draft')).toEqual({ Tone: 'neutral', Variant: 'subtle' });
+  });
+
+  it('falls back to neutral subtle for unknown or nullish status', () => {
+    expect(journalStatusBadgeProps(null)).toEqual({ Tone: 'neutral', Variant: 'subtle' });
+    expect(journalStatusBadgeProps(undefined)).toEqual({ Tone: 'neutral', Variant: 'subtle' });
+    expect(journalStatusBadgeProps('UnexpectedStatus')).toEqual({ Tone: 'neutral', Variant: 'subtle' });
+  });
+});
+
+describe('batchStatusBadgeProps', () => {
+  it('maps Journal Entry Batch statuses to mj-badge Tone and Variant', () => {
+    expect(batchStatusBadgeProps('Posted')).toEqual({ Tone: 'success', Variant: 'subtle' });
+    expect(batchStatusBadgeProps('Approved')).toEqual({ Tone: 'info', Variant: 'subtle' });
+    expect(batchStatusBadgeProps('Sent')).toEqual({ Tone: 'warning', Variant: 'subtle' });
+    expect(batchStatusBadgeProps('Failed')).toEqual({ Tone: 'error', Variant: 'subtle' });
+    expect(batchStatusBadgeProps('Reversed')).toEqual({ Tone: 'warning', Variant: 'outline' });
+    expect(batchStatusBadgeProps('Archived')).toEqual({ Tone: 'neutral', Variant: 'outline' });
+    expect(batchStatusBadgeProps('Cancelled')).toEqual({ Tone: 'neutral', Variant: 'outline' });
+    expect(batchStatusBadgeProps('Pending')).toEqual({ Tone: 'neutral', Variant: 'subtle' });
+    expect(batchStatusBadgeProps('Draft')).toEqual({ Tone: 'neutral', Variant: 'subtle' });
+  });
+
+  it('falls back to neutral subtle for unknown or nullish batch status', () => {
+    expect(batchStatusBadgeProps(null)).toEqual({ Tone: 'neutral', Variant: 'subtle' });
+    expect(batchStatusBadgeProps(undefined)).toEqual({ Tone: 'neutral', Variant: 'subtle' });
+    expect(batchStatusBadgeProps('Unrecognized')).toEqual({ Tone: 'neutral', Variant: 'subtle' });
   });
 });
 
