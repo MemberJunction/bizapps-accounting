@@ -3,7 +3,16 @@ import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { IMetadataProvider, Metadata, UserInfo } from '@memberjunction/core';
+import {
+  AllMetadata,
+  AuthorizationInfo,
+  IMetadataProvider,
+  InMemoryLocalStorageProvider,
+  Metadata,
+  ProviderConfigDataBase,
+  ProviderType,
+  UserInfo,
+} from '@memberjunction/core';
 import { MJGlobal } from '@memberjunction/global';
 import { BaseFormComponent, BaseFormPanel } from '@memberjunction/ng-base-forms';
 import { NavigationService } from '@memberjunction/ng-shared';
@@ -19,6 +28,84 @@ import { entityObject, installStubProvider, stubEntityInfo } from '../../../__te
  * The card's own layout is not under test, so the template is replaced; its gate is read from source.
  */
 const USER_ID = '00000000-0000-0000-0000-0000000000a1';
+
+function notImplemented(member: string): never {
+  throw new Error(`StubMetadataProvider.${member} is not implemented in this test`);
+}
+
+function createAuthProvider(user: UserInfo, authorizations: AuthorizationInfo[]): IMetadataProvider {
+  const localStorageProvider = new InMemoryLocalStorageProvider();
+  const configData = new ProviderConfigDataBase({});
+  const allMetadata = new AllMetadata();
+  allMetadata.CurrentUser = user;
+  allMetadata.AllAuthorizations = authorizations;
+
+  return {
+    ProviderType: ProviderType.Network,
+    DatabaseConnection: null,
+    InstanceConnectionString: 'test-stub',
+    Config: async () => true,
+    Entities: [],
+    EntityByName: () => undefined,
+    EntityByID: () => undefined,
+    Applications: [],
+    CurrentUser: user,
+    Roles: [],
+    RowLevelSecurityFilters: [],
+    AuditLogTypes: [],
+    Authorizations: authorizations,
+    AuthorizationRoles: [],
+    Queries: [],
+    QueryFields: [],
+    QueryCategories: [],
+    QueryPermissions: [],
+    QueryEntities: [],
+    QueryParameters: [],
+    QueryDependencies: [],
+    SQLDialects: [],
+    QuerySQLs: [],
+    Libraries: [],
+    VisibleExplorerNavigationItems: [],
+    AllExplorerNavigationItems: [],
+    LatestRemoteMetadata: [],
+    LatestLocalMetadata: [],
+    AllMetadata: allMetadata,
+    LocalMetadataObsolete: () => false,
+    GetEntityObject: async () => notImplemented('GetEntityObject'),
+    GetRecordDependencies: async () => [],
+    GetRecordDuplicates: async () => notImplemented('GetRecordDuplicates'),
+    GetEntityDependencies: async () => [],
+    MergeRecords: async () => notImplemented('MergeRecords'),
+    GetEntityRecordName: async () => '',
+    GetEntityRecordNames: async () => [],
+    GetCachedRecordName: async () => undefined,
+    HasCachedRecordName: () => false,
+    GetCachedRecordNameOnlyIfCached: () => undefined,
+    SetCachedRecordName: () => undefined,
+    GetRecordFavoriteStatus: async () => false,
+    SetRecordFavoriteStatus: async () => undefined,
+    CreateTransactionGroup: async () => notImplemented('CreateTransactionGroup'),
+    Refresh: async () => true,
+    RefreshIfNeeded: async () => true,
+    CheckToSeeIfRefreshNeeded: async () => false,
+    LocalStorageProvider: localStorageProvider,
+    FileSystemProvider: null,
+    RefreshRemoteMetadataTimestamps: async () => true,
+    SaveLocalMetadataToStorage: async () => undefined,
+    RemoveLocalMetadataFromStorage: async () => undefined,
+    GetDatasetByName: async () => notImplemented('GetDatasetByName'),
+    GetDatasetStatusByName: async () => notImplemented('GetDatasetStatusByName'),
+    GetAndCacheDatasetByName: async () => notImplemented('GetAndCacheDatasetByName'),
+    GetLocalDatasetTimestamp: async () => new Date(0),
+    IsDatasetCacheUpToDate: async () => true,
+    GetCachedDataset: async () => notImplemented('GetCachedDataset'),
+    CacheDataset: async () => undefined,
+    IsDatasetCached: async () => false,
+    GetDatasetCacheKey: () => '',
+    ClearDatasetCache: async () => undefined,
+    ConfigData: configData,
+  };
+}
 
 describe('JournalEntryOverviewPanel — "Build a batch…" needs the batch-operator grant (#448)', () => {
   let opened: string[];
@@ -37,11 +124,8 @@ describe('JournalEntryOverviewPanel — "Build a batch…" needs the batch-opera
   function signIn(holdsGrant: boolean): void {
     const user = new UserInfo();
     user.ID = USER_ID;
-    const provider: Pick<IMetadataProvider, 'CurrentUser' | 'Authorizations'> = {
-      CurrentUser: user,
-      Authorizations: BatchOperatorCatalog(holdsGrant ? [USER_ID] : []),
-    };
-    vi.spyOn(Metadata, 'Provider', 'get').mockReturnValue(provider as never);
+    const provider = createAuthProvider(user, BatchOperatorCatalog(holdsGrant ? [USER_ID] : []));
+    vi.spyOn(Metadata, 'Provider', 'get').mockReturnValue(provider);
   }
 
   it('lets a holder go to the batch builder', async () => {
