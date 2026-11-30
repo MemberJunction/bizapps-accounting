@@ -15,9 +15,11 @@
                             <mj-badge [Tone]="StatusBadge.Tone" [Variant]="StatusBadge.Variant" Size="xs" [Pill]="true">
                                 {{ StatusLabel }}
                             </mj-badge>
-                            <mj-badge [Tone]="Balanced ? 'success' : 'warning'" Variant="subtle" Size="xs" [Pill]="true">
-                                {{ Balanced ? 'Balanced' : 'Unbalanced' }}
-                            </mj-badge>
+                            @if (LinesReady) {
+                                <mj-badge [Tone]="Balanced ? 'success' : 'warning'" Variant="subtle" Size="xs" [Pill]="true">
+                                    {{ Balanced ? 'Balanced' : 'Unbalanced' }}
+                                </mj-badge>
+                            }
                         </div>
                     </div>
                     <div mjCardBody class="mja-je-ov-card__b">

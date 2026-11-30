@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit, PendingTasks, signal } from '@angular/core';
 import { CompositeKey, Metadata } from '@memberjunction/core';
 import { RegisterClassEx } from '@memberjunction/global';
 import { BaseFormPanel } from '@memberjunction/ng-base-forms';
@@ -7,6 +7,7 @@ import type { mjBizAppsAccountingJournalEntryEntity } from '@mj-biz-apps/account
 import { UserCanOperateJournalEntryBatches } from '@mj-biz-apps/accounting-engine-base';
 import { awaitsApproval, isBalanced } from '../shared/je-rules';
 import {
+    ensureJournalEntryLines,
     formatJournalTimestamp,
     JOURNAL_ENTRY_BATCH_ENTITY,
     JOURNAL_ENTRY_ENTITY,
@@ -53,9 +54,35 @@ const STATUS_ORDER: Record<mjBizAppsAccountingJournalEntryEntity['Status'], numb
     templateUrl: './journal-entry-overview.panel.html',
     styleUrls: ['./journal-entry-form-panels.css'],
 })
-export class JournalEntryOverviewPanel extends BaseFormPanel<mjBizAppsAccountingJournalEntryEntity> {
+export class JournalEntryOverviewPanel extends BaseFormPanel<mjBizAppsAccountingJournalEntryEntity> implements OnInit {
     /** Optional: a panel can be mounted outside Explorer (tests, harnesses), where there is no shell. */
     private navService = inject(NavigationService, { optional: true });
+    private cdr = inject(ChangeDetectorRef, { optional: true });
+    private destroyRef = inject(DestroyRef, { optional: true });
+    private pendingTasks = inject(PendingTasks, { optional: true });
+    private destroyed = false;
+    private loadSeq = 0;
+    private readonly linesReady = signal(false);
+
+    /** True once `ensureJournalEntryLines` has resolved for the active record. */
+    public get LinesReady(): boolean {
+        return this.linesReady();
+    }
+
+    constructor() {
+        super();
+        this.destroyRef?.onDestroy(() => {
+            this.destroyed = true;
+        });
+    }
+
+    public async ngOnInit(): Promise<void> {
+        await this.loadLines();
+    }
+
+    public override OnRecordRefreshed(_record: mjBizAppsAccountingJournalEntryEntity): void {
+        void this.loadLines(true);
+    }
 
     public get Timeline(): TimelineStep[] {
         const status = this.Record?.Status ?? 'Pending';
@@ -76,6 +103,9 @@ export class JournalEntryOverviewPanel extends BaseFormPanel<mjBizAppsAccounting
     }
 
     public get Balanced(): boolean {
+        if (!this.LinesReady) {
+            return false;
+        }
         const totals = journalLineTotals(this.Record?.Lines?.Items ?? []);
         return isBalanced(totals.Debits, totals.Credits);
     }
@@ -153,5 +183,34 @@ export class JournalEntryOverviewPanel extends BaseFormPanel<mjBizAppsAccounting
             EntityName: JOURNAL_ENTRY_ENTITY,
             PrimaryKey: CompositeKey.FromID(this.Record.ReversedByJournalEntryID),
         });
+    }
+
+    private async loadLines(force = false): Promise<void> {
+        const seq = ++this.loadSeq;
+        if (!this.Record) {
+            this.linesReady.set(true);
+            return;
+        }
+        if (this.linesReady()) {
+            this.linesReady.set(false);
+            this.cdr?.markForCheck();
+        }
+        const removePendingTask = this.pendingTasks?.add();
+        try {
+            await ensureJournalEntryLines(this.Record, force);
+            if (seq === this.loadSeq) {
+                this.linesReady.set(true);
+            }
+        } catch {
+            if (seq === this.loadSeq) {
+                this.linesReady.set(false);
+            }
+        } finally {
+            removePendingTask?.();
+            if (seq === this.loadSeq && !this.destroyed) {
+                this.cdr?.markForCheck();
+                this.FormComponent?.cdr?.detectChanges();
+            }
+        }
     }
 }

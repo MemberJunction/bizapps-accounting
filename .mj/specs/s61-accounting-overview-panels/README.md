@@ -25,7 +25,7 @@ The six read-only Company, Journal Entry Batch, and Journal Entry header and ove
    - Composition: `<mj-surface Level="bare" [Frameless]="true" Padding="none">` root, `<mj-surface Level="base">` hero container, `<mj-badge>` status/entryType chips via `journalStatusBadgeProps()`, `<mj-metric>` stats (`Debits`, `Credits`, `Difference`), and preserved `Company` record link + `EditMode` `<mj-form-field>` controls.
 6. **JournalEntryOverviewPanel** (`journal-entry-overview.panel.ts`, `journal-entry-overview.panel.html`):
    - Slot: `MJ_BizApps_Accounting: Journal Entries` (`before-fields`, `sortKey: 90`, `replacesSectionKey: 'lifecycleAndPosting'`).
-   - Composition: `<mj-surface Level="bare" [Frameless]="true" Padding="none">` root, 4 `<mj-card>` sections (`Lifecycle`, `Posting`, `Source`, `Reversal`) inside `<mj-collapsible-panel>`, and `<mj-badge>` lifecycle status and `Balanced`/`Unbalanced` pills.
+   - Composition: `<mj-surface Level="bare" [Frameless]="true" Padding="none">` root, 4 `<mj-card>` sections (`Lifecycle`, `Posting`, `Source`, `Reversal`) inside `<mj-collapsible-panel>`, and `<mj-badge>` lifecycle status and `Balanced`/`Unbalanced` pills (gated on `LinesReady` after `ensureJournalEntryLines()` resolves so unloaded entries never flash a false `Balanced` state).
 
 ## 2. Preserved Contracts & Out-of-Scope Boundaries
 

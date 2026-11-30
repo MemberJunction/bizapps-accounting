@@ -76,6 +76,7 @@ describe('JournalEntryOverviewPanel — "Build a batch…" needs the batch-opera
 
 const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
 const JEL_ENTITY = 'MJ_BizApps_Accounting: Journal Entry Lines';
+const JELD_ENTITY = 'MJ_BizApps_Accounting: Journal Entry Line Dimensions';
 
 describe('JournalEntryOverviewPanel — primitives, balanced/unbalanced badge & multi-currency fixture (DOM)', () => {
   beforeEach(async () => {
@@ -95,6 +96,7 @@ describe('JournalEntryOverviewPanel — primitives, balanced/unbalanced badge & 
         'ReversedByJournalEntry',
       ]),
       stubEntityInfo(JEL_ENTITY, ['ID', 'JournalEntryID', 'DebitAmount', 'CreditAmount']),
+      stubEntityInfo(JELD_ENTITY, ['ID', 'JournalEntryLineID']),
     ]);
 
     await TestBed.configureTestingModule({
@@ -129,6 +131,7 @@ describe('JournalEntryOverviewPanel — primitives, balanced/unbalanced badge & 
       Status: 'GLPosted',
       GLReferenceID: 'ERP-USD-9001',
     });
+    vi.spyOn(usdEntry, 'LoadRelatedRecords').mockResolvedValue(undefined);
     const usdDr = (await usdEntry.Lines.Create()) as mjBizAppsAccountingJournalEntryLineEntity;
     usdDr.DebitAmount = 2500;
     const usdCr = (await usdEntry.Lines.Create()) as mjBizAppsAccountingJournalEntryLineEntity;
@@ -137,6 +140,8 @@ describe('JournalEntryOverviewPanel — primitives, balanced/unbalanced badge & 
     const balancedFixture = TestBed.createComponent(JournalEntryOverviewPanel);
     balancedFixture.componentInstance.Record = usdEntry;
     balancedFixture.componentInstance.FormComponent = stubFormHost();
+    balancedFixture.detectChanges();
+    await balancedFixture.whenStable();
     balancedFixture.detectChanges();
 
     const balancedEl = balancedFixture.nativeElement as HTMLElement;
@@ -158,6 +163,7 @@ describe('JournalEntryOverviewPanel — primitives, balanced/unbalanced badge & 
       Status: 'Pending',
       GLReferenceID: 'ERP-EUR-9002',
     });
+    vi.spyOn(eurEntry, 'LoadRelatedRecords').mockResolvedValue(undefined);
     const eurDr = (await eurEntry.Lines.Create()) as mjBizAppsAccountingJournalEntryLineEntity;
     eurDr.DebitAmount = 1800;
     const eurCr = (await eurEntry.Lines.Create()) as mjBizAppsAccountingJournalEntryLineEntity;
@@ -167,11 +173,85 @@ describe('JournalEntryOverviewPanel — primitives, balanced/unbalanced badge & 
     unbalancedFixture.componentInstance.Record = eurEntry;
     unbalancedFixture.componentInstance.FormComponent = stubFormHost();
     unbalancedFixture.detectChanges();
+    await unbalancedFixture.whenStable();
+    unbalancedFixture.detectChanges();
 
     const unbalancedEl = unbalancedFixture.nativeElement as HTMLElement;
     const unbalancedBadges = Array.from(unbalancedEl.querySelectorAll('mj-badge')).map((b) =>
       b.textContent?.trim(),
     );
     expect(unbalancedBadges).toEqual(['Pending', 'Unbalanced']);
+  });
+
+  it('hides the Balanced/Unbalanced badge until deferred lines finish loading and updates on refresh', async () => {
+    const entry = await entityObject<mjBizAppsAccountingJournalEntryEntity>(JE_ENTITY);
+    await entry.LoadFromData({
+      ID: 'je-deferred-1',
+      Status: 'Pending',
+      GLReferenceID: 'ERP-DEF-1001',
+    });
+
+    let resolveInitialLoad!: () => void;
+    const initialLoadDeferred = new Promise<void>((resolve) => {
+      resolveInitialLoad = resolve;
+    });
+    const loadRelatedSpy = vi.spyOn(entry, 'LoadRelatedRecords').mockImplementation(async () => {
+      await initialLoadDeferred;
+      const dr = (await entry.Lines.Create()) as mjBizAppsAccountingJournalEntryLineEntity;
+      dr.DebitAmount = 900;
+      const cr = (await entry.Lines.Create()) as mjBizAppsAccountingJournalEntryLineEntity;
+      cr.CreditAmount = 400;
+    });
+
+    const fixture = TestBed.createComponent(JournalEntryOverviewPanel);
+    fixture.componentInstance.Record = entry;
+    fixture.componentInstance.FormComponent = stubFormHost();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const readBadges = (): string[] =>
+      Array.from(el.querySelectorAll('mj-badge')).map((b) => b.textContent?.trim() ?? '');
+
+    // Before Lines finish loading, Lines.Items is empty — badge must NOT falsely show 'Balanced'.
+    expect(loadRelatedSpy).toHaveBeenCalledWith('Lines');
+    expect(fixture.componentInstance.LinesReady).toBe(false);
+    expect(fixture.componentInstance.Balanced).toBe(false);
+    expect(readBadges()).toEqual(['Pending']);
+
+    resolveInitialLoad();
+    await initialLoadDeferred;
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.LinesReady).toBe(true);
+    expect(fixture.componentInstance.Balanced).toBe(false);
+    expect(readBadges()).toEqual(['Pending', 'Unbalanced']);
+
+    // Refreshing the record resets LinesReady while force-loading updated lines, then shows Balanced.
+    let resolveRefresh!: () => void;
+    const refreshDeferred = new Promise<void>((resolve) => {
+      resolveRefresh = resolve;
+    });
+    vi.spyOn(entry.Lines, 'Load').mockImplementation(async () => {
+      await refreshDeferred;
+      const balancingCr = (await entry.Lines.Create()) as mjBizAppsAccountingJournalEntryLineEntity;
+      balancingCr.CreditAmount = 500;
+      return true;
+    });
+
+    fixture.componentInstance.OnRecordRefreshed(entry);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.LinesReady).toBe(false);
+    expect(readBadges()).toEqual(['Pending']);
+
+    resolveRefresh();
+    await refreshDeferred;
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.LinesReady).toBe(true);
+    expect(fixture.componentInstance.Balanced).toBe(true);
+    expect(readBadges()).toEqual(['Pending', 'Balanced']);
   });
 });
