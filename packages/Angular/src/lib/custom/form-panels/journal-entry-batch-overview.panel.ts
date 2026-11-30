@@ -542,9 +542,7 @@ export class JournalEntryBatchOverviewComponent implements OnInit, OnChanges {
                 MaxRows: 20,
                 ResultType: 'simple' as const,
             };
-            const res = provider?.CurrentUser
-                ? await rv.RunView<MemberEntryQueryRow>(params, provider.CurrentUser)
-                : await rv.RunView<MemberEntryQueryRow>(params);
+            const res = await rv.RunView<MemberEntryQueryRow>(params);
 
             if (!res?.Success) {
                 this.MemberEntries = [];

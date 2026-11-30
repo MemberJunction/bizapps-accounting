@@ -1,4 +1,16 @@
-import { BaseEntity, EntityInfo, Metadata } from '@memberjunction/core';
+import {
+  AllMetadata,
+  BaseEntity,
+  EntityInfo,
+  IEntityDataProvider,
+  IMetadataProvider,
+  InMemoryLocalStorageProvider,
+  Metadata,
+  ProviderConfigDataBase,
+  ProviderType,
+  UserInfo,
+  UserRoleInfo,
+} from '@memberjunction/core';
 import { MJGlobal } from '@memberjunction/global';
 import '@mj-biz-apps/accounting-entities';
 
@@ -26,13 +38,30 @@ function fieldData(name: string): Record<string, unknown> {
   };
 }
 
+const STUB_ROLE_ID = 'role-stub-test';
+
 export function stubEntityInfo(name: string, fieldNames: string[]): EntityInfo {
+  const id = `id-${name}`;
   return new EntityInfo({
-    ID: `id-${name}`,
+    ID: id,
     Name: name,
     Status: 'Active',
     AllowDirectSQL: true,
+    AllowCreateAPI: true,
+    AllowUpdateAPI: true,
+    AllowDeleteAPI: true,
     EntityFields: fieldNames.map(fieldData),
+    EntityPermissions: [
+      {
+        EntityID: id,
+        RoleID: STUB_ROLE_ID,
+        Type: 'Allow',
+        CanCreate: true,
+        CanRead: true,
+        CanUpdate: true,
+        CanDelete: true,
+      },
+    ],
   });
 }
 
@@ -51,23 +80,97 @@ export async function entityObject<T extends BaseEntity>(entityName: string): Pr
   return entity;
 }
 
+function notImplemented(member: string): never {
+  throw new Error(`StubMetadataProvider.${member} is not implemented in this test`);
+}
+
 /**
  * Installs a provider that knows only `entities`, on both globals: `Metadata.Provider`, and
  * `BaseEntity.Provider`, which is the one `BaseEntity.ProviderToUse` (and so a collection) reads.
  */
 export function installStubProvider(entities: EntityInfo[]): void {
   registered = entities;
-  const provider = {
+  const userRole = new UserRoleInfo({ UserID: 'user-stub-test', RoleID: STUB_ROLE_ID });
+  const user = new UserInfo(undefined, { ID: 'user-stub-test', UserRoles: [userRole] });
+  const localStorageProvider = new InMemoryLocalStorageProvider();
+  const configData = new ProviderConfigDataBase({});
+  const allMetadata = new AllMetadata();
+  allMetadata.CurrentUser = user;
+  allMetadata.AllEntities = entities;
+
+  const provider: IMetadataProvider & IEntityDataProvider = {
+    ProviderType: ProviderType.Network,
+    DatabaseConnection: null,
+    InstanceConnectionString: 'test-stub',
+    Config: async () => true,
     Entities: entities,
-    FindEntityByName: (name: string) => entities.find((e) => e.Name.toLowerCase() === name.toLowerCase()),
+    EntityByName: (name: string) =>
+      entities.find((e) => e.Name.toLowerCase() === name.trim().toLowerCase()),
+    EntityByID: (id: string) =>
+      entities.find((e) => e.ID.toLowerCase() === id.trim().toLowerCase()),
+    Applications: [],
+    CurrentUser: user,
+    Roles: [],
+    RowLevelSecurityFilters: [],
+    AuditLogTypes: [],
+    Authorizations: [],
+    AuthorizationRoles: [],
+    Queries: [],
+    QueryFields: [],
+    QueryCategories: [],
+    QueryPermissions: [],
+    QueryEntities: [],
+    QueryParameters: [],
+    QueryDependencies: [],
+    SQLDialects: [],
+    QuerySQLs: [],
+    Libraries: [],
+    VisibleExplorerNavigationItems: [],
+    AllExplorerNavigationItems: [],
+    LatestRemoteMetadata: [],
+    LatestLocalMetadata: [],
+    AllMetadata: allMetadata,
+    LocalMetadataObsolete: () => false,
     // What `Lines.Create()` and `Dimensions.Create()` call. Without it a collection cannot issue a
     // child at all, which is the point: production has no other way to make one either.
-    GetEntityObject: (name: string) => entityObject(name),
-    Config: { ActiveStatusAssertions: false },
-    BeginTransaction: async () => undefined,
-    CommitTransaction: async () => undefined,
-    RollbackTransaction: async () => undefined,
-  } as never; // implements only what these specs reach; IMetadataProvider has ~300 lines of members
+    GetEntityObject: <T extends BaseEntity>(name: string) => entityObject<T>(name),
+    GetRecordDependencies: async () => [],
+    GetRecordDuplicates: async () => notImplemented('GetRecordDuplicates'),
+    GetEntityDependencies: async () => [],
+    MergeRecords: async () => notImplemented('MergeRecords'),
+    GetEntityRecordName: async () => '',
+    GetEntityRecordNames: async () => [],
+    GetCachedRecordName: async () => undefined,
+    HasCachedRecordName: () => false,
+    GetCachedRecordNameOnlyIfCached: () => undefined,
+    SetCachedRecordName: () => undefined,
+    GetRecordFavoriteStatus: async () => false,
+    SetRecordFavoriteStatus: async () => undefined,
+    CreateTransactionGroup: async () => notImplemented('CreateTransactionGroup'),
+    Refresh: async () => true,
+    RefreshIfNeeded: async () => true,
+    CheckToSeeIfRefreshNeeded: async () => false,
+    LocalStorageProvider: localStorageProvider,
+    FileSystemProvider: null,
+    RefreshRemoteMetadataTimestamps: async () => true,
+    SaveLocalMetadataToStorage: async () => undefined,
+    RemoveLocalMetadataFromStorage: async () => undefined,
+    GetDatasetByName: async () => notImplemented('GetDatasetByName'),
+    GetDatasetStatusByName: async () => notImplemented('GetDatasetStatusByName'),
+    GetAndCacheDatasetByName: async () => notImplemented('GetAndCacheDatasetByName'),
+    GetLocalDatasetTimestamp: async () => new Date(0),
+    IsDatasetCacheUpToDate: async () => true,
+    GetCachedDataset: async () => notImplemented('GetCachedDataset'),
+    CacheDataset: async () => undefined,
+    IsDatasetCached: async () => false,
+    GetDatasetCacheKey: () => '',
+    ClearDatasetCache: async () => undefined,
+    ConfigData: configData,
+    Load: async () => ({}),
+    Save: async () => ({}),
+    Delete: async () => true,
+    GetRecordChanges: async () => [],
+  };
   Metadata.Provider = provider;
   BaseEntity.Provider = provider;
 }
