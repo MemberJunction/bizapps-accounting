@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { Metadata } from '@memberjunction/core';
 import { MJCompanyEntity, UserInfoEngine } from '@memberjunction/core-entities';
 import { MJGlobal } from '@memberjunction/global';
 import { BaseFormPanel } from '@memberjunction/ng-base-forms';
@@ -82,7 +81,6 @@ describe('CompanyAccountingHeaderPanel (DOM + primitives + registration)', () =>
 
     vi.spyOn(AccountingEngineBase.Instance, 'Config').mockResolvedValue(true);
     vi.spyOn(AccountingEngineBase.Instance, 'CompanyProfileByID').mockReturnValue(profile);
-    vi.spyOn(Metadata, 'Provider', 'get').mockReturnValue(Metadata.Provider);
 
     await TestBed.configureTestingModule({
       imports: [CustomFormsModule],
