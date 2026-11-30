@@ -1,0 +1,148 @@
+<div class="aphw-widget" [class.aphw-widget--compact]="IsCompactSurface">
+  <mj-card class="aphw-shell" Level="base" Padding="md" Gap="sm" AriaLabel="Accounting Period Health">
+    <header class="aphw-header" mjCardHeader>
+      <div class="aphw-header-title-group">
+        <span class="aphw-header-icon" aria-hidden="true">
+          <i class="fa-solid fa-calendar-check"></i>
+        </span>
+        <div class="aphw-header-titles">
+          <h3 class="aphw-title">Fiscal Period Health</h3>
+          @if (!IsCompactSurface) {
+            <span class="aphw-subtitle">Open &amp; closing cutoffs as of {{ Summary.ReferenceDay }}</span>
+          }
+        </div>
+      </div>
+      <div class="aphw-header-actions">
+        <mj-badge [Tone]="Summary.HealthTone" Variant="subtle" Size="xs" [Pill]="true">
+          {{ Summary.HealthBadgeLabel }}
+        </mj-badge>
+        <button
+          type="button"
+          class="aphw-refresh-btn"
+          [disabled]="IsLoading"
+          (click)="loadContent()"
+          aria-label="Refresh fiscal period health"
+          title="Refresh fiscal period health">
+          <i class="fa-solid fa-rotate" [class.fa-spin]="IsLoading" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="aphw-body" mjCardBody>
+      <mj-surface class="aphw-kpi-strip" Level="sunken" Padding="sm" Radius="surface" aria-label="Fiscal period balance summary">
+        <div class="aphw-kpi-grid">
+          <mj-stat-tile
+            class="aphw-kpi-tile"
+            Label="Active Periods"
+            [Value]="Summary.OpenPeriodCount"
+            IconName="check"
+            [IconTone]="Summary.HealthTone"
+            [Tone]="Summary.HealthTone"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.ClosingPeriodCount > 0 ? Summary.ClosingPeriodCount + ' closing' : 'Current'"
+            [BadgeTone]="Summary.ClosingPeriodCount > 0 ? 'warning' : 'success'"
+            BadgeVariant="subtle" />
+          <mj-stat-tile
+            class="aphw-kpi-tile"
+            Label="Pending Balance"
+            [Value]="FormattedPendingBalance"
+            IconName="activity"
+            IconTone="info"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.TotalPendingEntries + ' pending'"
+            [BadgeTone]="Summary.TotalPendingEntries > 0 ? 'info' : 'neutral'"
+            BadgeVariant="subtle" />
+          <mj-stat-tile
+            class="aphw-kpi-tile"
+            Label="Posted Balance"
+            [Value]="FormattedPostedBalance"
+            [IconName]="Summary.AttentionPeriodCount > 0 ? 'alert-triangle' : 'check'"
+            [IconTone]="Summary.AttentionPeriodCount > 0 ? 'error' : 'success'"
+            [Tone]="Summary.AttentionPeriodCount > 0 ? 'error' : 'success'"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.AttentionPeriodCount > 0 ? Summary.AttentionPeriodCount + ' attention' : 'Balanced'"
+            [BadgeTone]="Summary.AttentionPeriodCount > 0 ? 'error' : 'success'"
+            BadgeVariant="subtle" />
+        </div>
+      </mj-surface>
+
+      @if (IsLoading) {
+        <mj-card class="aphw-state-card" Level="sunken" Padding="sm" Gap="none">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="info" Size="sm" Tone="info" [Decorative]="true" />
+            </span>
+            <span mjRowContent>Loading fiscal period health…</span>
+          </mj-row>
+        </mj-card>
+      } @else if (ErrorMessage) {
+        <mj-card class="aphw-state-card" Level="sunken" Padding="sm" Gap="none" Tone="error">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+            </span>
+            <span mjRowContent role="alert">{{ ErrorMessage }}</span>
+            <span mjRowTrailing>
+              <mj-badge Tone="error" Variant="subtle" Size="xs" [Pill]="true">Error</mj-badge>
+            </span>
+          </mj-row>
+        </mj-card>
+      } @else if (Summary.Periods.length === 0) {
+        <mj-card class="aphw-state-card" Level="sunken" Padding="md" Gap="none">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="info" Size="sm" Tone="neutral" [Decorative]="true" />
+            </span>
+            <span mjRowContent>No active accounting company profiles found.</span>
+          </mj-row>
+        </mj-card>
+      } @else {
+        <mj-card class="aphw-list-card" Level="base" Padding="xs" Gap="xs">
+          @for (period of Summary.Periods; track period.CompanyID) {
+            <mj-row
+              class="aphw-period-row"
+              Density="sm"
+              [Interactive]="true"
+              [Tone]="period.Tone"
+              (AfterSelect)="OnOpenCompanyProfile(period)">
+              <span mjRowLeading aria-hidden="true">
+                <mj-icon
+                  [Name]="period.Tone === 'success' ? 'check' : 'alert-triangle'"
+                  Size="sm"
+                  [Tone]="period.Tone"
+                  [Decorative]="true" />
+              </span>
+              <span mjRowContent class="aphw-row-body">
+                <span class="aphw-row-title">{{ period.CompanyName }}</span>
+                <span class="aphw-row-meta">{{ period.PeriodSummaryText }}</span>
+              </span>
+              <span mjRowTrailing class="aphw-row-trailing">
+                @if (!IsCompactSurface) {
+                  <span class="aphw-row-balance">{{ FormatCompanyBalance(period) }}</span>
+                }
+                <mj-badge [Tone]="period.Tone" Variant="subtle" Size="xs" [Pill]="true">
+                  {{ period.StatusLabel }}
+                </mj-badge>
+              </span>
+            </mj-row>
+          }
+        </mj-card>
+      }
+    </div>
+
+    <footer class="aphw-footer" mjCardFooter>
+      <span class="aphw-footer-note">
+        {{ Summary.OpenPeriodCount }} {{ Summary.OpenPeriodCount === 1 ? 'entity' : 'entities' }} · {{ Summary.PrimaryCurrencyCode }}
+      </span>
+      <button type="button" class="aphw-link-btn" (click)="OnOpenPeriodsWorkspace()">
+        Manage Periods <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+      </button>
+    </footer>
+  </mj-card>
+</div>
