@@ -16,6 +16,7 @@ import {
     MJSurfaceComponent,
 } from '@memberjunction/ui-primitives-core/angular';
 import { NavigationService } from '@memberjunction/ng-shared';
+import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import { BaseFormComponent, BaseFormPanel, BaseFormsModule } from '@memberjunction/ng-base-forms';
 import { RegisterClassEx } from '@memberjunction/global';
 import { MJCompanyEntity } from '@memberjunction/core-entities';
@@ -231,6 +232,7 @@ const COMP_OVERVIEW_CSS = `
     imports: [
         CommonModule,
         BaseFormsModule,
+        SharedGenericModule,
         MJSurfaceComponent,
         MJCardComponent,
         MJCardHeaderDirective,
@@ -362,7 +364,11 @@ const COMP_OVERVIEW_CSS = `
                         </header>
 
                         <div class="mja-table-scroll" mjCardBody>
-                            @if (LoadError) {
+                            @if (IsLoading) {
+                                <div class="mja-empty-state">
+                                    <mj-loading text="Loading recent batches…" size="small"></mj-loading>
+                                </div>
+                            } @else if (LoadError) {
                                 <mj-row Density="sm" Tone="error">
                                     <span mjRowLeading aria-hidden="true">
                                         <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
@@ -517,9 +523,7 @@ export class CompanyAccountingOverviewComponent implements OnInit, OnChanges {
                 MaxRows: 10,
                 ResultType: 'simple' as const,
             };
-            const res = provider?.CurrentUser
-                ? await rv.RunView<RecentBatchQueryRow>(params, provider.CurrentUser)
-                : await rv.RunView<RecentBatchQueryRow>(params);
+            const res = await rv.RunView<RecentBatchQueryRow>(params);
 
             if (!res?.Success) {
                 this.Batches = [];
