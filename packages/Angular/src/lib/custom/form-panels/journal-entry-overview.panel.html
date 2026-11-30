@@ -26,7 +26,7 @@
                         </div>
                         @if (IsVoided) {
                             <p class="mja-je-ov-note mja-je-ov-note--pad">
-                                Voided {{ VoidedAtLabel }} by {{ Record.VoidedByUser || 'unknown user' }}: {{ Record.VoidReason }}
+                                Voided {{ VoidedAtLabel }} by {{ Record.VoidedByUser || 'an unrecorded user' }}: {{ Record.VoidReason }}
                                 It was never batched, is not sent to the ERP and counts in no balance.
                             </p>
                         }
