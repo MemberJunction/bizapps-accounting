@@ -6341,76 +6341,72 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
 
     /**
     * Validate() method override for MJ_BizApps_Accounting: Journal Entries entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * Table-Level: Ensures that approval details are complete: approval date, approving user, and approval level must all be provided together when an entry is approved, or all remain empty if not approved.
-    * * Table-Level: Approval level and requesting user must either both be provided or both be empty, ensuring that approval requirements always record who requested the approval.
+    * * Table-Level: Approval level and the user requesting approval must either both be provided or both be left blank.
+    * * Table-Level: An entry must either have no approval details (both approval date and approver are empty) or be fully approved with an approval date, approver, and approval level all provided.
     * * Table-Level: Journal entries that are assigned to a batch and have an approval level specified must have an approval date recorded.
     * * Table-Level: If a record's status is set to 'GLPosted', a GL Posted Date must be provided to record when the transaction was posted.
-    * * Table-Level: Journal entries must belong to a journal entry batch unless their status is Pending or Voided.
     * * Table-Level: Both the Linked Entity and Linked Record must be provided together, or both must be left empty, to ensure a complete link reference.
     * * Table-Level: A journal entry cannot be reversed by itself. The reversing journal entry must be a different record to prevent self-referential errors.
     * * Table-Level: A journal entry cannot reverse itself. The reversed journal entry reference must be different from the journal entry's own ID.
+    * * Table-Level: Journal entries must belong to a journal entry batch unless their status is Pending or Voided.
+    * * Table-Level: Voided records must have a void reason, voided timestamp, and the user who voided them specified. When the status is not voided, all void details must be empty.
     * * Table-Level: Voided journal entries cannot be assigned to a journal entry batch.
-    * * Table-Level: Voided records must include a void reason, voided date, and the user who voided the record, while non-voided records must have all void-related fields left blank.
     * @public
     * @method
     * @override
     */
     public override Validate(): ValidationResult {
         const result = super.Validate();
-        this.ValidateApprovalDetails(result);
         this.ValidateApprovalLevelAndRequestedByUserID(result);
-        this.ValidateApprovalLevelBatchAndApprovedAt(result);
+        this.ValidateApprovalStatus(result);
+        this.ValidateApprovedAtRequiredWhenApprovalLevelAndBatchSet(result);
         this.ValidateGLPostedAtWhenStatusIsGLPosted(result);
-        this.ValidateJournalEntryBatchIDForStatus(result);
         this.ValidateLinkedEntityAndRecordBothOrNeither(result);
         this.ValidateReversedByJournalEntryIDNotEqualToID(result);
         this.ValidateReversesJournalEntryIDNotEqualToID(result);
-        this.ValidateStatusAndJournalEntryBatchID(result);
-        this.ValidateVoidFieldsForStatus(result);
+        this.ValidateStatusOrJournalEntryBatchIDRequired(result);
+        this.ValidateStatusVoidDetails(result);
+        this.ValidateStatusVoidedJournalEntryBatch(result);
         result.Success = result.Success && (result.Errors.length === 0);
 
         return result;
     }
 
     /**
-    * Ensures that approval details are complete: approval date, approving user, and approval level must all be provided together when an entry is approved, or all remain empty if not approved.
+    * Approval level and the user requesting approval must either both be provided or both be left blank.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateApprovalDetails(result: ValidationResult): void {
-    	const hasApprovedAt = this.ApprovedAt != null;
-    	const hasApprovedByUserID = this.ApprovedByUserID != null;
+    public ValidateApprovalLevelAndRequestedByUserID(result: ValidationResult): void {
     	const hasApprovalLevel = this.ApprovalLevel != null && this.ApprovalLevel.trim().length > 0;
+    	const hasApprovalRequestedByUserID = this.ApprovalRequestedByUserID != null;
     
-    	const isUnapproved = !hasApprovedAt && !hasApprovedByUserID;
-    	const isFullyApproved = hasApprovedAt && hasApprovedByUserID && hasApprovalLevel;
-    
-    	if (!isUnapproved && !isFullyApproved) {
+    	if (hasApprovalLevel !== hasApprovalRequestedByUserID) {
     		result.Errors.push(new ValidationErrorInfo(
-    			"ApprovedAt",
-    			"When approving an entry, approval timestamp, approving user, and approval level must all be specified. If not approved, approval timestamp and approving user must be blank.",
-    			this.ApprovedAt,
+    			"ApprovalLevel",
+    			"Approval Level and Approval Requested By User must both be set or both be empty.",
+    			this.ApprovalLevel,
     			ValidationErrorType.Failure
     		));
     	}
     }
 
     /**
-    * Approval level and requesting user must either both be provided or both be empty, ensuring that approval requirements always record who requested the approval.
+    * An entry must either have no approval details (both approval date and approver are empty) or be fully approved with an approval date, approver, and approval level all provided.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateApprovalLevelAndRequestedByUserID(result: ValidationResult) {
-    	const hasApprovalLevel = this.ApprovalLevel != null && this.ApprovalLevel.trim().length > 0;
-    	const hasRequestedByUser = this.ApprovalRequestedByUserID != null;
+    public ValidateApprovalStatus(result: ValidationResult) {
+    	const isUnapproved = this.ApprovedAt == null && this.ApprovedByUserID == null;
+    	const isFullyApproved = this.ApprovedAt != null && this.ApprovedByUserID != null && this.ApprovalLevel != null && this.ApprovalLevel.trim().length > 0;
     
-    	if ((hasApprovalLevel && !hasRequestedByUser) || (!hasApprovalLevel && hasRequestedByUser)) {
+    	if (!isUnapproved && !isFullyApproved) {
     		result.Errors.push(new ValidationErrorInfo(
-    			"ApprovalLevel",
-    			"Approval level and the user requesting approval must both be provided together, or both be left blank.",
-    			this.ApprovalLevel,
+    			"ApprovedAt",
+    			"Approval information must either be completely blank or fully populated with approval date, approver, and approval level.",
+    			this.ApprovedAt,
     			ValidationErrorType.Failure
     		));
     	}
@@ -6422,11 +6418,11 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     * @public
     * @method
     */
-    public ValidateApprovalLevelBatchAndApprovedAt(result: ValidationResult) {
+    public ValidateApprovedAtRequiredWhenApprovalLevelAndBatchSet(result: ValidationResult) {
     	if (this.ApprovalLevel != null && this.JournalEntryBatchID != null && this.ApprovedAt == null) {
     		result.Errors.push(new ValidationErrorInfo(
     			"ApprovedAt",
-    			"An approval date is required for batched journal entries that have an approval level specified.",
+    			"An approval date is required for batched journal entries that have an approval level assigned.",
     			this.ApprovedAt,
     			ValidationErrorType.Failure
     		));
@@ -6445,23 +6441,6 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     			"GLPostedAt",
     			"A GL Posted Date must be specified when the status is GLPosted.",
     			this.GLPostedAt,
-    			ValidationErrorType.Failure
-    		));
-    	}
-    }
-
-    /**
-    * Journal entries must belong to a journal entry batch unless their status is Pending or Voided.
-    * @param result - the ValidationResult object to add any errors or warnings to
-    * @public
-    * @method
-    */
-    public ValidateJournalEntryBatchIDForStatus(result: ValidationResult) {
-    	if (this.Status !== 'Voided' && this.Status !== 'Pending' && this.JournalEntryBatchID == null) {
-    		result.Errors.push(new ValidationErrorInfo(
-    			"JournalEntryBatchID",
-    			"Journal Entry Batch is required unless the entry status is Pending or Voided.",
-    			this.JournalEntryBatchID,
     			ValidationErrorType.Failure
     		));
     	}
@@ -6522,16 +6501,16 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     }
 
     /**
-    * Voided journal entries cannot be assigned to a journal entry batch.
+    * Journal entries must belong to a journal entry batch unless their status is Pending or Voided.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateStatusAndJournalEntryBatchID(result: ValidationResult) {
-    	if (this.Status === 'Voided' && this.JournalEntryBatchID != null) {
+    public ValidateStatusOrJournalEntryBatchIDRequired(result: ValidationResult): void {
+    	if (this.Status !== 'Voided' && this.Status !== 'Pending' && this.JournalEntryBatchID == null) {
     		result.Errors.push(new ValidationErrorInfo(
     			"JournalEntryBatchID",
-    			"A voided journal entry cannot be associated with a journal entry batch.",
+    			"A Journal Entry Batch must be assigned unless the status is 'Pending' or 'Voided'.",
     			this.JournalEntryBatchID,
     			ValidationErrorType.Failure
     		));
@@ -6539,35 +6518,54 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     }
 
     /**
-    * Voided records must include a void reason, voided date, and the user who voided the record, while non-voided records must have all void-related fields left blank.
+    * Voided records must have a void reason, voided timestamp, and the user who voided them specified. When the status is not voided, all void details must be empty.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateVoidFieldsForStatus(result: ValidationResult) {
+    public ValidateStatusVoidDetails(result: ValidationResult): void {
     	const isVoided = this.Status === 'Voided';
-    	const hasVoidReason = this.VoidReason != null && this.VoidReason.trim().length > 0;
-    	const hasVoidedAt = this.VoidedAt != null;
-    	const hasVoidedBy = this.VoidedByUserID != null;
-    
     	if (isVoided) {
-    		if (!hasVoidReason || !hasVoidedAt || !hasVoidedBy) {
+    		const hasReason = this.VoidReason != null && this.VoidReason.trim().length > 0;
+    		const hasVoidedAt = this.VoidedAt != null;
+    		const hasVoidedByUser = this.VoidedByUserID != null;
+    		if (!hasReason || !hasVoidedAt || !hasVoidedByUser) {
     			result.Errors.push(new ValidationErrorInfo(
-    				"Status",
-    				"Voided entries must specify a void reason, date voided, and the user who voided the record.",
+    				'Status',
+    				'When status is Voided, VoidReason, VoidedAt, and VoidedByUserID are all required.',
     				this.Status,
     				ValidationErrorType.Failure
     			));
     		}
     	} else {
-    		if (this.VoidReason != null || hasVoidedAt || hasVoidedBy) {
+    		const hasReason = this.VoidReason != null;
+    		const hasVoidedAt = this.VoidedAt != null;
+    		const hasVoidedByUser = this.VoidedByUserID != null;
+    		if (hasReason || hasVoidedAt || hasVoidedByUser) {
     			result.Errors.push(new ValidationErrorInfo(
-    				"Status",
-    				"Entries that are not voided cannot have a void reason, voided date, or voided by user.",
+    				'Status',
+    				'When status is not Voided, VoidReason, VoidedAt, and VoidedByUserID must be empty.',
     				this.Status,
     				ValidationErrorType.Failure
     			));
     		}
+    	}
+    }
+
+    /**
+    * Voided journal entries cannot be assigned to a journal entry batch.
+    * @param result - the ValidationResult object to add any errors or warnings to
+    * @public
+    * @method
+    */
+    public ValidateStatusVoidedJournalEntryBatch(result: ValidationResult): void {
+    	if (this.Status === 'Voided' && this.JournalEntryBatchID != null) {
+    		result.Errors.push(new ValidationErrorInfo(
+    			"JournalEntryBatchID",
+    			"A voided journal entry cannot be associated with a journal entry batch.",
+    			this.JournalEntryBatchID,
+    			ValidationErrorType.Failure
+    		));
     	}
     }
 
