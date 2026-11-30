@@ -31,4 +31,5 @@ All 6 read-only header and overview form panels compose `@memberjunction/ui-prim
 - **Unit & Hygiene Guard**: `packages/Angular/src/__tests__/journal-entry-panel.helpers.test.ts` and `packages/Angular/src/__tests__/accounting-form-panels-primitives.test.ts` (`pnpm --filter @mj-biz-apps/accounting-ng run test`).
 - **DOM Tests**: 6 co-located `*.dom.test.ts` suites under `packages/Angular/src/lib/custom/form-panels/` (`pnpm --filter @mj-biz-apps/accounting-ng run test:dom`).
 - **Typecheck & Build**: `pnpm --filter @mj-biz-apps/accounting-ng run test:types` and `pnpm --filter @mj-biz-apps/accounting-ng run build`.
-- **Before / After Playwright Screenshots**: Captured under `.mj/specs/s61-accounting-overview-panels/screenshots/` (`before-*.png` and `after-*.png`).
+
+Visual verification is performed in the live MJ Explorer app (pending live-Explorer review); standalone harness screenshots are not used.
