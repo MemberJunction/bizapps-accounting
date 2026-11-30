@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { BaseFormPanel, BaseFormsModule } from '@memberjunction/ng-base-forms';
 import { MJGlobal } from '@memberjunction/global';
-import { RunView, RunViewParams } from '@memberjunction/core';
+import { RunView, RunViewParams, type RunViewResult } from '@memberjunction/core';
 import type { MJCompanyEntity } from '@memberjunction/core-entities';
 import { LoadCustomForms } from '../custom-forms.module';
 import {
@@ -32,6 +32,7 @@ describe('CompanyAccountingOverviewComponent — PostingDate reads as the stored
   useBusinessClock(WEST_OF_UTC);
 
   beforeEach(() => {
+    installStubProvider([stubEntityInfo(COMPANY_ENTITY, ['ID', 'Name'])]);
     TestBed.overrideComponent(CompanyAccountingOverviewComponent, { set: { imports: [CommonModule, BaseFormsModule], schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
     // `simple` results arrive as JSON: the DATE column is an ISO string at UTC midnight.
     vi.spyOn(RunView.prototype, 'RunView').mockImplementation(async (p: RunViewParams) =>
@@ -42,8 +43,12 @@ describe('CompanyAccountingOverviewComponent — PostingDate reads as the stored
   });
 
   it('shows a PostingDate of 1 October as Oct 1, not the evening before', async () => {
+    const company = await entityObject<MJCompanyEntity>(COMPANY_ENTITY);
+    company.NewRecord();
+    company.ID = '11111111-0000-4000-8000-000000000001';
+
     const fixture = TestBed.createComponent(CompanyAccountingOverviewComponent);
-    fixture.componentInstance.Record = { ID: '11111111-0000-4000-8000-000000000001' } as MJCompanyEntity;
+    fixture.componentInstance.Record = company;
     fixture.detectChanges();
     await fixture.whenStable();
     await vi.waitFor(() => expect(fixture.componentInstance.Batches).toHaveLength(1));
@@ -150,5 +155,34 @@ describe('CompanyAccountingOverviewPanel & Component — ui-primitives-core & re
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Batch query failed');
     expect(el.textContent).toContain('Error');
+  });
+
+  it('renders mj-loading while batches are loading and replaces it once RunView settles', async () => {
+    let resolveView!: (res: RunViewResult) => void;
+    const pending = new Promise<RunViewResult>((resolve) => {
+      resolveView = resolve;
+    });
+    vi.spyOn(RunView.prototype, 'RunView').mockReturnValue(pending);
+
+    const company = await entityObject<MJCompanyEntity>(COMPANY_ENTITY);
+    company.NewRecord();
+    company.ID = '11111111-0000-4000-8000-000000000012';
+
+    const fixture = TestBed.createComponent(CompanyAccountingOverviewComponent);
+    fixture.componentRef.setInput('Record', company);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.IsLoading).toBe(true);
+    expect(el.querySelector('mj-loading')).not.toBeNull();
+    expect(el.textContent).not.toContain('No recent ERP batches found');
+
+    resolveView(viewResult([], 0));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.IsLoading).toBe(false);
+    expect(el.querySelector('mj-loading')).toBeNull();
+    expect(el.textContent).toContain('No recent ERP batches found for this company.');
   });
 });
