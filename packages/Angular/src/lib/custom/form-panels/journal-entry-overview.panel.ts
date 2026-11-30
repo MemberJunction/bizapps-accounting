@@ -3,6 +3,7 @@ import { CompositeKey, Metadata } from '@memberjunction/core';
 import { RegisterClassEx } from '@memberjunction/global';
 import { BaseFormPanel } from '@memberjunction/ng-base-forms';
 import { NavigationService } from '@memberjunction/ng-shared';
+import type { PrimitiveTone } from '@memberjunction/ui-primitives-core';
 import type { mjBizAppsAccountingJournalEntryEntity } from '@mj-biz-apps/accounting-entities';
 import { UserCanOperateJournalEntryBatches } from '@mj-biz-apps/accounting-engine-base';
 import { awaitsApproval } from '../shared/je-rules';
@@ -64,6 +65,19 @@ export class JournalEntryOverviewPanel extends BaseFormPanel<mjBizAppsAccounting
         ];
     }
 
+    public get StatusBadgeTone(): PrimitiveTone {
+        switch (this.Record?.Status) {
+            case 'GLPosted':
+                return 'success';
+            case 'Batched':
+                return 'info';
+            case 'Pending':
+                return 'warning';
+            default:
+                return 'neutral';
+        }
+    }
+
     public get AwaitsReview(): boolean {
         return awaitsApproval(this.Record);
     }
@@ -78,7 +92,7 @@ export class JournalEntryOverviewPanel extends BaseFormPanel<mjBizAppsAccounting
         if (!this.Record.JournalEntryBatchID) {
             return;
         }
-        this.FormComponent.OnFormNavigate({
+        this.FormComponent?.OnFormNavigate({
             Kind: 'record',
             EntityName: JOURNAL_ENTRY_BATCH_ENTITY,
             PrimaryKey: CompositeKey.FromID(this.Record.JournalEntryBatchID),
@@ -110,7 +124,7 @@ export class JournalEntryOverviewPanel extends BaseFormPanel<mjBizAppsAccounting
         if (!this.Record.LinkedEntity || !this.Record.LinkedRecordID) {
             return;
         }
-        this.FormComponent.OnFormNavigate({
+        this.FormComponent?.OnFormNavigate({
             Kind: 'record',
             EntityName: this.Record.LinkedEntity,
             PrimaryKey: CompositeKey.FromID(this.Record.LinkedRecordID),
@@ -121,7 +135,7 @@ export class JournalEntryOverviewPanel extends BaseFormPanel<mjBizAppsAccounting
         if (!this.Record.ReversesJournalEntryID) {
             return;
         }
-        this.FormComponent.OnFormNavigate({
+        this.FormComponent?.OnFormNavigate({
             Kind: 'record',
             EntityName: JOURNAL_ENTRY_ENTITY,
             PrimaryKey: CompositeKey.FromID(this.Record.ReversesJournalEntryID),
@@ -132,7 +146,7 @@ export class JournalEntryOverviewPanel extends BaseFormPanel<mjBizAppsAccounting
         if (!this.Record.ReversedByJournalEntryID) {
             return;
         }
-        this.FormComponent.OnFormNavigate({
+        this.FormComponent?.OnFormNavigate({
             Kind: 'record',
             EntityName: JOURNAL_ENTRY_ENTITY,
             PrimaryKey: CompositeKey.FromID(this.Record.ReversedByJournalEntryID),

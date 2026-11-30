@@ -1,6 +1,8 @@
+import { Metadata, RunView, type IMetadataProvider } from '@memberjunction/core';
 import { ToCalendarDay, FromCalendarDay, type CalendarDay } from '@mj-biz-apps/common-entities';
 import type { mjBizAppsAccountingJournalEntryEntity } from '@mj-biz-apps/accounting-entities';
-import type { JEStatus } from '../shared/je-rules';
+import { sqlLiteral } from '../../transfer-pending/list-scaffold/sql-filter';
+import { isBalanced, type JEStatus } from '../shared/je-rules';
 
 const DATE_DISPLAY_OPTIONS: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' };
 
@@ -135,4 +137,102 @@ export async function ensureJournalEntryLines(
         await record.LoadRelatedRecords('Lines');
     }
     await Promise.all(record.Lines.Items.map((line) => line.Dimensions.Load(force)));
+}
+
+export type JournalLinesLoadStatus = 'loading' | 'ready' | 'error';
+
+export type JournalBalanceBadgeState = 'loading' | 'balanced' | 'unbalanced' | 'error';
+
+export interface JournalBalanceBadgeDescriptor {
+    State: JournalBalanceBadgeState;
+    Label: string;
+    Tone: 'neutral' | 'success' | 'error';
+    Icon: 'check' | 'alert-triangle' | null;
+}
+
+export interface JournalLinesLoadOutcome {
+    Lines: JournalLineAmount[];
+    Status: JournalLinesLoadStatus;
+    Ready: boolean;
+    ErrorMessage: string | null;
+}
+
+/**
+ * Resolves the tri-state balance badge descriptor from the current line-load status and totals.
+ * Never reports Balanced on zero lines while lines are still loading or failed to load.
+ */
+export function resolveJournalBalanceBadge(
+    loadStatus: JournalLinesLoadStatus,
+    debits: number,
+    credits: number,
+): JournalBalanceBadgeDescriptor {
+    if (loadStatus === 'loading') {
+        return { State: 'loading', Label: 'Loading', Tone: 'neutral', Icon: null };
+    }
+    if (loadStatus === 'error') {
+        return { State: 'error', Label: 'Error', Tone: 'error', Icon: 'alert-triangle' };
+    }
+    if (isBalanced(debits, credits)) {
+        return { State: 'balanced', Label: 'Balanced', Tone: 'success', Icon: 'check' };
+    }
+    return { State: 'unbalanced', Label: 'Unbalanced', Tone: 'error', Icon: 'alert-triangle' };
+}
+
+/**
+ * Loads journal entry line amounts via RunView (`ResultType: 'simple'`), always setting
+ * `Ready = true` in a `finally` block and mapping `Success: false` or thrown errors to `'error'`.
+ */
+export async function loadJournalEntryLinesSummary(
+    journalEntryId: string | null | undefined,
+    isSaved: boolean,
+    provider: IMetadataProvider | null | undefined = Metadata.Provider,
+    fallbackLines: readonly JournalLineAmount[] = [],
+): Promise<JournalLinesLoadOutcome> {
+    if (!isSaved || !journalEntryId) {
+        return {
+            Lines: fallbackLines.map((line) => ({
+                DebitAmount: line.DebitAmount ?? null,
+                CreditAmount: line.CreditAmount ?? null,
+            })),
+            Status: 'ready',
+            Ready: true,
+            ErrorMessage: null,
+        };
+    }
+
+    let ready = false;
+    let status: JournalLinesLoadStatus = 'loading';
+    let lines: JournalLineAmount[] = [];
+    let errorMessage: string | null = null;
+
+    try {
+        const activeProvider = provider ?? Metadata.Provider;
+        const rv = RunView.FromMetadataProvider(activeProvider);
+        const res = await rv.RunView<JournalLineAmount>(
+            {
+                EntityName: JEL_ENTITY,
+                ExtraFilter: `JournalEntryID = '${sqlLiteral(journalEntryId)}'`,
+                Fields: ['DebitAmount', 'CreditAmount'],
+                ResultType: 'simple',
+            },
+            activeProvider?.CurrentUser,
+        );
+        if (!res?.Success) {
+            status = 'error';
+            errorMessage = res?.ErrorMessage || 'Failed to load journal entry lines.';
+        } else {
+            lines = (res.Results ?? []).map((row) => ({
+                DebitAmount: row.DebitAmount ?? null,
+                CreditAmount: row.CreditAmount ?? null,
+            }));
+            status = 'ready';
+        }
+    } catch (err) {
+        status = 'error';
+        errorMessage = err instanceof Error ? err.message : String(err);
+    } finally {
+        ready = true;
+    }
+
+    return { Lines: lines, Status: status, Ready: ready, ErrorMessage: errorMessage };
 }

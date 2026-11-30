@@ -22,6 +22,21 @@ import {
   MJPageBodyInteriorComponent,
   MJStatBadgeComponent,
 } from '@memberjunction/ng-ui-components';
+import {
+  MJBadgeComponent,
+  MJCardBodyDirective,
+  MJCardComponent,
+  MJCardFooterDirective,
+  MJCardHeaderDirective,
+  MJIconComponent,
+  MJMetricComponent,
+  MJRowComponent,
+  MJRowContentDirective,
+  MJRowLeadingDirective,
+  MJRowTrailingDirective,
+  MJStatTileComponent,
+  MJSurfaceComponent,
+} from '@memberjunction/ui-primitives-core/angular';
 
 import { GLAccountFormComponentExtended, LoadGLAccountFormComponentExtended } from './GLAccount/gl-account-form.component';
 import { JournalEntryHeaderPanel } from './form-panels/journal-entry-header.panel';
@@ -72,6 +87,19 @@ const ACCOUNTING_PANELS = [
     MJDropdownComponent,
     MJPageBodyInteriorComponent,
     MJStatBadgeComponent,
+    MJBadgeComponent,
+    MJCardBodyDirective,
+    MJCardComponent,
+    MJCardFooterDirective,
+    MJCardHeaderDirective,
+    MJIconComponent,
+    MJMetricComponent,
+    MJRowComponent,
+    MJRowContentDirective,
+    MJRowLeadingDirective,
+    MJRowTrailingDirective,
+    MJStatTileComponent,
+    MJSurfaceComponent,
     WorkspaceTabStripComponent,
     WorkspaceCardComponent,
     WorkspaceTipDirective,

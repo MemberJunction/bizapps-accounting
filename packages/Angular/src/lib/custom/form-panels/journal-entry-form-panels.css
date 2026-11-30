@@ -123,6 +123,15 @@
     min-width: 0;
 }
 
+.mja-je-stat--balance {
+    gap: var(--mj-space-1);
+    align-items: flex-start;
+}
+
+.mja-je-balance-badge {
+    align-self: flex-start;
+}
+
 .mja-je-stat__label {
     font-size: var(--mj-text-xs);
     font-weight: 600;
@@ -266,7 +275,10 @@
 }
 
 .mja-je-ov-card__h {
-    padding: var(--mj-space-3) var(--mj-space-4) var(--mj-space-2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mj-space-2);
 }
 
 .mja-je-ov-card__h h3 {
@@ -285,7 +297,9 @@
 }
 
 .mja-je-ov-card__b {
-    padding: 4px var(--mj-space-4) var(--mj-space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-2);
 }
 
 .mja-je-ov-note {
@@ -420,7 +434,7 @@
     border-radius: var(--mj-radius-lg);
     background: var(--mj-bg-surface);
     overflow: hidden;
-    box-shadow: var(--mj-shadow-sm, 0 1px 3px rgba(0,0,0,0.05));
+    box-shadow: var(--mj-shadow-sm);
 }
 
 .mja-je-card__head {
@@ -485,7 +499,7 @@
 .mja-je-switch button.is-on {
     background: var(--mj-bg-surface);
     color: var(--mj-text-primary);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--mj-shadow-sm);
 }
 
 .mja-je-pad {
