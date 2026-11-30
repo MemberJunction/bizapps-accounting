@@ -100,7 +100,7 @@ describe('Form Panels Primitives Adoption, ClassFactory Registration & Hygiene (
       expect(reg, `Missing BaseFormPanel registration for ${expected.key}`).toBeDefined();
       const matched = panelRegs.find((r) => r.Key?.toLowerCase() === expected.key.toLowerCase());
       expect(matched, `Registration list missing ${expected.key}`).toBeDefined();
-      const meta = matched?.Metadata as Record<string, unknown> | undefined;
+      const meta = matched?.Metadata;
       expect(meta?.['entity']).toBe(expected.entity);
       expect(meta?.['slot']).toBe(expected.slot);
       expect(meta?.['sortKey']).toBe(expected.sortKey);
