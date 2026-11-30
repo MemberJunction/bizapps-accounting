@@ -1,11 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IMetadataProvider, Metadata, UserInfo } from '@memberjunction/core';
+import { MJGlobal } from '@memberjunction/global';
+import { BaseFormComponent, BaseFormPanel } from '@memberjunction/ng-base-forms';
 import { NavigationService } from '@memberjunction/ng-shared';
+import type { mjBizAppsAccountingJournalEntryEntity } from '@mj-biz-apps/accounting-entities';
+import { CustomFormsModule, LoadCustomForms } from '../custom-forms.module';
 import { JournalEntryOverviewPanel } from './journal-entry-overview.panel';
 import { BatchOperatorCatalog } from '../../../__tests__/support/batch-operator';
+import { entityObject, installStubProvider, stubEntityInfo } from '../../../__tests__/support/entity-stubs';
 
 /**
  * The journal entry form's Posting card offers "Build a batch…" on an unbatched entry only to holders
@@ -55,5 +61,91 @@ describe('JournalEntryOverviewPanel — "Build a batch…" needs the batch-opera
     const html = readFileSync(join(__dirname, 'journal-entry-overview.panel.html'), 'utf8');
     expect(html).toMatch(/@if \(MayBuild\) \{\s*<button[^>]*\(click\)="OpenBatchBuilder\(\)"/);
     expect(html).toMatch(/\}\s*<span class="mja-je-ov-fact__hint">Not yet batched\.<\/span>/);
+  });
+});
+
+const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
+
+describe('JournalEntryOverviewPanel — ui-primitives-core & registration (DOM)', () => {
+  beforeEach(() => {
+    installStubProvider([
+      stubEntityInfo(JE_ENTITY, [
+        'ID',
+        'Status',
+        'EntryType',
+        'JournalEntryBatchID',
+        'JournalEntryBatch',
+        'GLPostedAt',
+        'GLReferenceID',
+        'LinkedEntity',
+        'LinkedRecordID',
+        'ReversesJournalEntryID',
+        'ReversedByJournalEntryID',
+      ]),
+    ]);
+  });
+
+  it('retains BaseFormPanel ClassFactory registration with unchanged slot, sortKey, and replacesSectionKey', () => {
+    LoadCustomForms();
+    void JournalEntryOverviewPanel;
+
+    const regs = MJGlobal.Instance.ClassFactory.GetAllRegistrations(BaseFormPanel);
+    const reg = regs.find((r) => r.Key === 'form-panel:JournalEntries:overview');
+
+    expect(reg).toBeDefined();
+    expect(reg?.SubClass).toBe(JournalEntryOverviewPanel);
+    expect(reg?.Metadata).toMatchObject({
+      entity: JE_ENTITY,
+      slot: 'before-fields',
+      sortKey: 90,
+      contributionKey: 'overview',
+      inclusion: 'Primary',
+      replacesSectionKey: 'lifecycleAndPosting',
+    });
+  });
+
+  it('renders bare frameless mj-surface, 4 mj-cards, mj-rows, mj-icons, mj-badges, and mj-metrics', async () => {
+    const je = await entityObject<mjBizAppsAccountingJournalEntryEntity>(JE_ENTITY);
+    await je.LoadFromData({
+      ID: '55555555-5555-4555-8555-555555555501',
+      Status: 'Batched',
+      EntryType: 'Auto',
+      JournalEntryBatchID: '66666666-6666-4666-8666-666666666601',
+      JournalEntryBatch: 'BAT-2026-099',
+      GLReferenceID: 'ERP-REF-77',
+    });
+
+    await TestBed.configureTestingModule({
+      imports: [CustomFormsModule],
+      schemas: [CUSTOM_ELEMENTS_SCHEMA],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(JournalEntryOverviewPanel);
+    const panel = fixture.componentInstance;
+    panel.Record = je;
+    const navCalls: Array<{ Kind: string; EntityName?: string }> = [];
+    const stubForm: Pick<BaseFormComponent, 'OnFormNavigate'> = {
+      OnFormNavigate: (ev) => {
+        navCalls.push(ev);
+      },
+    };
+    panel.FormComponent = stubForm as BaseFormComponent;
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const surface = el.querySelector('mj-surface');
+    expect(surface?.classList.contains('mj-surface-bare')).toBe(true);
+    expect(surface?.classList.contains('mj-surface-frameless')).toBe(true);
+    expect(el.querySelectorAll('mj-card')).toHaveLength(4);
+    expect(el.querySelectorAll('mj-row').length).toBeGreaterThanOrEqual(3);
+    expect(el.querySelectorAll('mj-icon').length).toBeGreaterThanOrEqual(3);
+    expect(el.querySelector('mj-badge')?.textContent?.trim()).toBe('Batched');
+    expect(el.querySelectorAll('mj-metric').length).toBeGreaterThanOrEqual(2);
+    expect(el.textContent).toContain('BAT-2026-099');
+    expect(el.textContent).toContain('ERP-REF-77');
+
+    panel.OpenBatch();
+    expect(navCalls).toHaveLength(1);
+    expect(navCalls[0]?.EntityName).toBe('MJ_BizApps_Accounting: Journal Entry Batches');
   });
 });

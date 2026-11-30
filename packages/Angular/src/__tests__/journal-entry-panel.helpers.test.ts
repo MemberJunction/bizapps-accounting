@@ -1,13 +1,18 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { RunView, type IMetadataProvider, type RunViewParams } from '@memberjunction/core';
 import {
   calendarDaySpan,
   calendarMonthOf,
   formatJournalDate,
   formatJournalMoney,
+  JOURNAL_ENTRY_LINE_ENTITY,
   journalLineTotals,
   journalStatusChipClass,
+  loadJournalEntryLinesSummary,
+  resolveJournalBalanceBadge,
 } from '../lib/custom/form-panels/journal-entry-panel.helpers';
 import { isBalanced } from '../lib/custom/shared/je-rules';
+import { stubbedReadsProvider, viewResult } from './support/business-clock';
 
 /**
  * Run `fn` with the machine's zone pinned. Restoring an UNSET `TZ` must `delete` it: assigning
@@ -145,5 +150,142 @@ describe('calendarDaySpan — the batch preview covered range (golive #168)', ()
   it('is null when no value is a calendar day', () => {
     expect(calendarDaySpan([])).toBeNull();
     expect(calendarDaySpan([null, 'garbage'])).toBeNull();
+  });
+});
+
+describe('resolveJournalBalanceBadge — tri-state balance computation', () => {
+  it('returns neutral Loading when status is loading, even on zero totals', () => {
+    expect(resolveJournalBalanceBadge('loading', 0, 0)).toEqual({
+      State: 'loading',
+      Label: 'Loading',
+      Tone: 'neutral',
+      Icon: null,
+    });
+  });
+
+  it('returns error Error badge when status is error, even on zero or equal totals', () => {
+    expect(resolveJournalBalanceBadge('error', 0, 0)).toEqual({
+      State: 'error',
+      Label: 'Error',
+      Tone: 'error',
+      Icon: 'alert-triangle',
+    });
+    expect(resolveJournalBalanceBadge('error', 100, 100)).toEqual({
+      State: 'error',
+      Label: 'Error',
+      Tone: 'error',
+      Icon: 'alert-triangle',
+    });
+  });
+
+  it('returns success Balanced badge when ready and debits equal credits within cent tolerance', () => {
+    expect(resolveJournalBalanceBadge('ready', 100.001, 100)).toEqual({
+      State: 'balanced',
+      Label: 'Balanced',
+      Tone: 'success',
+      Icon: 'check',
+    });
+  });
+
+  it('returns error Unbalanced badge when ready and debits differ from credits', () => {
+    expect(resolveJournalBalanceBadge('ready', 150, 100)).toEqual({
+      State: 'unbalanced',
+      Label: 'Unbalanced',
+      Tone: 'error',
+      Icon: 'alert-triangle',
+    });
+  });
+});
+
+describe('loadJournalEntryLinesSummary — RunView ResultType simple & finally ready flag', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('loads line amounts with ResultType simple and sets Ready true on success', async () => {
+    const provider: IMetadataProvider = stubbedReadsProvider();
+    const runViewSpy = vi.spyOn(RunView.prototype, 'RunView').mockResolvedValue(
+      viewResult([
+        { DebitAmount: 250, CreditAmount: null },
+        { DebitAmount: null, CreditAmount: 250 },
+      ]),
+    );
+
+    const outcome = await loadJournalEntryLinesSummary('je-123', true, provider);
+
+    expect(runViewSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        EntityName: JOURNAL_ENTRY_LINE_ENTITY,
+        ExtraFilter: "JournalEntryID = 'je-123'",
+        Fields: ['DebitAmount', 'CreditAmount'],
+        ResultType: 'simple',
+      }),
+      provider.CurrentUser,
+    );
+    expect(outcome).toEqual({
+      Lines: [
+        { DebitAmount: 250, CreditAmount: null },
+        { DebitAmount: null, CreditAmount: 250 },
+      ],
+      Status: 'ready',
+      Ready: true,
+      ErrorMessage: null,
+    });
+  });
+
+  it('sets Ready true in finally and maps RunView Success:false to error status', async () => {
+    const provider: IMetadataProvider = stubbedReadsProvider();
+    vi.spyOn(RunView.prototype, 'RunView').mockResolvedValue({
+      Success: false,
+      Results: [],
+      RowCount: 0,
+      TotalRowCount: 0,
+      ExecutionTime: 0,
+      ErrorMessage: 'Line query failed',
+    });
+
+    const outcome = await loadJournalEntryLinesSummary('je-456', true, provider);
+
+    expect(outcome).toEqual({
+      Lines: [],
+      Status: 'error',
+      Ready: true,
+      ErrorMessage: 'Line query failed',
+    });
+  });
+
+  it('sets Ready true in finally and maps thrown RunView errors to error status', async () => {
+    const provider: IMetadataProvider = stubbedReadsProvider();
+    vi.spyOn(RunView.prototype, 'RunView').mockRejectedValue(new Error('Network unavailable'));
+
+    const outcome = await loadJournalEntryLinesSummary('je-789', true, provider);
+
+    expect(outcome).toEqual({
+      Lines: [],
+      Status: 'error',
+      Ready: true,
+      ErrorMessage: 'Network unavailable',
+    });
+  });
+
+  it('returns fallback lines with Ready true without calling RunView for unsaved records', async () => {
+    const provider: IMetadataProvider = stubbedReadsProvider();
+    const runViewSpy = vi.spyOn(RunView.prototype, 'RunView');
+
+    const outcome = await loadJournalEntryLinesSummary(null, false, provider, [
+      { DebitAmount: 50, CreditAmount: null },
+      { DebitAmount: null, CreditAmount: 50 },
+    ]);
+
+    expect(runViewSpy).not.toHaveBeenCalled();
+    expect(outcome).toEqual({
+      Lines: [
+        { DebitAmount: 50, CreditAmount: null },
+        { DebitAmount: null, CreditAmount: 50 },
+      ],
+      Status: 'ready',
+      Ready: true,
+      ErrorMessage: null,
+    });
   });
 });
