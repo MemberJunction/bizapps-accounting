@@ -236,7 +236,6 @@ describe('JournalEntryOverviewPanel — primitives, balanced/unbalanced badge & 
       await refreshDeferred;
       const balancingCr = (await entry.Lines.Create()) as mjBizAppsAccountingJournalEntryLineEntity;
       balancingCr.CreditAmount = 500;
-      return true;
     });
 
     fixture.componentInstance.OnRecordRefreshed(entry);
