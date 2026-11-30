@@ -1,6 +1,7 @@
+import type { PrimitiveTone } from '@memberjunction/ui-primitives-core';
 import { ToCalendarDay, FromCalendarDay, type CalendarDay } from '@mj-biz-apps/common-entities';
 import type { mjBizAppsAccountingJournalEntryEntity } from '@mj-biz-apps/accounting-entities';
-import type { JEStatus } from '../shared/je-rules';
+import { isBalanced, type JEStatus } from '../shared/je-rules';
 
 const DATE_DISPLAY_OPTIONS: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' };
 
@@ -44,6 +45,31 @@ export function journalLineTotals(lines: readonly JournalLineAmount[]): JournalL
         credits += line.CreditAmount ?? 0;
     }
     return { Debits: debits, Credits: credits };
+}
+
+export type JournalBalanceStatus = 'loading' | 'balanced' | 'unbalanced';
+
+export function journalBalanceStatus(
+    linesReady: boolean,
+    totals: JournalLineTotals,
+): JournalBalanceStatus {
+    if (!linesReady) {
+        return 'loading';
+    }
+    return isBalanced(totals.Debits, totals.Credits) ? 'balanced' : 'unbalanced';
+}
+
+export function journalStatusBadgeTone(status: JEStatus | null | undefined): PrimitiveTone {
+    switch (status) {
+        case 'GLPosted':
+            return 'success';
+        case 'Batched':
+            return 'info';
+        case 'Pending':
+            return 'warning';
+        default:
+            return 'neutral';
+    }
 }
 
 export function journalStatusChipClass(status: JEStatus | null | undefined): string {

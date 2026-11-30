@@ -8,97 +8,87 @@ import { BusinessTimeZoneEngine } from '@mj-biz-apps/common-entities';
 
 const COMPANY_ACCOUNTING_HERO_CSS = `
 .mja-comp-hero {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 16px 20px;
-    margin-bottom: 16px;
-    background: var(--mj-bg-surface-card, #141f36);
-    border: 1px solid var(--mj-border-default, #223254);
-    border-radius: var(--mj-radius-lg, 14px);
-    transition: all 0.2s ease;
-}
-
-.mja-comp-hero--collapsed {
-    padding: 12px 16px;
+    margin-bottom: var(--mj-space-4);
 }
 
 .mja-comp-hero__main-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: var(--mj-space-4);
     width: 100%;
 }
 
 .mja-comp-hero__identity {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: var(--mj-space-3-5);
     min-width: 0;
 }
 
 .mja-comp-hero__avatar {
     width: 44px;
     height: 44px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #10b981, #047857);
-    color: #ffffff;
+    border-radius: var(--mj-radius-md);
+    background: var(--mj-status-success-bg);
+    color: var(--mj-status-success-text);
+    border: 1px solid var(--mj-status-success-border);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    font-size: var(--mj-text-base);
     flex-shrink: 0;
 }
 
 .mja-comp-hero--collapsed .mja-comp-hero__avatar {
     width: 30px;
     height: 30px;
-    font-size: 12px;
-    border-radius: 6px;
+    font-size: var(--mj-text-xs);
+    border-radius: var(--mj-radius-sm);
 }
 
 .mja-comp-hero__copy {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: var(--mj-space-1);
     min-width: 0;
 }
 
 .mja-comp-hero__title-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--mj-space-2);
     flex-wrap: wrap;
 }
 
 .mja-comp-hero__title {
-    font-size: 17px;
-    font-weight: 700;
-    color: var(--mj-text-primary, #f8fafc);
+    font-size: var(--mj-text-lg);
+    font-weight: var(--mj-font-bold);
+    color: var(--mj-text-primary);
     margin: 0;
-    line-height: 1.25;
+    line-height: var(--mj-leading-tight);
 }
 
 .mja-comp-hero--collapsed .mja-comp-hero__title {
-    font-size: 14px;
+    font-size: var(--mj-text-sm);
 }
 
 .mja-comp-hero__meta {
     display: flex;
     align-items: center;
-    gap: 8px;
-    color: var(--mj-text-secondary, #94a3b8);
-    font-size: 12.5px;
+    flex-wrap: wrap;
+    gap: var(--mj-space-2);
+    color: var(--mj-text-secondary);
+    font-size: var(--mj-text-xs);
 }
 
 .mja-comp-hero__collapse-btn {
     width: 30px;
     height: 30px;
-    border-radius: var(--mj-radius-sm, 6px);
-    background: var(--mj-bg-surface, #111a2e);
-    border: 1px solid var(--mj-border-default, #223254);
-    color: var(--mj-text-secondary, #94a3b8);
+    border-radius: var(--mj-radius-sm);
+    background: var(--mj-bg-surface);
+    border: 1px solid var(--mj-border-default);
+    color: var(--mj-text-secondary);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -108,71 +98,30 @@ const COMPANY_ACCOUNTING_HERO_CSS = `
 }
 
 .mja-comp-hero__collapse-btn:hover {
-    color: var(--mj-text-primary, #f8fafc);
-    border-color: var(--mj-brand-primary, #38bdf8);
-    background: rgba(56, 189, 248, 0.1);
+    color: var(--mj-text-primary);
+    border-color: var(--mj-border-focus);
+    background: var(--mj-bg-surface-hover);
 }
 
 .mja-comp-hero__expanded {
-    padding-top: 14px;
-    border-top: 1px solid var(--mj-border-subtle, rgba(255, 255, 255, 0.06));
+    padding-top: var(--mj-space-3-5);
+    border-top: 1px solid var(--mj-border-subtle);
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    animation: mjaCompFadeIn 0.2s ease;
+    gap: var(--mj-space-3);
 }
 
 .mja-comp-hero__stats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-    gap: 12px;
+    gap: var(--mj-space-3);
 }
-
-.mja-comp-stat {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.mja-comp-stat__label {
-    font-size: 10px;
-    font-weight: 700;
-    color: var(--mj-text-muted, #64748b);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.mja-comp-stat__value {
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--mj-text-primary, #f8fafc);
-}
-
-.mja-comp-stat__value--accent { color: var(--mj-brand-primary, #38bdf8); }
-.mja-comp-stat__value--success { color: var(--mj-status-success, #10b981); }
-
-.mja-comp-badge {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 9999px;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.mja-comp-badge--emerald { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
-.mja-comp-badge--blue { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
 
 .mja-comp-code {
-    font-family: 'JetBrains Mono', monospace;
-    font-weight: 600;
-    color: var(--mj-brand-primary, #38bdf8);
-}
-
-@keyframes mjaCompFadeIn {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
+    font-family: var(--mj-font-family-mono);
+    font-size: var(--mj-text-sm);
+    font-weight: var(--mj-font-semibold);
+    color: var(--mj-brand-primary);
 }
 `;
 
@@ -198,61 +147,57 @@ const COMPANY_ACCOUNTING_HERO_CSS = `
     standalone: false,
     selector: 'mja-company-accounting-header-panel',
     template: `
-        <div class="mja-comp-hero" [class.mja-comp-hero--collapsed]="IsCollapsed">
-            <div class="mja-comp-hero__main-row">
-                <div class="mja-comp-hero__identity">
-                    <div class="mja-comp-hero__avatar">
-                        <i class="fa-solid fa-landmark" aria-hidden="true"></i>
-                    </div>
-                    <div class="mja-comp-hero__copy">
-                        <div class="mja-comp-hero__title-row">
-                            @if (CompanyCode) {
-                                <span class="mja-comp-code" style="font-size: 14px;">{{ CompanyCode }}</span>
-                            }
-                            <h1 class="mja-comp-hero__title">{{ DisplayName }}</h1>
-                            <span class="mja-comp-badge mja-comp-badge--emerald">{{ LegalStructure }}</span>
-                            <span class="mja-comp-badge mja-comp-badge--blue">{{ CurrencyCode }}</span>
+        <mj-surface Level="bare" [Frameless]="true" Padding="none">
+            <mj-card class="mja-comp-hero" [class.mja-comp-hero--collapsed]="IsCollapsed" Level="elevated" Elevation="sm" Padding="md" Gap="sm">
+                <div class="mja-comp-hero__main-row">
+                    <div class="mja-comp-hero__identity">
+                        <div class="mja-comp-hero__avatar">
+                            <i class="fa-solid fa-landmark" aria-hidden="true"></i>
                         </div>
-                        <div class="mja-comp-hero__meta">
-                            <span>Functional Currency: <strong>{{ CurrencyCode }}</strong></span>
-                            <span>&bull;</span>
-                            <span>Jurisdiction: <strong>{{ Jurisdiction }}</strong></span>
-                            @if (TaxID) {
+                        <div class="mja-comp-hero__copy">
+                            <div class="mja-comp-hero__title-row">
+                                @if (CompanyCode) {
+                                    <span class="mja-comp-code">{{ CompanyCode }}</span>
+                                }
+                                <h1 class="mja-comp-hero__title">{{ DisplayName }}</h1>
+                                <mj-badge Tone="success" Variant="subtle" Size="xs" Pill>{{ LegalStructure }}</mj-badge>
+                                <mj-badge Tone="info" Variant="subtle" Size="xs" Pill>{{ CurrencyCode }}</mj-badge>
+                            </div>
+                            <div class="mja-comp-hero__meta">
+                                <span>Functional Currency: <strong>{{ CurrencyCode }}</strong></span>
                                 <span>&bull;</span>
-                                <span>Tax ID: <strong>{{ TaxID }}</strong></span>
-                            }
+                                <span>Jurisdiction: <strong>{{ Jurisdiction }}</strong></span>
+                                @if (TaxID) {
+                                    <span>&bull;</span>
+                                    <span>Tax ID: <strong>{{ TaxID }}</strong></span>
+                                }
+                            </div>
                         </div>
                     </div>
+
+                    <button
+                        class="mja-comp-hero__collapse-btn"
+                        (click)="ToggleCollapse()"
+                        [attr.aria-expanded]="!IsCollapsed"
+                        [attr.aria-label]="IsCollapsed ? 'Expand details' : 'Collapse details'"
+                        [title]="IsCollapsed ? 'Expand details' : 'Collapse details'"
+                        type="button">
+                        <i class="fa-solid" [class.fa-chevron-up]="!IsCollapsed" [class.fa-chevron-down]="IsCollapsed" aria-hidden="true"></i>
+                    </button>
                 </div>
 
-                <button class="mja-comp-hero__collapse-btn" (click)="ToggleCollapse()" [title]="IsCollapsed ? 'Expand details' : 'Collapse details'" type="button">
-                    <i class="fa-solid" [class.fa-chevron-up]="!IsCollapsed" [class.fa-chevron-down]="IsCollapsed"></i>
-                </button>
-            </div>
-
-            @if (!IsCollapsed) {
-                <div class="mja-comp-hero__expanded">
-                    <div class="mja-comp-hero__stats">
-                        <div class="mja-comp-stat">
-                            <span class="mja-comp-stat__label">Legal Structure</span>
-                            <span class="mja-comp-stat__value mj-batch-stat__value--success">{{ LegalStructure }}</span>
-                        </div>
-                        <div class="mja-comp-stat">
-                            <span class="mja-comp-stat__label">Currency</span>
-                            <span class="mja-comp-stat__value mja-comp-stat__value--accent">{{ CurrencyCode }}</span>
-                        </div>
-                        <div class="mja-comp-stat">
-                            <span class="mja-comp-stat__label">Operating Timezone</span>
-                            <span class="mja-comp-stat__value">{{ TimeZone }}</span>
-                        </div>
-                        <div class="mja-comp-stat">
-                            <span class="mja-comp-stat__label">Fiscal Year Start</span>
-                            <span class="mja-comp-stat__value">{{ FiscalYearStart }}</span>
+                @if (!IsCollapsed) {
+                    <div class="mja-comp-hero__expanded">
+                        <div class="mja-comp-hero__stats">
+                            <mj-metric Label="Legal Structure" [Value]="LegalStructure" Tone="success" Size="sm" Density="xs" />
+                            <mj-metric Label="Currency" [Value]="CurrencyCode" Tone="info" Size="sm" Density="xs" />
+                            <mj-metric Label="Operating Timezone" [Value]="TimeZone" Tone="neutral" Size="sm" Density="xs" />
+                            <mj-metric Label="Fiscal Year Start" [Value]="FiscalYearStart" Tone="neutral" Size="sm" Density="xs" />
                         </div>
                     </div>
-                </div>
-            }
-        </div>
+                }
+            </mj-card>
+        </mj-surface>
     `,
     styles: [COMPANY_ACCOUNTING_HERO_CSS]
 })
