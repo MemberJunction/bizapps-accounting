@@ -4,7 +4,9 @@ import {
   calendarMonthOf,
   formatJournalDate,
   formatJournalMoney,
+  journalBalanceStatus,
   journalLineTotals,
+  journalStatusBadgeTone,
   journalStatusChipClass,
 } from '../lib/custom/form-panels/journal-entry-panel.helpers';
 import { isBalanced } from '../lib/custom/shared/je-rules';
@@ -145,5 +147,33 @@ describe('calendarDaySpan — the batch preview covered range (golive #168)', ()
   it('is null when no value is a calendar day', () => {
     expect(calendarDaySpan([])).toBeNull();
     expect(calendarDaySpan([null, 'garbage'])).toBeNull();
+  });
+});
+
+describe('journalBalanceStatus', () => {
+  it('stays loading when lines are not ready, even with zero lines (no false Balanced)', () => {
+    expect(journalBalanceStatus(false, { Debits: 0, Credits: 0 })).toBe('loading');
+    expect(journalBalanceStatus(false, { Debits: 100, Credits: 100 })).toBe('loading');
+    expect(journalBalanceStatus(false, { Debits: 100, Credits: 50 })).toBe('loading');
+  });
+
+  it('returns balanced when lines are ready and debits match credits within cent tolerance', () => {
+    expect(journalBalanceStatus(true, { Debits: 0, Credits: 0 })).toBe('balanced');
+    expect(journalBalanceStatus(true, { Debits: 250.002, Credits: 250 })).toBe('balanced');
+  });
+
+  it('returns unbalanced when lines are ready and debits differ from credits', () => {
+    expect(journalBalanceStatus(true, { Debits: 150, Credits: 100 })).toBe('unbalanced');
+    expect(journalBalanceStatus(true, { Debits: 100, Credits: 100.01 })).toBe('unbalanced');
+  });
+});
+
+describe('journalStatusBadgeTone', () => {
+  it('maps each JE status to its semantic PrimitiveTone', () => {
+    expect(journalStatusBadgeTone('GLPosted')).toBe('success');
+    expect(journalStatusBadgeTone('Batched')).toBe('info');
+    expect(journalStatusBadgeTone('Pending')).toBe('warning');
+    expect(journalStatusBadgeTone(null)).toBe('neutral');
+    expect(journalStatusBadgeTone(undefined)).toBe('neutral');
   });
 });

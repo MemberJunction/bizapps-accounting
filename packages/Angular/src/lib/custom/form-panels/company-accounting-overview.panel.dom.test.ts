@@ -2,11 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
-import { BaseFormsModule } from '@memberjunction/ng-base-forms';
+import { MJGlobal } from '@memberjunction/global';
+import { BaseFormPanel, BaseFormsModule } from '@memberjunction/ng-base-forms';
 import { RunView, RunViewParams } from '@memberjunction/core';
 import type { MJCompanyEntity } from '@memberjunction/core-entities';
-import { CompanyAccountingOverviewComponent } from './company-accounting-overview.panel';
+import { CustomFormsModule } from '../custom-forms.module';
+import { CompanyAccountingOverviewComponent, CompanyAccountingOverviewPanel } from './company-accounting-overview.panel';
 import { AUGUST_CLOSE_IN_CHICAGO, useBusinessClock, viewResult } from '../../../__tests__/support/business-clock';
+import { entityObject, installStubProvider, stubEntityInfo } from '../../../__tests__/support/entity-stubs';
 
 /**
  * The Company form's "Recent ERP Batches" card shows each batch's `PostingDate`, a DATE column the
@@ -46,5 +49,83 @@ describe('CompanyAccountingOverviewComponent — PostingDate reads as the stored
     ) as HTMLTableRowElement | undefined;
     expect(row, 'the recent-batches row rendered').toBeDefined();
     expect(row!.cells[1].textContent?.trim()).toBe('Oct 1');
+  });
+});
+
+describe('CompanyAccountingOverviewPanel — UI Primitives & ClassFactory (DOM)', () => {
+  beforeEach(async () => {
+    installStubProvider([stubEntityInfo('MJ: Companies', ['ID', 'Name'])]);
+    vi.spyOn(RunView.prototype, 'RunView').mockResolvedValue(viewResult([], 0));
+
+    await TestBed.configureTestingModule({
+      imports: [CustomFormsModule],
+    }).compileComponents();
+  });
+
+  it('keeps BaseFormPanel ClassFactory registrations for Companies and Accounting Company Profiles', () => {
+    const companyReg = MJGlobal.Instance.ClassFactory.GetRegistration(
+      BaseFormPanel,
+      'form-panel:Companies:accounting-overview',
+    );
+    expect(companyReg).toBeDefined();
+    expect(companyReg?.SubClass).toBe(CompanyAccountingOverviewPanel);
+    expect(companyReg?.Metadata).toMatchObject({
+      entity: 'MJ: Companies',
+      slot: 'before-fields',
+      sortKey: 20,
+      contributionKey: 'overview',
+    });
+
+    const profileReg = MJGlobal.Instance.ClassFactory.GetRegistration(
+      BaseFormPanel,
+      'form-panel:AccountingCompanyProfiles:overview',
+    );
+    expect(profileReg).toBeDefined();
+    expect(profileReg?.SubClass).toBe(CompanyAccountingOverviewPanel);
+    expect(profileReg?.Metadata).toMatchObject({
+      entity: 'MJ_BizApps_Accounting: Accounting Company Profiles',
+      slot: 'before-fields',
+      sortKey: 100,
+      contributionKey: 'overview',
+    });
+  });
+
+  it('renders bare frameless mj-surface, 4 mj-cards, mj-badge, mj-row, and all 12 mj-metrics in baseline order', async () => {
+    const company = await entityObject<MJCompanyEntity>('MJ: Companies');
+    company.LoadFromData({ ID: '11111111-0000-4000-8000-000000000002', Name: 'Emmental Holdings' });
+
+    const fixture = TestBed.createComponent(CompanyAccountingOverviewComponent);
+    fixture.componentRef.setInput('Record', company);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const surface = el.querySelector('mj-surface');
+    expect(surface).not.toBeNull();
+    expect(surface?.classList.contains('mj-surface-bare')).toBe(true);
+    expect(surface?.classList.contains('mj-surface-frameless')).toBe(true);
+
+    expect(el.querySelectorAll('mj-card').length).toBe(4);
+    expect(el.querySelectorAll('mj-row').length).toBe(4);
+    expect(el.querySelectorAll('mj-badge').length).toBeGreaterThanOrEqual(8);
+
+    const metricLabels = Array.from(el.querySelectorAll('mj-metric .mj-metric-label')).map((m) =>
+      m.textContent?.trim(),
+    );
+    expect(metricLabels).toEqual([
+      'Avg / Mo',
+      'Total Batches',
+      'Pace',
+      'Role Mappings',
+      'Netting Rules',
+      'GL Health',
+      'Batches',
+      'Last Sync',
+      'Integrity',
+      'Nexus Count',
+      'Intercompany',
+      'Compliance',
+    ]);
   });
 });
