@@ -13,9 +13,9 @@ import { entityObject, installStubProvider, stubEntityInfo } from '../../../__te
 
 const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
 
-function deferred<T>(): { promise: Promise<T>; resolve: (val: T) => void; reject: (err: unknown) => void } {
+function deferred<T>(): { promise: Promise<T>; resolve: (val: T) => void; reject: (err: Error) => void } {
   let resolve!: (val: T) => void;
-  let reject!: (err: unknown) => void;
+  let reject!: (err: Error) => void;
   const promise = new Promise<T>((res, rej) => {
     resolve = res;
     reject = rej;

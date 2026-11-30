@@ -37,8 +37,11 @@ describe('JournalEntryOverviewPanel — "Build a batch…" needs the batch-opera
   function signIn(holdsGrant: boolean): void {
     const user = new UserInfo();
     user.ID = USER_ID;
-    const provider = { CurrentUser: user, Authorizations: BatchOperatorCatalog(holdsGrant ? [USER_ID] : []) };
-    vi.spyOn(Metadata, 'Provider', 'get').mockReturnValue(provider as unknown as IMetadataProvider);
+    const provider: Pick<IMetadataProvider, 'CurrentUser' | 'Authorizations'> = {
+      CurrentUser: user,
+      Authorizations: BatchOperatorCatalog(holdsGrant ? [USER_ID] : []),
+    };
+    vi.spyOn(Metadata, 'Provider', 'get').mockReturnValue(provider as never);
   }
 
   it('lets a holder go to the batch builder', async () => {
