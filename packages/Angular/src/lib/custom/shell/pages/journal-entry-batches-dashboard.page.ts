@@ -88,7 +88,7 @@ interface BatchListRows {
 @Component({
   standalone: false,
   selector: 'mj-batches-dashboard-page',
-  templateUrl: './accounting-dashboard.html',
+  templateUrl: './batches-dashboard.page.html',
   styleUrls: ['./accounting-dashboard.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -113,6 +113,21 @@ export class JournalEntryBatchesDashboardPageComponent extends AccountingDashboa
     return BreakdownPercent(b, s);
   }
 
+  /** Maps stat card IDs onto built-in @memberjunction/ui-primitives-core icon slugs. */
+  public StatIconName(stat: DashboardStat): string {
+    switch (stat.Id) {
+      case 'awaiting':
+        return 'user';
+      case 'failed':
+      case 'unstamped':
+        return 'alert-triangle';
+      case 'open':
+        return 'activity';
+      default:
+        return 'chart-line';
+    }
+  }
+
   ngOnInit(): void {
     this.refreshSub = this.pageRefresh.OnRefresh(() => this.Refresh());
     this.reloadOnFilterChange(() => this.Refresh());
@@ -133,10 +148,8 @@ export class JournalEntryBatchesDashboardPageComponent extends AccountingDashboa
     this.LoadError = null;
     this.cdr.markForCheck();
     try {
-      // Counts and list rows are independent reads — run them together rather than stacking waits.
-      // The cards are built AFTER both settle: a card's header count comes from the COUNT, not from
-      // however many rows we chose to show (see DashboardList.Count).
-      const [counts, rows] = await Promise.all([this.loadCounts(), this.loadListRows()]);
+      // Every count and every list card in ONE batched RunViews round-trip (5 queue counts + 7 status counts + 3 lists).
+      const { counts, rows } = await this.loadDashboardBatch();
       if (!isCurrent()) return;
       this.Stats = this.buildStats(counts);
       this.Breakdowns = this.buildBreakdowns(counts);
@@ -155,36 +168,74 @@ export class JournalEntryBatchesDashboardPageComponent extends AccountingDashboa
     }
   }
 
-  private async loadCounts(): Promise<BatchCounts> {
-    const scoped = (own: string): string => this.Scope.ComposeFilter(own);
-    const [open, awaiting, failed, unbatched, unstamped, byStatusInPeriod] = await Promise.all([
-      this.count({ EntityName: BATCH_ENTITY, ExtraFilter: scoped(`Status IN ('Pending','Approved')`) }),
-      this.count({ EntityName: BATCH_ENTITY, ExtraFilter: scoped(`Status='Pending'`) }),
-      this.count({ EntityName: BATCH_ENTITY, ExtraFilter: scoped(`Status='Failed'`) }),
-      this.count({ EntityName: JE_ENTITY, ExtraFilter: scoped(`Status='Pending'`) }),
-      // MOD-14: a built batch with no approval task is the detectable, retryable state. Surfacing
-      // it here is what makes it actionable rather than merely detectable.
-      this.count({ EntityName: BATCH_ENTITY, ExtraFilter: scoped(`Status='Pending' AND ApprovalTaskID IS NULL`) }),
-      this.countByStatusInPeriod(),
-    ]);
-    return { open, awaiting, failed, unbatched, unstamped, byStatusInPeriod };
-  }
-
-  /**
-   * One `MaxRows: 1` + `TotalRowCount` read per status, bounded by the period on `PostingDate`.
-   * Counting each status directly, rather than deriving one as a difference, keeps every segment
-   * traceable to one filter.
-   */
-  private async countByStatusInPeriod(): Promise<Record<BatchStatus, number>> {
+  private async loadDashboardBatch(): Promise<{ counts: BatchCounts; rows: BatchListRows }> {
+    const scoped = (own: string | null): string => this.Scope.ComposeFilter(own);
     const period = this.periodFilter('PostingDate');
-    const values = await Promise.all(
-      BATCH_STATUSES.map((status) =>
-        this.count({ EntityName: BATCH_ENTITY, ExtraFilter: this.Scope.ComposeFilter(this.allOf(`Status='${status}'`, period)) }),
-      ),
+    const list = (filter: string | null): RunViewParams => ({
+      EntityName: BATCH_ENTITY,
+      ExtraFilter: scoped(filter),
+      Fields: BATCH_LIST_FIELDS,
+      OrderBy: '__mj_CreatedAt DESC',
+      MaxRows: DASHBOARD_LIST_ROWS,
+      ResultType: 'simple',
+    });
+
+    const statusParams = BATCH_STATUSES.map((status) =>
+      this.countParams({ EntityName: BATCH_ENTITY, ExtraFilter: scoped(this.allOf(`Status='${status}'`, period)) }),
     );
-    const counts: Record<BatchStatus, number> = { ...NO_BATCHES };
-    BATCH_STATUSES.forEach((status, i) => (counts[status] = values[i]));
-    return counts;
+
+    const rv = RunView.FromMetadataProvider(this.ProviderToUse);
+    const results = await rv.RunViews(
+      [
+        this.countParams({ EntityName: BATCH_ENTITY, ExtraFilter: scoped(`Status IN ('Pending','Approved')`) }),
+        this.countParams({ EntityName: BATCH_ENTITY, ExtraFilter: scoped(`Status='Pending'`) }),
+        this.countParams({ EntityName: BATCH_ENTITY, ExtraFilter: scoped(`Status='Failed'`) }),
+        this.countParams({ EntityName: JE_ENTITY, ExtraFilter: scoped(`Status='Pending'`) }),
+        // MOD-14: a built batch with no approval task is the detectable, retryable state. Surfacing
+        // it here is what makes it actionable rather than merely detectable.
+        this.countParams({ EntityName: BATCH_ENTITY, ExtraFilter: scoped(`Status='Pending' AND ApprovalTaskID IS NULL`) }),
+        ...statusParams,
+        // The two queues count every date; the recent card is the period's batches.
+        list(`Status='Pending'`),
+        list(`Status='Failed'`),
+        list(period),
+      ],
+      this.ProviderToUse.CurrentUser,
+    );
+
+    const readCount = (res: { Success: boolean; ErrorMessage?: string; TotalRowCount?: number } | undefined): number => {
+      if (!res?.Success) throw new Error(res?.ErrorMessage ?? 'Could not load the dashboard totals. Refresh the page to try again.');
+      return res.TotalRowCount ?? 0;
+    };
+
+    const [openRes, awaitingRes, failedRes, unbatchedRes, unstampedRes] = results;
+    const statusOffset = 5;
+    const byStatusInPeriod: Record<BatchStatus, number> = { ...NO_BATCHES };
+    BATCH_STATUSES.forEach((status, i) => {
+      byStatusInPeriod[status] = readCount(results[statusOffset + i]);
+    });
+
+    const listOffset = statusOffset + BATCH_STATUSES.length;
+    const [inbox, failed, recent] = results.slice(listOffset);
+
+    if (!inbox?.Success) throw new Error(inbox?.ErrorMessage ?? 'Could not load the approval inbox. Refresh the page to try again.');
+    if (!failed?.Success) throw new Error(failed?.ErrorMessage ?? 'Could not load the failed dispatches. Refresh the page to try again.');
+    if (!recent?.Success) throw new Error(recent?.ErrorMessage ?? 'Could not load recent journal entry batches. Refresh the page to try again.');
+
+    const counts: BatchCounts = {
+      open: readCount(openRes),
+      awaiting: readCount(awaitingRes),
+      failed: readCount(failedRes),
+      unbatched: readCount(unbatchedRes),
+      unstamped: readCount(unstampedRes),
+      byStatusInPeriod,
+    };
+    const rows: BatchListRows = {
+      inbox: (inbox.Results ?? []) as BatchListRow[],
+      failed: (failed.Results ?? []) as BatchListRow[],
+      recent: (recent.Results ?? []) as BatchListRow[],
+    };
+    return { counts, rows };
   }
 
   /** Every batch posting in the period: the statuses are the whole value list, so their sum is the total. */
@@ -250,35 +301,6 @@ export class JournalEntryBatchesDashboardPageComponent extends AccountingDashboa
         GoTo: 'approvals', Warn: c.unstamped > 0,
         Tooltip: `Built journal entry batches with no approval request, so no one will be asked to approve them. Each batch is valid; retry its approval request from Batch approvals. ${everyDate}` },
     ];
-  }
-
-  /**
-   * Every list card's rows, in ONE batched round-trip — never a read per card, let alone per row.
-   * Three `MaxRows: 5` top-Ns over an indexed sort column, which is what keeps them §0-cheap.
-   */
-  private async loadListRows(): Promise<BatchListRows> {
-    const rv = RunView.FromMetadataProvider(this.ProviderToUse);
-    const list = (filter: string | null): RunViewParams => ({
-      EntityName: BATCH_ENTITY,
-      ExtraFilter: this.Scope.ComposeFilter(filter),
-      Fields: BATCH_LIST_FIELDS,
-      OrderBy: '__mj_CreatedAt DESC',
-      MaxRows: DASHBOARD_LIST_ROWS,
-      ResultType: 'simple',
-    });
-
-    const [inbox, failed, recent] = await rv.RunViews<BatchListRow>(
-      // The two queues count every date; the recent card is the period's batches.
-      [list(`Status='Pending'`), list(`Status='Failed'`), list(this.periodFilter('PostingDate'))],
-      this.ProviderToUse.CurrentUser,
-    );
-
-    // RunView reports failure in the result, it does not throw — so check, don't assume.
-    if (!inbox.Success) throw new Error(inbox.ErrorMessage ?? 'Could not load the approval inbox. Refresh the page to try again.');
-    if (!failed.Success) throw new Error(failed.ErrorMessage ?? 'Could not load the failed dispatches. Refresh the page to try again.');
-    if (!recent.Success) throw new Error(recent.ErrorMessage ?? 'Could not load recent journal entry batches. Refresh the page to try again.');
-
-    return { inbox: inbox.Results ?? [], failed: failed.Results ?? [], recent: recent.Results ?? [] };
   }
 
   /** @param c supplies each card's header count — the TRUE total, not the five rows we fetched. */

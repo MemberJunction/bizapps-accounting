@@ -42,12 +42,17 @@ describe('JeDashboardPageComponent — company scope and period (DOM)', () => {
     // which window was queried, not just that some query ran.
     countFilters = [];
     stubDashboardFilterSources([ACME, BIRCH]);
-    vi.spyOn(RunView.prototype, 'RunView').mockImplementation(async (p: RunViewParams) => {
-      const filter = typeof p.ExtraFilter === 'string' ? p.ExtraFilter : '';
-      countFilters.push(filter);
-      return viewResult([], filter.includes(Q3) ? PERIOD_COUNT : 3);
-    });
-    vi.spyOn(RunView.prototype, 'RunViews').mockImplementation(async (ps: RunViewParams[]) => ps.map(() => viewResult([], 0)));
+    vi.spyOn(RunView.prototype, 'RunViews').mockImplementation(async (ps: RunViewParams[]) =>
+      ps.map((p) => {
+        // The page writes plain-string filters; a PlatformSQL filter would not be this page's.
+        const filter = typeof p.ExtraFilter === 'string' ? p.ExtraFilter : '';
+        if (p.MaxRows === 1) {
+          countFilters.push(filter);
+          return viewResult([], filter.includes(Q3) ? PERIOD_COUNT : 3);
+        }
+        return viewResult([], 0);
+      }),
+    );
 
     // Declared directly with its template's dependencies rather than through ShellModule, whose
     // circular import leaves module symbols undefined when entered from a spec.

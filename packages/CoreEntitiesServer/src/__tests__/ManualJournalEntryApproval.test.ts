@@ -138,7 +138,7 @@ describe('AssertMayDecideManualJournalEntry — who may decide', () => {
   });
 
   it('refuses a Standard entry to someone with neither the role nor the CFO seat', () => {
-    expect(() => decide({ DeciderHoldsApproverRole: false })).toThrow(/only a holder of the company's manual-entry approver role/);
+    expect(() => decide({ DeciderHoldsApproverRole: false })).toThrow(/Only the company's journal entry approvers/);
   });
 
   it('refuses a CFO-level entry to anyone but the CFO, role or not', () => {
@@ -176,7 +176,7 @@ interface World {
   taskLoads?: boolean;
   entry?: Partial<FakeEntry>;
   /** The header a standalone line's parent read returns (AssertStandaloneLineChangeAllowed). */
-  parentHeader?: { EntryNumber: string; Status: string; CompanyID: string; LinkedEntityID: string | null; LinkedRecordID: string | null; ApprovalLevel: string | null } | null;
+  parentHeader?: { EntryNumber: string; Status: string; CompanyID: string; EntryTypeID?: string; LinkedEntityID: string | null; LinkedRecordID: string | null; ApprovalLevel: string | null } | null;
   saves: Array<Record<string, unknown>>;
   taskSaves: string[];
   tx: { begin: number; commit: number; rollback: number };
@@ -403,7 +403,12 @@ describe('ManualJournalEntryApprovalService — Task writes', () => {
       ApproverPersonEntityID: 'entity:MJ: Users',
       ApproverPersonRecordIDs: [CFO],
       Priority: 'High',
-    }), expect.anything());
+      BeforeSave: expect.any(Function),
+    }), expect.anything(), provider);
+    const beforeSave = tasks.createApprovalRequest.mock.calls[0][0].BeforeSave as (t: { Assignments: { Items: Array<{ AuthorizeApprovalAssignment: () => void }> } }) => void;
+    const authorizeSpy = vi.fn();
+    beforeSave({ Assignments: { Items: [{ AuthorizeApprovalAssignment: authorizeSpy }] } });
+    expect(authorizeSpy).toHaveBeenCalledTimes(1);
     expect(tasks.createApprovalRequest.mock.calls[0][0].Description).toMatch(/2026-10-15.*control account/);
   });
 
@@ -530,6 +535,7 @@ describe('ManualJournalEntryApprovalService.AssertStandaloneLineChangeAllowed �
 
   it.each([
     ['a booking-path entry', { LinkedEntityID: 'entity', LinkedRecordID: 'order-line' }, 5000],
+    ['a batch-summary entry (e.g. during batch cancel/reject)', { EntryTypeID: SUMMARY_TYPE }, 5000],
     ['an entry no longer Pending', { Status: 'Batched', ApprovalLevel: 'CFO' }, 5000],
     ['a manual entry of a company with the feature off', {}, null],
   ])('is allowed on %s', async (_label, overrides, threshold) => {

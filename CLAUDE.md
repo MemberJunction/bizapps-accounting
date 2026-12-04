@@ -109,8 +109,9 @@ git checkout -b my-feature-branch
 ### Branching Model: `next` → `main` Release Flow
 BAC uses a two-tier branching model (matching BCSaaS and MJ):
 
-- **`next`** — integration branch. All feature work merges here.
-- **`main`** — release branch. Only updated by the "Version Packages" PR (`changeset-release/main` → `main`). Pushes to `main` trigger the publish workflow.
+- **`next`** — integration branch, built on MJ Edge. All feature work merges here. It never versions or publishes.
+- **`lts/X.Y`** — release lines, one per MJ minor (see "Release lines" below). Changes reach them by backport from `next`.
+- **`main`** — release branch of the newest line. Only updated by the "Version Packages" PR (`changeset-release/main` → `main`). Pushes to `main` trigger the publish workflow.
 
 **Feature work flow:**
 1. Cut feature branch from `next` (not from `main`): `git checkout next && git pull && git checkout -b <feature-name>`
@@ -121,26 +122,25 @@ BAC uses a two-tier branching model (matching BCSaaS and MJ):
 **Release flow:** the "Version Packages" PR IS the release. Nobody opens a `next` → `main` PR
 and nobody dispatches a publish.
 
-1. `version.yml` fires on every push to `next` and maintains ONE **"Version Packages" PR**
-   (head `changeset-release/main`, base `main`), opened by a GitHub App so its checks run on
+1. `version.yml` fires on every push to a release line and maintains its **"Version Packages" PR**
+   (head `changeset-release/main`, base `main` for the newest line; `changeset-release/lts/X.Y` →
+   `lts/X.Y` for an older one), opened by a GitHub App so its checks run on
    their own: every package bumped, CHANGELOGs generated, `mj-app.json`'s `version` and
    `mjVersionRange` synced (`version:prepare`), and **`pnpm-lock.yaml` refreshed**. PRs into
    `main` run `release-readiness.yml` (the `rr:` checks) and `build.yml`.
 2. Merging it pushes to `main`, which triggers `publish.yml`: it validates, builds, runs
    `changeset publish` over npm OIDC, tags `vX.Y.Z` only if something actually shipped, and then
-   the App opens and merges a `release-back-merge/vX.Y.Z` → `next` PR to carry the release home.
+   the App opens and merges a `release-back-merge/vX.Y.Z` PR into the line `main` follows.
 
 **Rules:**
-- **Never commit directly to `main`.** Always go through `next` first (except for the Version Packages PR itself).
+- **Never commit directly to `main` or a line.** Always go through `next` first, then a `backport lts/X.Y` label (except for the Version Packages PR itself).
 - **Never hand-edit the version bump.** It is `changeset version`'s output, delivered by the
   Version Packages PR. Bumping a package.json by hand desynchronises it from the lockfile —
   `changeset version` rewrites internal dependency ranges and does NOT touch the lockfile,
   which is why the version script refreshes it in the same PR.
-- **Hotfixes that genuinely must bypass `next`** go through a PR to `main`. If the hotfix ships a
-  release, `publish.yml`'s back-merge PR carries it to `next`; if nothing published, open an
-  ordinary `main` → `next` PR yourself straight away.
-- **Never publish by dispatching `publish.yml` on `next`** — the job is guarded to
-  `refs/heads/main` and will not run.
+- **Hotfixes** land on `next` and reach the line by backport, like every other change.
+- **Never publish by dispatching `publish.yml` on `next`** — it releases only from `main` or a
+  line that `release-lines.json` lists as releasing from its own branch.
 
 ---
 
@@ -159,21 +159,25 @@ and nobody dispatches a publish.
   - Run `pnpm install` at the repository root (NOT within the package directory)
   - Never run an install inside individual package directories
 
-## MemberJunction versions — the LTS line AIDP Next runs
+## Release lines
 
-AIDP Next runs MemberJunction's 6.1 LTS line, pinned exactly in `aidp-next/package.json`. This repo builds, tests and runs CodeGen against that same version, so what passes here is what runs there (bc-aidp-next-golive#298).
+`next` is built on MJ Edge and never publishes. Production releases come from release lines (`lts/<MJ major.minor>`), listed in `release-lines.json`. Land every change on `next` first, then add a `backport lts/X.Y` label; a PR that adds a migration needs a label for every open line, or its files listed as edge-only in `release-lines.json`. Never open a PR straight into a line or into `main`. Full rules, publishing and the line cut: [guides/RELEASE_LINES.md](guides/RELEASE_LINES.md).
 
-- **Declared ranges.** In a published package, `@memberjunction/*` (and any other app's `@mj-biz-apps/*`) is a **peer** with a caret range, `^6.1.N`, and never appears in `dependencies`: the host installs one copy, and a `~6.1.N` or exact peer makes every 6.2 host install a second 6.1 tree, which splits the ClassFactory. Each peer also has a `devDependencies` entry in the same package: the same caret floor for MJ, `^6.1.N`, where 6.1.N is the version AIDP Next runs, and an exact version for another app's package. The lockfile resolves MJ to that LTS release, so builds, tests and CodeGen run against what AIDP Next runs. Never an edge or prerelease range (`6.1.0-edge.x` sorts *before* 6.1.0 and has none of the LTS fixes). `.github/scripts/check-dependency-model.mjs` enforces this in CI. Packages MJ versions separately (`@memberjunction/connector-*`, `@memberjunction/skyway-*`) keep their own ranges.
-- **Overrides (`overrides:` in `pnpm-workspace.yaml`).** `@memberjunction/core` and `@memberjunction/global` carry the same caret floor as every other MJ range, `^6.1.N` (for example `"^6.1.5"`), so every request in the graph resolves to one copy. Two copies of `core` split the ClassFactory: registrations land in one factory while the resolver reads the other, and nothing errors. Overrides are workspace-local and never published. They do not go under `package.json`'s `pnpm` field: pnpm 10.33 warns that it no longer reads that field, and the field is deprecated. Do not exact-pin sibling `@mj-biz-apps/*` packages here; how the apps declare each other is bc-aidp-next-golive#265.
+## MemberJunction versions — `next` follows MJ `next`; release lines pin what hosts run
+
+AIDP Next runs MemberJunction's 6.2 LTS line (6.2.1), pinned exactly in `aidp-next/package.json`. This repo releases from the matching release line, `lts/6.2`, and builds, tests and runs CodeGen against that same version, so what passes here is what runs there (bc-aidp-next-golive#298). On a release line every MJ range, override and `mj-app.json`'s `mjVersionRange` is capped at the line's MJ minor (`>=6.2.1 <6.3.0`); the cut sets them and `lines: mj pin` keeps them there. The caret ranges below describe the release lines. On `next` every MJ floor is MJ 6.3 (`^6.3.0-edge.1`, the newest 6.3 build), the same as every other BizApps Open App: a prerelease floor is fine there, because hosts install from a release line, never from `next`. `next` itself is not held to a published MJ: its CI builds and tests against MJ `next` and the sibling apps' `next`, from source, in the same workspace `mj dev workspace` makes (`.github/actions/ci-install`), so work that needs an unreleased MJ change merges without waiting for an MJ build. Release PRs and the release lines install the committed lockfile, i.e. the published MJ their ranges claim.
+
+- **Declared ranges.** In a published package, `@memberjunction/*` (and any other app's `@mj-biz-apps/*`) is a **peer** with a caret range, `^6.2.N`, and never appears in `dependencies`: the host installs one copy, and a `~6.2.N` or exact peer makes every 6.3 host install a second 6.2 tree, which splits the ClassFactory. Each peer also has a `devDependencies` entry in the same package: the same caret floor for MJ, `^6.2.N`, where 6.2.N is the version AIDP Next runs, and an exact version for another app's package. The lockfile resolves MJ to that LTS release, so builds, tests and CodeGen run against what AIDP Next runs. On a release line, never an edge or prerelease range (`6.2.0-edge.x` sorts *before* 6.2.0 and has none of the LTS fixes). `.github/scripts/check-dependency-model.mjs` enforces this in CI. Packages MJ versions separately (`@memberjunction/connector-*`, `@memberjunction/skyway-*`) keep their own ranges.
+- **Overrides (`overrides:` in `pnpm-workspace.yaml`).** `@memberjunction/core` and `@memberjunction/global` carry the same caret floor as every other MJ range, `^6.2.N` (for example `"^6.2.1"`), so every request in the graph resolves to one copy. Two copies of `core` split the ClassFactory: registrations land in one factory while the resolver reads the other, and nothing errors. Overrides are workspace-local and never published. They do not go under `package.json`'s `pnpm` field: pnpm 10.33 warns that it no longer reads that field, and the field is deprecated. Do not exact-pin sibling `@mj-biz-apps/*` packages here; how the apps declare each other is bc-aidp-next-golive#265.
 - **One copy of each.** After any install, `pnpm why @memberjunction/core` must show a single version. A sibling app package that exact-pins an old MJ build brings a second copy in (for example `@mj-biz-apps/common-ng@5.37.0` pinned edge.3 packages); fix it by raising that package's floor, not with more overrides.
-- **Bumping to a new 6.1.N**, when AIDP Next moves: raise every `^6.1.N` floor, in peers, devDependencies and both overrides; `pnpm install`; confirm one copy; `mjVersionRange` in `mj-app.json` follows in the Version Packages PR (`ci/sync-mj-app-version.mjs`); rebuild the database from migrations on MJ core `v6.1.N` and regenerate (below); run the full test suite; add a `patch` changeset; commit the lockfile. If CI then fails on the lockfile although a clean local install works, GitHub is testing the merge with `next`: merge `next` in, run `pnpm install --no-frozen-lockfile`, and commit the lockfile.
-- **Never patch MemberJunction.** No `pnpm patch`, `patchedDependencies`, patch-package or `sed` against `@memberjunction/*` `dist/`. That is AIDP Next's hard rule (`.github/workflows/MJ_PATCH_REGISTER.md` in aidp-next). Fix MJ on its `next` branch and bring the fix to the line with the `backport lts/6.1` label, or with a hand-port PR against `lts/6.1` when the fix can't be isolated; then wait for the patch release.
+- **Bumping to a new 6.2.N**, when AIDP Next moves: raise every `^6.2.N` floor, in peers, devDependencies and both overrides; `pnpm install`; confirm one copy; `mjVersionRange` in `mj-app.json` follows in the Version Packages PR (`ci/sync-mj-app-version.mjs`); rebuild the database from migrations on MJ core `v6.2.N` and regenerate (below); run the full test suite; add a `patch` changeset; commit the lockfile. If CI then fails on the lockfile although a clean local install works, GitHub is testing the merge with `next`: merge `next` in, run `pnpm install --no-frozen-lockfile`, and commit the lockfile.
+- **Never patch MemberJunction.** No `pnpm patch`, `patchedDependencies`, patch-package or `sed` against `@memberjunction/*` `dist/`. That is AIDP Next's hard rule (`.github/workflows/MJ_PATCH_REGISTER.md` in aidp-next). Fix MJ on its `next` branch and bring the fix to the line with the `backport lts/6.2` label, or with a hand-port PR against `lts/6.2` when the fix can't be isolated; then wait for the patch release.
 
 ### CodeGen output must be reproducible from this repo
 
 Generated files are committed, and AIDP Next ships them as they are: it excludes every `__mj_BizApps*` schema from its own CodeGen and installs the published packages. So the committed output has to be what this repo's toolchain produces from its migrations.
 
-- Run CodeGen only with this repo's pinned MJ version, against a database built from migrations (MJ core `v6.1.N`, then the apps this one depends on, then this repo), after `mj sync push` of `metadata/`.
+- Run CodeGen only with this repo's pinned MJ version, against a database built from migrations (MJ core `v6.2.N`, then the apps this one depends on, then this repo), after `mj sync push` of `metadata/`.
 - Set an AI key in your gitignored `.env`: `AI_VENDOR_API_KEY__GeminiLLM` (every CodeGen prompt ranks Gemini first), or `AI_VENDOR_API_KEY__OpenRouterLLM`. Without one, CodeGen silently drops AI-written output: check-constraint `Validate*()` methods, display names, descriptions and form layouts.
 - Never hand-edit generated files, and never paste in generated output from another toolchain or another database. That is how OrderLine lost `OrderHeader`'s `@Field` (bc-aidp-next-golive#295).
 - Review what AI wrote. Validators, names and descriptions are not deterministic between runs.
@@ -187,6 +191,9 @@ Generated files are committed, and AIDP Next ships them as they are: it excludes
 - `pnpm run test` runs each package's `test`, `test:dom` and `test:types` scripts through Turborepo, leaving out the integration tests. It is the only test step CI runs (`.github/workflows/build.yml`).
 - `pnpm run test:integration` runs the live suite in `packages/IntegrationTests` through `test-harnesses/integration.mjs`, after `pnpm run build`. It needs a running MJAPI, that MJAPI's system API key in `MJ_API_KEY`, and the bizapps-orders integration world loaded, and it writes data on every run (`RUN_MUTATION_TESTS=0` does not stop it). CI does not run it. Prerequisites: [`packages/IntegrationTests/README.md`](packages/IntegrationTests/README.md).
 - Every test tier and how to run each: [`test-harnesses/README.md`](test-harnesses/README.md).
+- `pnpm run seed:showcase` seeds the self-contained, public-safe International Cheese Federation (More Cheese) multi-entity accounting showcase dataset (`scripts/seed-more-cheese-accounting.mjs`).
+- `pnpm run test:integration:live` runs the live end-to-end integration test suite (`test-harnesses/integration-live.mjs`) covering CRUD/balance invariants, CFO separation of duties, multi-persona GraphQL wire auth, and live-LLM Chief of Staff grounding.
+- `pnpm run screenshots:refresh` captures and optimizes the 7 HiDPI marketing screenshots in `docs/images/readme/` via `.claude/skills/refresh-readme-screenshots/SKILL.md` (mirrored at `.agents/skills/refresh-readme-screenshots/SKILL.md` and documented in `docs/README_SCREENSHOTS_PLAYBOOK.md`).
 
 ## Ports
 - MJAPI GraphQL server: **4102** (configured via `GRAPHQL_PORT` in `.env`)
@@ -420,15 +427,34 @@ that host's MJAPI and Explorer with the host's own launch configurations.
 
 ---
 
-## Performance Best Practices
+## Performance Best Practices — 5-Rule BizApps Performance & Caching Standard
 
-### Batch Database Operations
-- Use `RunViews` (plural) instead of multiple `RunView` calls
-- Group related queries together in a single batch operation
+All code in `bizapps-accounting` (Angular, EngineBase, CoreEntitiesServer, Server, Actions) **MUST** follow the **5-Rule BizApps Performance & Caching Standard**:
 
-### Avoid Per-Item Queries in Loops
-- **NEVER** make RunView calls inside loops
-- Load all data once, then process client-side
+1. **`BaseEngine` (`BaseSingleton` + `@RegisterForStartup`) for bounded reference/taxonomy metadata.**
+   - Cache bounded, low-churn reference/configuration tables in `AccountingEngineBase` (`@mj-biz-apps/accounting-engine-base`) and expose O(1) lazy Map lookups (`GLAccountByID`, `CompanyProfileByID`, `CurrencyByCode`, `DimensionByID`, `FinanceExceptionTypeByCode`, `TaxAuthorityByCode`, `TaxJurisdictionByCode`, etc.).
+   - Never issue per-page or per-request `RunView`s for cached reference entities (`Accounting Company Profiles`, `GL Accounts`, `GL Account Roles`, `GL Account Links`, `Dimensions`, `Dimension Values`, `Currencies`, `Journal Entry Types`, `Accounting Engine Extensions`, `Finance Exception Types`, `Tax Authorities`, `Tax Jurisdictions`, `Tax Rates`, `Company Tax Nexus`). Call `await AccountingEngineBase.Instance.Config(false, user, provider)` and read synchronously from the engine.
+   - Never override `AdditionalLoading` on `AccountingEngineBase` so `BaseEngine` immediate-mutation cache updates remain active.
+
+2. **Multi-provider & impersonation safety.**
+   - Override `ProviderToUse` on `BaseEngine` subclasses (`this._activeProvider ?? Metadata.Provider`) and record the active provider in `Config(...)`.
+   - Track the loaded user on client (`ProviderType.Network`) providers and force a refresh whenever the effective user changes (impersonation / account switch) or `InvalidateCache()` is called; expose `IsConfiguredForUser(userId)`.
+   - **Never** force a reload on server (`ProviderType.Database`) providers when `contextUser` varies per request — the server holds shared multi-user reference metadata.
+   - Set `CacheLocal: true` ONLY on global, non-RLS reference entities. Any entity with Row-Level Security (RLS) filters **MUST** set `CacheLocal: false`.
+   - Keep `GetConfigData(...)` on engine getters (so `PermissionConstrainedError` surfaces rather than silently serving `[]`), and gate optional ad-hoc component/service `RunView`s on `EntityInfo.GetUserPermisions(user)?.CanRead`.
+
+3. **Mandatory `rv.RunViews([...])` single-request batching.**
+   - Never issue `Promise.all([rv.RunView(...), rv.RunView(...)])` or sequential independent `await rv.RunView(...)` waterfalls. Combine all independent reads into a single `rv.RunViews([...], contextUser)` batch call.
+   - Always construct `RunView` via `RunView.FromMetadataProvider(this.ProviderToUse)` (or the injected `IRunViewProvider` on the server) — never bare `new RunView()` when a provider is available.
+   - Default to `ResultType: 'simple'` with narrow `Fields` whenever entity mutation (`.Save()`/`.Delete()`) is not required.
+   - **NEVER** issue `RunView` calls inside loops — collect all IDs first and batch with `ID IN (...)` (chunked to <=500 IDs for large sets).
+
+4. **`ConversationEngine`-style bounded container caching ONLY.**
+   - Never cache unbounded transactional tables (`Journal Entries`, `Journal Entry Lines`, `Journal Entry Batches`, `Journal Entry Line Dimensions`, `Finance Exceptions`, `Tax Liabilities`, `Currency Spot Rates`, sequence tables) globally in `BaseEngine`, and never globally cache arbitrary `ExtraFilter` SQL views.
+   - If transient client-side caching is needed for a bounded container/session view, scope it to that bounded container with explicit invalidation.
+
+5. **RLS-safe two-step entity reads.**
+   - Never embed raw SQL subqueries against RLS-filtered `vw*` base views inside `ExtraFilter` (subqueries bypass or break entity-level RLS composition). Perform a two-step entity read (resolve parent/lookup IDs via `AccountingEngineBase` or a first `RunView`, then query the target entity with `ForeignKeyID IN (...)`).
 
 ### Use View Fields Instead of Lookups
 - Most MJ views include denormalized fields from related entities
@@ -438,9 +464,9 @@ that host's MJAPI and Explorer with the host's own launch configurations.
 
 ## GitHub Repository
 - Repository: https://github.com/MemberJunction/bizapps-accounting
-- Default branch: `main` (release branch — publishes on push)
+- Default branch: `main` (release branch of the newest line — publishes on push)
 - Integration branch: `next` (where feature PRs land)
-- Feature PRs target `next`. The only PR into `main` is the bot-maintained Version Packages PR (plus a rare hotfix).
+- Feature PRs target `next`. The only PRs into `main` or a line are the bot-maintained Version Packages and backport PRs.
 - See "Branching Model" section above for the full flow.
 
 ## Purpose

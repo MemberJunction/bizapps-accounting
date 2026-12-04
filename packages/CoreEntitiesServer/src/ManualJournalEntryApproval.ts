@@ -49,7 +49,7 @@
  *   CALLERS: JournalEntryEntityServer.Save · JournalEntryLineEntityServer ·
  *            JournalEntryLineDimensionEntityServer · ManualJournalEntryOperations
  */
-import { DatabaseProviderBase, EntityPermissionType, IMetadataProvider, IRunViewProvider, LogError, UserInfo } from '@memberjunction/core';
+import { DatabaseProviderBase, EntityPermissionType, IMetadataProvider, IRunViewProvider, LogError, RunViewParams, RunViewResult, UserInfo } from '@memberjunction/core';
 import { UUIDsEqual } from '@memberjunction/global';
 import { IsApprovalOutcome, TaskOrchestrationService, type TaskDecisionOutcomeCode } from '@mj-biz-apps/tasks-core';
 import type { mjBizAppsTasksTaskEntity, mjBizAppsTasksTaskTypeEntity } from '@mj-biz-apps/tasks-entities';
@@ -214,7 +214,7 @@ export function AssertMayDecideManualJournalEntry(input: ManualJournalEntryDecid
   }
   if (!isCFO && !input.DeciderHoldsApproverRole) {
     throw new ManualJournalEntryApprovalError(
-      `${input.EntryLabel}: only a holder of the company's manual-entry approver role, or its Approval CFO, may decide this entry.`,
+      `You don't have permission to approve or reject ${input.EntryLabel}. Only the company's journal entry approvers or its CFO approver can.`,
     );
   }
 }
@@ -268,6 +268,14 @@ export class ManualJournalEntryApprovalService {
    * changed in its amounts, accounts, date or company. Most entries (every booking-path entry)
    * leave on the first check without a query.
    */
+  private async runViewsBatch(queries: RunViewParams[], contextUser: UserInfo): Promise<RunViewResult[]> {
+    const vp = this.viewProvider;
+    if (typeof vp.RunViews === 'function') {
+      return vp.RunViews(queries, contextUser);
+    }
+    return Promise.all(queries.map(q => vp.RunView(q, contextUser)));
+  }
+
   public async PlanForSave(je: JournalEntryEntityServer, contextUser: UserInfo): Promise<ManualJournalEntrySaveAction | null> {
     if (je.Status !== 'Pending') return null;
     if (!IsManualJournalEntry(je)) return null;
@@ -284,8 +292,11 @@ export class ManualJournalEntryApprovalService {
 
     const lines = je.Lines.Items;
     const totalDebits = Math.round(lines.reduce((sum, l) => sum + (l.DebitAmount ?? 0), 0) * 100) / 100;
-    const touchesControlAccount = await this.touchesControlAccount(lines.map(l => l.GLAccountID), contextUser);
-    const roleHolders = policy.ApproverRoleID ? await this.loadActiveRoleHolders(policy.ApproverRoleID, contextUser) : [];
+    const { touchesControlAccount, roleHolders } = await this.loadControlAndRoleHolders(
+      lines.map(l => l.GLAccountID),
+      policy.ApproverRoleID,
+      contextUser,
+    );
 
     const plan = RouteManualJournalEntryApproval({
       TotalDebits: totalDebits,
@@ -295,6 +306,78 @@ export class ManualJournalEntryApprovalService {
       RoleHolderUserIDs: roleHolders,
     });
     return { Action: 'Raise', Plan: plan };
+  }
+
+  /**
+   * Batch the independent GL-account control check and UserRole lookup in ONE RunViews round-trip,
+   * then resolve active users for any role holders found.
+   */
+  private async loadControlAndRoleHolders(
+    glAccountIds: string[],
+    roleId: string | null,
+    contextUser: UserInfo,
+  ): Promise<{ touchesControlAccount: boolean; roleHolders: string[] }> {
+    const validGlIds = uniqueIds(glAccountIds.filter(id => isSqlGuid(id)));
+    const queries: RunViewParams[] = [];
+    const glIdx = validGlIds.length > 0 ? queries.length : -1;
+    if (glIdx >= 0) {
+      queries.push({
+        EntityName: GL_ENTITY,
+        ExtraFilter: `ID IN (${validGlIds.map(id => sqlGuidLiteral(id, 'ManualJournalEntryApproval.touchesControlAccount')).join(',')})`,
+        Fields: ['ID', 'IsControlAccount'],
+        ResultType: 'simple',
+        BypassCache: true,
+      });
+    }
+    const roleIdx = roleId ? queries.length : -1;
+    if (roleIdx >= 0 && roleId) {
+      queries.push({
+        EntityName: USER_ROLE_ENTITY,
+        ExtraFilter: `RoleID=${sqlGuidLiteral(roleId, 'ManualJournalEntryApproval.loadActiveRoleHolders')}`,
+        Fields: ['UserID'],
+        ResultType: 'simple',
+        BypassCache: true,
+      });
+    }
+    if (queries.length === 0) return { touchesControlAccount: false, roleHolders: [] };
+
+    const results = await this.runViewsBatch(queries, contextUser);
+
+    let touchesControlAccount = false;
+    if (glIdx >= 0) {
+      const glRes = results[glIdx];
+      if (!glRes?.Success) {
+        throw new Error(`Could not check the entry's GL accounts for control accounts: ${glRes?.ErrorMessage ?? 'unknown error'}`);
+      }
+      touchesControlAccount = ((glRes.Results ?? []) as Array<{ ID: string; IsControlAccount: boolean }>).some(r => !!r.IsControlAccount);
+    }
+
+    let roleHolders: string[] = [];
+    if (roleIdx >= 0) {
+      const roleRes = results[roleIdx];
+      if (!roleRes?.Success) {
+        throw new Error(`Could not read who holds the manual-entry approver role: ${roleRes?.ErrorMessage ?? 'unknown error'}`);
+      }
+      const userIds = uniqueIds(((roleRes.Results ?? []) as Array<{ UserID: string }>).map(r => r.UserID).filter(id => isSqlGuid(id)));
+      if (userIds.length > 0) {
+        const userRes = await this.viewProvider.RunView<{ ID: string; IsActive: boolean }>(
+          {
+            EntityName: USER_ENTITY,
+            ExtraFilter: `ID IN (${userIds.map(id => sqlGuidLiteral(id, 'ManualJournalEntryApproval.loadActiveRoleHolders')).join(',')})`,
+            Fields: ['ID', 'IsActive'],
+            ResultType: 'simple',
+            BypassCache: true,
+          },
+          contextUser,
+        );
+        if (!userRes.Success) {
+          throw new Error(`Could not read the manual-entry approvers' user records: ${userRes.ErrorMessage ?? 'unknown error'}`);
+        }
+        roleHolders = (userRes.Results ?? []).filter(u => !!u.IsActive).map(u => u.ID);
+      }
+    }
+
+    return { touchesControlAccount, roleHolders };
   }
 
   /**
@@ -319,55 +402,21 @@ export class ManualJournalEntryApprovalService {
     return !!type?.IsJournalEntryBatchSummary;
   }
 
-  /** Whether any of these GL accounts is a control account. Malformed ids are left to the entry's own validation. */
-  private async touchesControlAccount(glAccountIds: string[], contextUser: UserInfo): Promise<boolean> {
-    const ids = uniqueIds(glAccountIds.filter(id => isSqlGuid(id)));
-    if (ids.length === 0) return false;
-    const res = await this.viewProvider.RunView<{ ID: string; IsControlAccount: boolean }>(
-      {
-        EntityName: GL_ENTITY,
-        ExtraFilter: `ID IN (${ids.map(id => sqlGuidLiteral(id, 'ManualJournalEntryApproval.touchesControlAccount')).join(',')})`,
-        Fields: ['ID', 'IsControlAccount'],
-        ResultType: 'simple',
-        BypassCache: true,
-      },
-      contextUser,
-    );
-    // Loud: treating a failed read as "no control account" would route a control entry below the CFO.
-    if (!res.Success) throw new Error(`Could not check the entry's GL accounts for control accounts: ${res.ErrorMessage ?? 'unknown error'}`);
-    return (res.Results ?? []).some(r => !!r.IsControlAccount);
-  }
-
-  /** The active users holding this role. */
-  private async loadActiveRoleHolders(roleId: string, contextUser: UserInfo): Promise<string[]> {
-    const roleRes = await this.viewProvider.RunView<{ UserID: string }>(
-      {
-        EntityName: USER_ROLE_ENTITY,
-        ExtraFilter: `RoleID=${sqlGuidLiteral(roleId, 'ManualJournalEntryApproval.loadActiveRoleHolders')}`,
-        Fields: ['UserID'],
-        ResultType: 'simple',
-        BypassCache: true,
-      },
-      contextUser,
-    );
-    if (!roleRes.Success) throw new Error(`Could not read who holds the manual-entry approver role: ${roleRes.ErrorMessage ?? 'unknown error'}`);
-    const userIds = uniqueIds((roleRes.Results ?? []).map(r => r.UserID).filter(id => isSqlGuid(id)));
-    if (userIds.length === 0) return [];
-    const userRes = await this.viewProvider.RunView<{ ID: string; IsActive: boolean }>(
-      {
-        EntityName: USER_ENTITY,
-        ExtraFilter: `ID IN (${userIds.map(id => sqlGuidLiteral(id, 'ManualJournalEntryApproval.loadActiveRoleHolders')).join(',')})`,
-        Fields: ['ID', 'IsActive'],
-        ResultType: 'simple',
-        BypassCache: true,
-      },
-      contextUser,
-    );
-    if (!userRes.Success) throw new Error(`Could not read the manual-entry approvers' user records: ${userRes.ErrorMessage ?? 'unknown error'}`);
-    return (userRes.Results ?? []).filter(u => !!u.IsActive).map(u => u.ID);
-  }
-
   // ─── Task writes (called inside JournalEntryEntityServer.Save's transaction) ───────────────────
+
+  /**
+   * Vouch for server-chosen approval assignments before saving an approval Task.
+   * Required by bizapps-tasks@6.3 (`TaskAssignmentEntityServer.AuthorizeApprovalAssignment`)
+   * when a non-Owner operator (e.g. a Finance Controller) triggers an approval workflow.
+   */
+  private static vouchForApprovalAssignments(task: { Assignments?: { Items?: ReadonlyArray<object> } }): void {
+    for (const item of task.Assignments?.Items ?? []) {
+      const sanctionable = item as { AuthorizeApprovalAssignment?: () => void };
+      if (typeof sanctionable.AuthorizeApprovalAssignment === 'function') {
+        sanctionable.AuthorizeApprovalAssignment();
+      }
+    }
+  }
 
   /** Raise the approval Task for a saved entry and return its ID. */
   public async RaiseApprovalTask(je: JournalEntryEntityServer, plan: ManualJournalEntryApprovalPlan, contextUser: UserInfo): Promise<string> {
@@ -387,7 +436,8 @@ export class ManualJournalEntryApprovalService {
       LinkRecordID: je.ID,
       ApproverPersonEntityID: this.entityId(USER_ENTITY),
       ApproverPersonRecordIDs: plan.ApproverUserIDs,
-    }, contextUser);
+      BeforeSave: (pendingTask) => ManualJournalEntryApprovalService.vouchForApprovalAssignments(pendingTask),
+    }, contextUser, this.provider);
     if (!task?.ID) throw new Error(`Journal entry ${je.EntryNumber}: its approval task was not created.`);
     return task.ID;
   }
@@ -401,11 +451,11 @@ export class ManualJournalEntryApprovalService {
    */
   public async AssertStandaloneLineChangeAllowed(journalEntryId: string, contextUser: UserInfo): Promise<void> {
     if (!isSqlGuid(journalEntryId)) return; // the line's own validation and the FK refuse a bad id
-    const res = await this.viewProvider.RunView<{ EntryNumber: string; Status: string; CompanyID: string; LinkedEntityID: string | null; LinkedRecordID: string | null; ApprovalLevel: string | null }>(
+    const res = await this.viewProvider.RunView<{ EntryNumber: string; EntryTypeID: string; Status: string; CompanyID: string; LinkedEntityID: string | null; LinkedRecordID: string | null; ApprovalLevel: string | null }>(
       {
         EntityName: JE_ENTITY,
         ExtraFilter: `ID=${sqlGuidLiteral(journalEntryId, 'ManualJournalEntryApproval.AssertStandaloneLineChangeAllowed')}`,
-        Fields: ['EntryNumber', 'Status', 'CompanyID', 'LinkedEntityID', 'LinkedRecordID', 'ApprovalLevel'],
+        Fields: ['EntryNumber', 'EntryTypeID', 'Status', 'CompanyID', 'LinkedEntityID', 'LinkedRecordID', 'ApprovalLevel'],
         MaxRows: 1,
         ResultType: 'simple',
         BypassCache: true,
@@ -415,6 +465,7 @@ export class ManualJournalEntryApprovalService {
     if (!res.Success) throw new Error(`Could not check the journal entry this line belongs to: ${res.ErrorMessage ?? 'unknown error'}`);
     const entry = res.Results?.[0];
     if (!entry || entry.Status !== 'Pending' || !IsManualJournalEntry(entry)) return;
+    if (await this.isBatchSummary(entry.EntryTypeID, contextUser)) return;
     if (!entry.ApprovalLevel && !(await this.loadPolicy(entry.CompanyID, contextUser))) return;
     throw new ManualJournalEntryApprovalError(
       `Journal entry ${entry.EntryNumber} is a manual entry that needs approval, so its lines can be changed only by saving the journal entry itself, ` +
@@ -511,7 +562,7 @@ export class ManualJournalEntryApprovalService {
     if (approved && !je.CheckPermissions(EntityPermissionType.Update, false)) {
       throw new ManualJournalEntryApprovalError(
         `${label}: you may approve this entry, but none of your roles may update Journal Entries, so the approval cannot be recorded on it. ` +
-        'Ask an administrator to grant the manual-entry approver role Update on Journal Entries.',
+        'Please ask your administrator to grant the manual-entry approver role Update on Journal Entries.',
       );
     }
     const approvedAt = new Date();

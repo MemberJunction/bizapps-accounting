@@ -10,6 +10,17 @@ import {
   MJEmptyStateComponent,
   MJAlertComponent,
 } from '@memberjunction/ng-ui-components';
+import {
+  MJSurfaceComponent,
+  MJStatTileComponent,
+  MJCardComponent,
+  MJCardHeaderDirective,
+  MJCardBodyDirective,
+  MJBadgeComponent,
+  MJRowComponent,
+  MJRowContentDirective,
+  MJRowTrailingDirective,
+} from '@memberjunction/ui-primitives-core/angular';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import { JournalEntryBatchesDashboardPageComponent } from './journal-entry-batches-dashboard.page';
 import { PageRefreshService } from '../../../transfer-pending/shell-refresh/page-refresh.service';
@@ -39,20 +50,41 @@ describe('JournalEntryBatchesDashboardPageComponent — company scope and period
     countFilters = [];
     listFilters = [];
     stubDashboardFilterSources([ACME, BIRCH], { [CompanyScopeService.SettingKey]: JSON.stringify([ACME.ID]) });
-    vi.spyOn(RunView.prototype, 'RunView').mockImplementation(async (p: RunViewParams) => {
-      const filter = typeof p.ExtraFilter === 'string' ? p.ExtraFilter : '';
-      countFilters.push(filter);
-      const status = /Status='(\w+)'/.exec(filter)?.[1] ?? '';
-      return viewResult([], filter.includes(Q4) ? (IN_PERIOD[status] ?? 0) : 9);
-    });
-    vi.spyOn(RunView.prototype, 'RunViews').mockImplementation(async (ps: RunViewParams[]) => {
-      listFilters.push(...ps.map((p) => (typeof p.ExtraFilter === 'string' ? p.ExtraFilter : '')));
-      return ps.map(() => viewResult([], 0));
-    });
+    vi.spyOn(RunView.prototype, 'RunViews').mockImplementation(async (ps: RunViewParams[]) =>
+      ps.map((p) => {
+        const filter = typeof p.ExtraFilter === 'string' ? p.ExtraFilter : '';
+        if (p.MaxRows === 1) {
+          countFilters.push(filter);
+          const status = /Status='(\w+)'/.exec(filter)?.[1] ?? '';
+          return viewResult([], filter.includes(Q4) ? (IN_PERIOD[status] ?? 0) : 9);
+        }
+        listFilters.push(filter);
+        return viewResult([], 0);
+      }),
+    );
 
     await TestBed.configureTestingModule({
       declarations: [JournalEntryBatchesDashboardPageComponent],
-      imports: [CommonModule, SharedGenericModule, MJButtonDirective, MJPageHeaderInteriorComponent, MJPageBodyInteriorComponent, MJLeftNavContentComponent, MJEmptyStateComponent, MJAlertComponent, AccountingDashboardFiltersComponent],
+      imports: [
+        CommonModule,
+        SharedGenericModule,
+        MJButtonDirective,
+        MJPageHeaderInteriorComponent,
+        MJPageBodyInteriorComponent,
+        MJLeftNavContentComponent,
+        MJEmptyStateComponent,
+        MJAlertComponent,
+        MJSurfaceComponent,
+        MJStatTileComponent,
+        MJCardComponent,
+        MJCardHeaderDirective,
+        MJCardBodyDirective,
+        MJBadgeComponent,
+        MJRowComponent,
+        MJRowContentDirective,
+        MJRowTrailingDirective,
+        AccountingDashboardFiltersComponent,
+      ],
       providers: [PageRefreshService],
     }).compileComponents();
     await TestBed.inject(CompanyScopeService).Load();

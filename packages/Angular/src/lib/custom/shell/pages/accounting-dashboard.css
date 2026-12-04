@@ -138,3 +138,7 @@
 }
 .dash-item__detail { color: var(--mj-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dash-item__when { flex-shrink: 0; font-size: 11px; color: var(--mj-text-disabled); white-space: nowrap; }
+
+.dash-kpi-surface { margin-bottom: var(--mj-dash-gap); }
+.dash-stats--primitives { margin-bottom: 0; }
+.dash-stat-tile { flex: 1 1 180px; min-width: 180px; }

@@ -94,11 +94,29 @@
    like the interior header card it replaced — the page's single piece of top chrome. The internal
    rule divides the stats row from the toolbar row, echoing header-interior's own row divider. */
 .aje-subheader {
-  background: var(--mj-bg-surface);
-  border: 1px solid var(--mj-border-default);
-  border-radius: var(--mj-radius-lg);
+  overflow: hidden;
 }
 .aje-subheader mja-list-toolbar {
   display: block;
   border-top: 1px solid var(--mj-border-default);
+}
+.shell-kpi-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mj-space-6);
+  padding: var(--mj-space-3) var(--mj-space-4);
+}
+.shell-kpi-strip__metric {
+  flex: 0 0 auto;
+  min-width: 112px;
+}
+.shell-kpi-strip__note {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mj-space-2);
+  max-width: 46ch;
+  font-size: var(--mj-text-xs);
+  color: var(--mj-text-muted);
 }

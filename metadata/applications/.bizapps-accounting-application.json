@@ -31,7 +31,45 @@
     ]
   },
   "relatedEntities": {
-    "MJ: Application Entities": []
+    "MJ: Application Entities": [],
+    "MJ: Components": [
+      {
+        "fields": {
+          "ApplicationID": "@parent:ID",
+          "Name": "AccountingPeriodHealthWidget",
+          "Namespace": "Accounting/Widgets",
+          "Version": "1.0.0",
+          "Title": "Accounting Period Health",
+          "Description": "Open and closing fiscal period health, books-closed cutoff status, and pending/posted ledger balances.",
+          "Type": "Widget",
+          "Status": "Published",
+          "ApprovalStatus": "Approved",
+          "ExecutionMode": "Compiled",
+          "DriverClass": "AccountingPeriodHealthWidget",
+          "Icon": "fa-solid fa-calendar-check",
+          "Category": "Financials",
+          "SupportedSurfaces": "home,dashboard,desktop-widget",
+          "Specification": {
+            "name": "AccountingPeriodHealthWidget",
+            "namespace": "Accounting/Widgets",
+            "version": "1.0.0",
+            "title": "Accounting Period Health",
+            "description": "Open and closing fiscal period health, books-closed cutoff status, and pending/posted ledger balances.",
+            "type": "widget",
+            "driverClass": "AccountingPeriodHealthWidget",
+            "defaultColSpan": 6,
+            "supportedSurfaces": [
+              "home",
+              "dashboard",
+              "desktop-widget"
+            ]
+          }
+        },
+        "primaryKey": {
+          "ID": "5A73B1F3-F003-412D-931C-130CE50E7C7D"
+        }
+      }
+    ]
   },
   "primaryKey": {
     "ID": "08BC1CF8-7BBE-4798-A933-091BD87547BC"
