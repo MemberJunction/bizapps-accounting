@@ -191,6 +191,9 @@ Generated files are committed, and AIDP Next ships them as they are: it excludes
 - `pnpm run test` runs each package's `test`, `test:dom` and `test:types` scripts through Turborepo, leaving out the integration tests. It is the only test step CI runs (`.github/workflows/build.yml`).
 - `pnpm run test:integration` runs the live suite in `packages/IntegrationTests` through `test-harnesses/integration.mjs`, after `pnpm run build`. It needs a running MJAPI, that MJAPI's system API key in `MJ_API_KEY`, and the bizapps-orders integration world loaded, and it writes data on every run (`RUN_MUTATION_TESTS=0` does not stop it). CI does not run it. Prerequisites: [`packages/IntegrationTests/README.md`](packages/IntegrationTests/README.md).
 - Every test tier and how to run each: [`test-harnesses/README.md`](test-harnesses/README.md).
+- `pnpm run seed:showcase` seeds the self-contained, public-safe International Cheese Federation (More Cheese) multi-entity accounting showcase dataset (`scripts/seed-more-cheese-accounting.mjs`).
+- `pnpm run test:integration:live` runs the live end-to-end integration test suite (`test-harnesses/integration-live.mjs`) covering CRUD/balance invariants, CFO separation of duties, multi-persona GraphQL wire auth, and live-LLM Chief of Staff grounding.
+- `pnpm run screenshots:refresh` captures and optimizes the 7 HiDPI marketing screenshots in `docs/images/readme/` via `.claude/skills/refresh-readme-screenshots/SKILL.md` (mirrored at `.agents/skills/refresh-readme-screenshots/SKILL.md` and documented in `docs/README_SCREENSHOTS_PLAYBOOK.md`).
 
 ## Ports
 - MJAPI GraphQL server: **4102** (configured via `GRAPHQL_PORT` in `.env`)
@@ -424,15 +427,34 @@ that host's MJAPI and Explorer with the host's own launch configurations.
 
 ---
 
-## Performance Best Practices
+## Performance Best Practices — 5-Rule BizApps Performance & Caching Standard
 
-### Batch Database Operations
-- Use `RunViews` (plural) instead of multiple `RunView` calls
-- Group related queries together in a single batch operation
+All code in `bizapps-accounting` (Angular, EngineBase, CoreEntitiesServer, Server, Actions) **MUST** follow the **5-Rule BizApps Performance & Caching Standard**:
 
-### Avoid Per-Item Queries in Loops
-- **NEVER** make RunView calls inside loops
-- Load all data once, then process client-side
+1. **`BaseEngine` (`BaseSingleton` + `@RegisterForStartup`) for bounded reference/taxonomy metadata.**
+   - Cache bounded, low-churn reference/configuration tables in `AccountingEngineBase` (`@mj-biz-apps/accounting-engine-base`) and expose O(1) lazy Map lookups (`GLAccountByID`, `CompanyProfileByID`, `CurrencyByCode`, `DimensionByID`, `FinanceExceptionTypeByCode`, `TaxAuthorityByCode`, `TaxJurisdictionByCode`, etc.).
+   - Never issue per-page or per-request `RunView`s for cached reference entities (`Accounting Company Profiles`, `GL Accounts`, `GL Account Roles`, `GL Account Links`, `Dimensions`, `Dimension Values`, `Currencies`, `Journal Entry Types`, `Accounting Engine Extensions`, `Finance Exception Types`, `Tax Authorities`, `Tax Jurisdictions`, `Tax Rates`, `Company Tax Nexus`). Call `await AccountingEngineBase.Instance.Config(false, user, provider)` and read synchronously from the engine.
+   - Never override `AdditionalLoading` on `AccountingEngineBase` so `BaseEngine` immediate-mutation cache updates remain active.
+
+2. **Multi-provider & impersonation safety.**
+   - Override `ProviderToUse` on `BaseEngine` subclasses (`this._activeProvider ?? Metadata.Provider`) and record the active provider in `Config(...)`.
+   - Track the loaded user on client (`ProviderType.Network`) providers and force a refresh whenever the effective user changes (impersonation / account switch) or `InvalidateCache()` is called; expose `IsConfiguredForUser(userId)`.
+   - **Never** force a reload on server (`ProviderType.Database`) providers when `contextUser` varies per request — the server holds shared multi-user reference metadata.
+   - Set `CacheLocal: true` ONLY on global, non-RLS reference entities. Any entity with Row-Level Security (RLS) filters **MUST** set `CacheLocal: false`.
+   - Keep `GetConfigData(...)` on engine getters (so `PermissionConstrainedError` surfaces rather than silently serving `[]`), and gate optional ad-hoc component/service `RunView`s on `EntityInfo.GetUserPermisions(user)?.CanRead`.
+
+3. **Mandatory `rv.RunViews([...])` single-request batching.**
+   - Never issue `Promise.all([rv.RunView(...), rv.RunView(...)])` or sequential independent `await rv.RunView(...)` waterfalls. Combine all independent reads into a single `rv.RunViews([...], contextUser)` batch call.
+   - Always construct `RunView` via `RunView.FromMetadataProvider(this.ProviderToUse)` (or the injected `IRunViewProvider` on the server) — never bare `new RunView()` when a provider is available.
+   - Default to `ResultType: 'simple'` with narrow `Fields` whenever entity mutation (`.Save()`/`.Delete()`) is not required.
+   - **NEVER** issue `RunView` calls inside loops — collect all IDs first and batch with `ID IN (...)` (chunked to <=500 IDs for large sets).
+
+4. **`ConversationEngine`-style bounded container caching ONLY.**
+   - Never cache unbounded transactional tables (`Journal Entries`, `Journal Entry Lines`, `Journal Entry Batches`, `Journal Entry Line Dimensions`, `Finance Exceptions`, `Tax Liabilities`, `Currency Spot Rates`, sequence tables) globally in `BaseEngine`, and never globally cache arbitrary `ExtraFilter` SQL views.
+   - If transient client-side caching is needed for a bounded container/session view, scope it to that bounded container with explicit invalidation.
+
+5. **RLS-safe two-step entity reads.**
+   - Never embed raw SQL subqueries against RLS-filtered `vw*` base views inside `ExtraFilter` (subqueries bypass or break entity-level RLS composition). Perform a two-step entity read (resolve parent/lookup IDs via `AccountingEngineBase` or a first `RunView`, then query the target entity with `ForeignKeyID IN (...)`).
 
 ### Use View Fields Instead of Lookups
 - Most MJ views include denormalized fields from related entities
