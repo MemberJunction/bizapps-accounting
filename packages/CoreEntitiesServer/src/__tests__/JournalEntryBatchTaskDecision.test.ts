@@ -13,6 +13,8 @@ import type { IMetadataProvider, UserInfo } from '@memberjunction/core';
 const gate = vi.hoisted(() => ({
   recordDecision: vi.fn(),
   assertMayDecide: vi.fn(),
+  approvalTaskStatus: vi.fn(),
+  isDecisionByUser: vi.fn(),
   latestTerminalDecision: vi.fn(),
   reopenAfterRefusedDecision: vi.fn(),
 }));
@@ -22,6 +24,8 @@ vi.mock('../TasksAppApprovalGate.js', () => ({
   TasksAppApprovalGate: class {
     recordDecision = gate.recordDecision;
     assertMayDecide = gate.assertMayDecide;
+    approvalTaskStatus = gate.approvalTaskStatus;
+    isDecisionByUser = gate.isDecisionByUser;
     latestTerminalDecision = gate.latestTerminalDecision;
     reopenAfterRefusedDecision = gate.reopenAfterRefusedDecision;
   },
@@ -47,11 +51,13 @@ function stubProvider(batchId: string | null, status = 'Pending'): IMetadataProv
 
 beforeEach(() => {
   vi.resetAllMocks();
+  gate.approvalTaskStatus.mockResolvedValue('Completed');
+  gate.isDecisionByUser.mockResolvedValue(true);
 });
 
 describe('applyApprovalTaskDecision — a decision recorded in the Tasks app', () => {
   it('approves the batch on an approving decision, as the user who decided', async () => {
-    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Approved', notes: null });
+    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Approved', notes: null, decidedByPersonId: 'person-cfo' });
     const provider = stubProvider(BATCH_ID);
     const result = await applyApprovalTaskDecision(TASK_ID, cfo, provider);
     expect(result).toEqual({ Kind: 'Approved', JournalEntryBatchID: BATCH_ID });
@@ -60,14 +66,15 @@ describe('applyApprovalTaskDecision — a decision recorded in the Tasks app', (
   });
 
   it('treats Approved with conditions as an approval', async () => {
-    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'ApprovedWithConditions', notes: 'ok' });
+    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'ApprovedWithConditions', notes: 'ok', decidedByPersonId: 'person-cfo' });
     const result = await applyApprovalTaskDecision(TASK_ID, cfo, stubProvider(BATCH_ID));
     expect(result.Kind).toBe('Approved');
     expect(engine.approve).toHaveBeenCalled();
   });
 
   it('cancels the batch on a rejection, with the decision\'s notes as the reason', async () => {
-    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Rejected', notes: 'Wrong posting date' });
+    gate.approvalTaskStatus.mockResolvedValue('Cancelled');
+    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Rejected', notes: 'Wrong posting date', decidedByPersonId: 'person-cfo' });
     const provider = stubProvider(BATCH_ID);
     const result = await applyApprovalTaskDecision(TASK_ID, cfo, provider);
     expect(result).toEqual({ Kind: 'Cancelled', JournalEntryBatchID: BATCH_ID });
@@ -75,13 +82,14 @@ describe('applyApprovalTaskDecision — a decision recorded in the Tasks app', (
   });
 
   it('checks the decider against the decision it applies', async () => {
-    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Rejected', notes: 'No' });
+    gate.approvalTaskStatus.mockResolvedValue('Cancelled');
+    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Rejected', notes: 'No', decidedByPersonId: 'person-cfo' });
     await applyApprovalTaskDecision(TASK_ID, cfo, stubProvider(BATCH_ID));
     expect(gate.assertMayDecide).toHaveBeenCalledWith(expect.objectContaining({ ID: BATCH_ID }), 'Rejected', 'No', cfo);
   });
 
   it('refuses a decision the user may not make: the batch stays Pending and the Task is reopened', async () => {
-    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Approved', notes: null });
+    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Approved', notes: null, decidedByPersonId: 'person-other' });
     gate.assertMayDecide.mockRejectedValue(new Error('only the configured approver can approve or reject it'));
     const result = await applyApprovalTaskDecision(TASK_ID, { ID: 'someone-else' } as UserInfo, stubProvider(BATCH_ID));
     expect(result).toEqual({ Kind: 'Refused', JournalEntryBatchID: BATCH_ID, Reason: 'only the configured approver can approve or reject it' });
@@ -90,6 +98,65 @@ describe('applyApprovalTaskDecision — a decision recorded in the Tasks app', (
     );
     expect(engine.approve).not.toHaveBeenCalled();
     expect(engine.cancel).not.toHaveBeenCalled();
+  });
+
+  it('reopens the Task and reports Refused when applying the decision throws', async () => {
+    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Approved', notes: null, decidedByPersonId: 'person-cfo' });
+    engine.approve.mockRejectedValue(new Error('period is closed'));
+    const result = await applyApprovalTaskDecision(TASK_ID, cfo, stubProvider(BATCH_ID));
+    expect(result).toEqual({ Kind: 'Refused', JournalEntryBatchID: BATCH_ID, Reason: 'period is closed' });
+    expect(gate.reopenAfterRefusedDecision).toHaveBeenCalledWith(expect.objectContaining({ ID: BATCH_ID }), 'period is closed', cfo);
+  });
+
+  it.each(['Blocked', 'Open', 'InProgress', null])('does nothing when the Task status is %s', async (taskStatus) => {
+    gate.approvalTaskStatus.mockResolvedValue(taskStatus);
+    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Approved', notes: null, decidedByPersonId: 'person-cfo' });
+    const result = await applyApprovalTaskDecision(TASK_ID, cfo, stubProvider(BATCH_ID));
+    expect(result).toEqual({ Kind: 'NoDecision', JournalEntryBatchID: BATCH_ID });
+    expect(gate.latestTerminalDecision).not.toHaveBeenCalled();
+    expect(engine.approve).not.toHaveBeenCalled();
+    expect(engine.cancel).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Cancelled', 'Approved'],
+    ['Completed', 'Rejected'],
+  ] as const)('does nothing when Task status %s does not match decision outcome %s', async (taskStatus, outcome) => {
+    gate.approvalTaskStatus.mockResolvedValue(taskStatus);
+    gate.latestTerminalDecision.mockResolvedValue({ outcome, notes: null, decidedByPersonId: 'person-cfo' });
+    const result = await applyApprovalTaskDecision(TASK_ID, cfo, stubProvider(BATCH_ID));
+    expect(result).toEqual({ Kind: 'NoDecision', JournalEntryBatchID: BATCH_ID });
+    expect(engine.approve).not.toHaveBeenCalled();
+    expect(engine.cancel).not.toHaveBeenCalled();
+    expect(gate.reopenAfterRefusedDecision).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when the latest decision was recorded by a different person than the hook user', async () => {
+    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Approved', notes: null, decidedByPersonId: 'person-other' });
+    gate.isDecisionByUser.mockResolvedValue(false);
+    const result = await applyApprovalTaskDecision(TASK_ID, cfo, stubProvider(BATCH_ID));
+    expect(result).toEqual({ Kind: 'NoDecision', JournalEntryBatchID: BATCH_ID });
+    expect(gate.isDecisionByUser).toHaveBeenCalledWith('person-other', cfo);
+    expect(engine.approve).not.toHaveBeenCalled();
+    expect(gate.reopenAfterRefusedDecision).not.toHaveBeenCalled();
+  });
+
+  it('reopens only once when two hooks fire concurrently for the same refused decision', async () => {
+    let taskStatus = 'Completed';
+    gate.approvalTaskStatus.mockImplementation(async () => taskStatus);
+    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Approved', notes: null, decidedByPersonId: 'person-other' });
+    gate.assertMayDecide.mockRejectedValue(new Error('not the approver'));
+    gate.reopenAfterRefusedDecision.mockImplementation(async () => { taskStatus = 'Open'; });
+
+    const other = { ID: 'someone-else' } as UserInfo;
+    const provider = stubProvider(BATCH_ID);
+    const [first, second] = await Promise.all([
+      applyApprovalTaskDecision(TASK_ID, other, provider),
+      applyApprovalTaskDecision(TASK_ID, other, provider),
+    ]);
+    expect(first).toEqual({ Kind: 'Refused', JournalEntryBatchID: BATCH_ID, Reason: 'not the approver' });
+    expect(second).toEqual({ Kind: 'NoDecision', JournalEntryBatchID: BATCH_ID });
+    expect(gate.reopenAfterRefusedDecision).toHaveBeenCalledTimes(1);
   });
 
   it.each(['Approved', 'Cancelled', 'Archived', 'Posted'])('does nothing on a %s batch', async (status) => {
@@ -146,12 +213,22 @@ describe('recordJournalEntryBatchDecision — the Accounting app\'s decision', (
       GetEntityObject: async () => ({ Load: async () => true, ID: BATCH_ID, Status: batchStatus }),
     } as unknown as IMetadataProvider;
     let hook: Promise<unknown> = Promise.resolve();
+    let releaseApprove: () => void = () => undefined;
     // Closing the Task inside recordDecision sets off the hook, which the tasks app does not await.
     gate.recordDecision.mockImplementation(async () => { hook = applyApprovalTaskDecision(TASK_ID, cfo, provider); });
-    engine.approve.mockImplementation(async () => { batchStatus = 'Approved'; });
-    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Approved', notes: null });
+    // Yield before flipping batchStatus so removing withBatchDecisionLock lets the hook read Pending and double-approve.
+    engine.approve.mockImplementation(async () => {
+      await new Promise<void>((r) => { releaseApprove = r; });
+      batchStatus = 'Approved';
+    });
+    gate.latestTerminalDecision.mockResolvedValue({ outcome: 'Approved', notes: null, decidedByPersonId: 'person-cfo' });
 
-    await recordJournalEntryBatchDecision(BATCH_ID, 'Approved', undefined, undefined, cfo, provider);
+    const accountingDecision = recordJournalEntryBatchDecision(BATCH_ID, 'Approved', undefined, undefined, cfo, provider);
+    // Let the hook run as far as the lock while approve is still in flight.
+    await new Promise((r) => setTimeout(r, 10));
+    expect(engine.approve).toHaveBeenCalledTimes(1);
+    releaseApprove();
+    await accountingDecision;
     await expect(hook).resolves.toEqual({ Kind: 'NotPending', JournalEntryBatchID: BATCH_ID });
     expect(engine.approve).toHaveBeenCalledTimes(1);
   });

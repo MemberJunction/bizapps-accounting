@@ -105,14 +105,33 @@ async function applyTaskDecisionToBatch(
   const gate = new TasksAppApprovalGate(provider);
   const batch = await loadBatch(batchId, contextUser, provider);
   if (batch.Status !== 'Pending') return { Kind: 'NotPending', JournalEntryBatchID: batchId };
+  // Act only when the Task is closed in a terminal decision state: Completed (approval) or Cancelled
+  // (rejection). Blocked fires OnReject in bizapps-tasks, and a second concurrent hook after a refusal
+  // sees the Task already back to Open — neither should apply a decision or reopen again.
+  const taskStatus = await gate.approvalTaskStatus(batch, contextUser);
+  if (taskStatus !== 'Completed' && taskStatus !== 'Cancelled') {
+    return { Kind: 'NoDecision', JournalEntryBatchID: batchId };
+  }
   const decision = await gate.latestTerminalDecision(taskId, contextUser);
   if (!decision) return { Kind: 'NoDecision', JournalEntryBatchID: batchId };
+  if (IsApprovalOutcome(decision.outcome) !== (taskStatus === 'Completed')) {
+    return { Kind: 'NoDecision', JournalEntryBatchID: batchId };
+  }
+  if (!(await gate.isDecisionByUser(decision.decidedByPersonId, contextUser))) {
+    return { Kind: 'NoDecision', JournalEntryBatchID: batchId };
+  }
   const refusal = await decisionRefusal(gate, batch, decision, contextUser);
   if (refusal) {
     await gate.reopenAfterRefusedDecision(batch, refusal, contextUser);
     return { Kind: 'Refused', JournalEntryBatchID: batchId, Reason: refusal };
   }
-  await applyDecision(batchId, decision, contextUser, provider);
+  try {
+    await applyDecision(batchId, decision, contextUser, provider);
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e);
+    await gate.reopenAfterRefusedDecision(batch, reason, contextUser);
+    return { Kind: 'Refused', JournalEntryBatchID: batchId, Reason: reason };
+  }
   return { Kind: IsApprovalOutcome(decision.outcome) ? 'Approved' : 'Cancelled', JournalEntryBatchID: batchId };
 }
 

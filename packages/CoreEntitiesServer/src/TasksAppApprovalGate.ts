@@ -87,6 +87,7 @@ const TASK_LINK_ENTITY = 'MJ_BizApps_Tasks: Task Links';
 const TASK_DECISION_ENTITY = 'MJ_BizApps_Tasks: Task Decisions';
 const TASK_DECISION_OUTCOME_ENTITY = 'MJ_BizApps_Tasks: Task Decision Outcomes';
 const TASK_COMMENT_ENTITY = 'MJ_BizApps_Tasks: Task Comments';
+const TASK_ACTIVITY_ENTITY = 'MJ_BizApps_Tasks: Task Activities';
 const PERSON_ENTITY = 'MJ_BizApps_Common: People';
 
 /** What closed a batch, for the approval Task's comment and errors. */
@@ -101,17 +102,35 @@ type BatchCloseAction = 'cancel' | 'archive';
  */
 const APPROVAL_REQUEST_TASK_TYPE = 'Journal Entry Batch Approval';
 
-/** A terminal decision recorded on a batch's approval Task: what was decided, and the decider's notes. */
+/** A terminal decision recorded on a batch's approval Task: what was decided, the decider's notes, and who decided. */
 export interface RecordedTaskDecision {
   outcome: TaskDecisionOutcomeCode;
   notes: string | null;
+  /** The Person who recorded the decision, when known; null for a Person-less decision. */
+  decidedByPersonId?: string | null;
 }
 
 /** The Task Decision columns latestTerminalDecision reads. */
-interface TaskDecisionRow { OutcomeID: string; DecisionNotes: string | null }
+interface TaskDecisionRow {
+  OutcomeID: string;
+  DecisionNotes: string | null;
+  DecidedByPersonID?: string | null;
+  __mj_CreatedAt?: Date | string | null;
+  DecidedAt?: Date | string | null;
+}
 
 /** The Task Decision Outcome columns latestTerminalDecision reads. */
 interface TaskDecisionOutcomeRow { ID: string; Code: string }
+
+/** The Task Activity columns latestTerminalDecision reads to ignore decisions from before a reopen. */
+interface TaskActivityRow { __mj_CreatedAt?: Date | string | null }
+
+/** Parse a Date or ISO timestamp into epoch milliseconds, or null when absent or unparseable. */
+function toTimestamp(value: Date | string | null | undefined): number | null {
+  if (value == null) return null;
+  const ms = value instanceof Date ? value.getTime() : Date.parse(value);
+  return Number.isNaN(ms) ? null : ms;
+}
 
 // Which terminal outcomes count as "approved to send" is tasks-core's answer, asked per row via
 // IsApprovalOutcome. It used to be a Set literal here. A Set of a subset of the union is a
@@ -401,26 +420,63 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
     this.assertDecidable(batch, outcome, notes);
   }
 
+  /** The current Status of the batch's stamped approval Task, or null when it has none or does not load (#468). */
+  async approvalTaskStatus(batch: mjBizAppsAccountingJournalEntryBatchEntity, contextUser: UserInfo): Promise<string | null> {
+    const task = await this.loadStampedApprovalTask(batch, contextUser);
+    return task?.Status ?? null;
+  }
+
   /**
-   * The most recent terminal decision on an approval Task, with its outcome code and notes, or null
-   * when it has none (#468). A Task closed without a decision (a cancel or archive closing a Pending
-   * batch's Task) has none. Outcomes whose code tasks-core does not know are skipped.
+   * Whether `decidedByPersonId` is bound to `contextUser` (or absent, for a Person-less decision).
+   * Prevents a hook running as the CFO from applying a decision recorded by someone else (#468).
+   */
+  async isDecisionByUser(decidedByPersonId: string | null | undefined, contextUser: UserInfo): Promise<boolean> {
+    if (!decidedByPersonId) return true;
+    const personIds = await this.personIdsForUserId(contextUser.ID, contextUser);
+    return personIds.some(id => UUIDsEqual(id, decidedByPersonId));
+  }
+
+  /**
+   * The most recent terminal decision on an approval Task recorded after the Task was last reopened,
+   * with its outcome code, notes, and decider Person, or null when none qualifies (#468).
+   *
+   * A Task closed without a decision (a cancel or archive closing a Pending batch's Task) has none.
+   * A refused decision stays on the Task when it is reopened; ignoring decisions at or before the
+   * latest StatusChange→Open activity ensures a later close or block can never apply a stale decision.
+   * Outcomes whose code tasks-core does not know are skipped.
    */
   async latestTerminalDecision(taskId: string, contextUser: UserInfo): Promise<RecordedTaskDecision | null> {
     requireSqlGuid(taskId, 'TasksAppApprovalGate.latestTerminalDecision');
-    const [decRes, outRes] = await this.viewProvider.RunViews([
+    const [decRes, outRes, actRes] = await this.runViewsBatch([
       { EntityName: TASK_DECISION_ENTITY, ExtraFilter: `TaskID='${taskId}'`, OrderBy: '__mj_CreatedAt DESC', ResultType: 'simple', BypassCache: true },
       { EntityName: TASK_DECISION_OUTCOME_ENTITY, ExtraFilter: 'IsTerminal=1', ResultType: 'simple', BypassCache: true },
+      {
+        EntityName: TASK_ACTIVITY_ENTITY,
+        ExtraFilter: `TaskID='${taskId}' AND ActivityType='StatusChange' AND NewValue='Open'`,
+        OrderBy: '__mj_CreatedAt DESC',
+        MaxRows: 1,
+        ResultType: 'simple',
+        BypassCache: true,
+      },
     ], contextUser);
     if (!decRes?.Success) throw new Error(`Could not read the decisions on approval task ${taskId}: ${decRes?.ErrorMessage ?? 'unknown error'}`);
     if (!outRes?.Success) throw new Error(`Could not read the task decision outcomes: ${outRes?.ErrorMessage ?? 'unknown error'}`);
+    if (!actRes?.Success) throw new Error(`Could not read the activity history on approval task ${taskId}: ${actRes?.ErrorMessage ?? 'unknown error'}`);
+    const lastReopenedAt = toTimestamp((actRes.Results?.[0] as TaskActivityRow | undefined)?.__mj_CreatedAt);
     const codes = new Map<string, TaskDecisionOutcomeCode>();
     for (const o of (outRes.Results ?? []) as TaskDecisionOutcomeRow[]) {
       if (IsTaskDecisionOutcomeCode(o.Code)) codes.set(o.ID.toLowerCase(), o.Code);
     }
     for (const d of (decRes.Results ?? []) as TaskDecisionRow[]) {
       const outcome = codes.get(d.OutcomeID.toLowerCase());
-      if (outcome) return { outcome, notes: d.DecisionNotes ?? null };
+      if (!outcome) continue;
+      if (lastReopenedAt !== null) {
+        const decidedAt = toTimestamp(d.__mj_CreatedAt) ?? toTimestamp(d.DecidedAt);
+        // Decisions are ordered newest first; if the newest terminal decision predates (or matches)
+        // the last reopen, every older one does too.
+        if (decidedAt === null || decidedAt <= lastReopenedAt) return null;
+      }
+      return { outcome, notes: d.DecisionNotes ?? null, decidedByPersonId: d.DecidedByPersonID ?? null };
     }
     return null;
   }
@@ -729,7 +785,7 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
       contextUser,
     );
     const type = res.Results?.[0];
-    if (!res.Success || !type) throw new Error(`The '${APPROVAL_REQUEST_TASK_TYPE}' task type is not set up, so no approval task can be raised. Make sure the Tasks app metadata is installed.`);
+    if (!res.Success || !type) throw new Error(`The '${APPROVAL_REQUEST_TASK_TYPE}' task type is not set up, so no approval task can be raised. Make sure the Accounting and Tasks app metadata is installed.`);
     return type.ID;
   }
 
