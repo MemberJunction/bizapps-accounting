@@ -1,7 +1,26 @@
 import { Directive, ChangeDetectorRef, EventEmitter, Output, inject } from '@angular/core';
 import { RunView, RunViewParams } from '@memberjunction/core';
 import { BaseAngularComponent } from '@memberjunction/ng-base-types';
+import type { PrimitiveTone } from '@memberjunction/ui-primitives-core';
 import { BusinessTimeZoneEngine, FirstDayOfMonth } from '@mj-biz-apps/common-entities';
+import type { MJASummaryFigure } from '../../shared/summary-strip.component';
+
+/** Maps Accounting summary-figure tone values onto standardized MJ UI Primitive tones. */
+export function SummaryToneToPrimitiveTone(tone?: MJASummaryFigure['Tone']): PrimitiveTone {
+  switch (tone) {
+    case 'credit':
+    case 'success':
+      return 'success';
+    case 'warning':
+      return 'warning';
+    case 'danger':
+      return 'error';
+    case 'info':
+      return 'info';
+    default:
+      return 'neutral';
+  }
+}
 
 /** One stat card. `Value` is null while loading so the card can show a placeholder, not a wrong 0. */
 export interface DashboardStat {
@@ -86,11 +105,16 @@ export abstract class AccountingDashboardBase extends BaseAngularComponent {
   // the section's create verb lives in the CATEGORY header now, so the dashboards ship no
   // duplicate create button and no header-interior card at all.
 
+  /** Count-only RunViewParams for single-request RunViews batching. */
+  protected countParams(params: Omit<RunViewParams, 'MaxRows' | 'ResultType'>): RunViewParams {
+    return { ...params, Fields: ['ID'], MaxRows: 1, ResultType: 'simple' };
+  }
+
   /** Count-only read: MaxRows 1 keeps the transfer to one row; TotalRowCount is the answer. */
   protected async count(params: Omit<RunViewParams, 'MaxRows' | 'ResultType'>): Promise<number> {
     const rv = RunView.FromMetadataProvider(this.ProviderToUse);
     const res = await rv.RunView(
-      { ...params, Fields: ['ID'], MaxRows: 1, ResultType: 'simple' },
+      this.countParams(params),
       this.ProviderToUse.CurrentUser,
     );
     if (!res.Success) throw new Error(res.ErrorMessage ?? 'Could not load the dashboard totals. Refresh the page to try again.');

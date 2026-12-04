@@ -50,22 +50,24 @@
     </mj-shell-rail>
 
     <mj-left-nav-content>
-      @switch (ActivePageId) {
-        @case ('dashboard') {
-          <mj-je-dashboard-page></mj-je-dashboard-page>
+      <mj-surface class="shell-content-surface" Level="base" Padding="none" Radius="none">
+        @switch (ActivePageId) {
+          @case ('dashboard') {
+            <mj-je-dashboard-page></mj-je-dashboard-page>
+          }
+          @case ('all-entries') {
+            <mj-all-journal-entries-page
+              (RecordOpened)="OpenJournalEntry($event)">
+            </mj-all-journal-entries-page>
+          }
+          @case ('approvals') {
+            <mj-je-approvals-page (RecordOpened)="OpenJournalEntry($event)"></mj-je-approvals-page>
+          }
+          @default {
+            <mj-shell-page-pending [PageName]="PendingPageName(ActivePageId)"></mj-shell-page-pending>
+          }
         }
-        @case ('all-entries') {
-          <mj-all-journal-entries-page
-            (RecordOpened)="OpenJournalEntry($event)">
-          </mj-all-journal-entries-page>
-        }
-        @case ('approvals') {
-          <mj-je-approvals-page (RecordOpened)="OpenJournalEntry($event)"></mj-je-approvals-page>
-        }
-        @default {
-          <mj-shell-page-pending [PageName]="PendingPageName(ActivePageId)"></mj-shell-page-pending>
-        }
-      }
+      </mj-surface>
     </mj-left-nav-content>
   </mj-page-body>
 </mj-page-layout>

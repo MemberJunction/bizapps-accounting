@@ -123,6 +123,32 @@
     min-width: 0;
 }
 
+.mja-je-stat ::ng-deep .mj-metric-label {
+    font-size: var(--mj-text-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--mj-text-muted);
+}
+
+.mja-je-stat ::ng-deep .mj-metric-value {
+    font-size: var(--mj-text-base);
+    font-weight: 650;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.mja-je-stat--link {
+    cursor: pointer;
+}
+
+.mja-je-stat--link:hover ::ng-deep .mj-metric-value {
+    color: var(--mj-text-link);
+    text-decoration: underline;
+}
+
 .mja-je-stat__label {
     font-size: var(--mj-text-xs);
     font-weight: 600;
@@ -319,6 +345,20 @@
     color: var(--mj-text-primary);
 }
 
+.mja-je-ov-metric ::ng-deep .mj-metric-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--mj-text-muted);
+}
+
+.mja-je-ov-metric ::ng-deep .mj-metric-value {
+    font-size: var(--mj-text-sm);
+    font-weight: 650;
+    color: var(--mj-text-primary);
+}
+
 .mja-je-link {
     background: none;
     border: 0;
@@ -420,7 +460,7 @@
     border-radius: var(--mj-radius-lg);
     background: var(--mj-bg-surface);
     overflow: hidden;
-    box-shadow: var(--mj-shadow-sm, 0 1px 3px rgba(0,0,0,0.05));
+    box-shadow: var(--mj-shadow-sm);
 }
 
 .mja-je-card__head {
@@ -485,7 +525,7 @@
 .mja-je-switch button.is-on {
     background: var(--mj-bg-surface);
     color: var(--mj-text-primary);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--mj-shadow-sm);
 }
 
 .mja-je-pad {

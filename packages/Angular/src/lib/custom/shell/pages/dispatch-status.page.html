@@ -7,13 +7,13 @@
   Subtitle="The wire, not the archive — journal entry batches awaiting the ERP’s confirmation or needing a retry, broken first. All journal entry batches is the full history.">
 
   <div meta>
-    <mj-stat-badge Icon="fa-solid fa-paper-plane" [Count]="TotalCount ?? '—'" Label="JE batches" Variant="info"></mj-stat-badge>
+    <mj-badge Tone="info" Variant="subtle" Size="sm" Pill>{{ TotalCount ?? '—' }} JE batches</mj-badge>
     @if (FailedCount > 0) {
-      <mj-stat-badge [Count]="FailedCount" Label="failed" Icon="fa-solid fa-triangle-exclamation" Variant="error"></mj-stat-badge>
+      <mj-badge Tone="error" Variant="subtle" Size="sm" Icon="alert-triangle" Pill>{{ FailedCount }} failed</mj-badge>
     }
     @if (StrandedEntryCount > 0) {
-      <mj-stat-badge [Count]="StrandedEntryCount" Label="JEs stranded" Icon="fa-solid fa-lock" Variant="error"
-        title="Journal entries held by a failed or partly-posted batch. No scheduled run or build picks them up until the batch is retried or its GL posting is finished."></mj-stat-badge>
+      <mj-badge Tone="error" Variant="subtle" Size="sm" Icon="alert-triangle" Pill
+        title="Journal entries held by a failed or partly-posted batch. No scheduled run or build picks them up until the batch is retried or its GL posting is finished.">{{ StrandedEntryCount }} JEs stranded</mj-badge>
     }
   </div>
 
