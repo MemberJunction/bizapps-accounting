@@ -88,3 +88,37 @@
   align-items: center;
   box-sizing: border-box;
 }
+
+.shell-content-surface {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  border: none;
+  background: transparent;
+}
+
+.reports-shell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mj-space-4);
+}
+
+.reports-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mj-space-2);
+  font-size: var(--mj-text-sm);
+  font-weight: var(--mj-font-semibold);
+  color: var(--mj-text-primary);
+}
+
+.reports-row-title {
+  font-size: var(--mj-text-sm);
+  font-weight: var(--mj-font-medium);
+  color: var(--mj-text-primary);
+}
+
+.reports-row-summary {
+  font-size: var(--mj-text-xs);
+  color: var(--mj-text-muted);
+}

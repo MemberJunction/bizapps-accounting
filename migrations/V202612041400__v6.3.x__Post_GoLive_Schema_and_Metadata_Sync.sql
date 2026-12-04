@@ -1,5 +1,5 @@
 -- =============================================================================
--- Migration: V202611171400__v0.29.x__Post_GoLive_Schema_and_Metadata_Sync.sql
+-- Migration: V202612041400__v6.3.x__Post_GoLive_Schema_and_Metadata_Sync.sql
 -- Description: Post-go-live schema hardening, lookup tables, and metadata sync:
 --   1. AccountingCompanyProfile.ERPJournalCode (nullable per-company ERP journal
 --      batch/template code).
@@ -1866,7 +1866,8 @@ BEGIN
         [ManualJournalEntryApprovalThreshold] = CASE WHEN @ManualJournalEntryApprovalThreshold_Clear = 1 THEN NULL ELSE ISNULL(@ManualJournalEntryApprovalThreshold, [ManualJournalEntryApprovalThreshold]) END,
         [ManualJournalEntryApproverRoleID] = CASE WHEN @ManualJournalEntryApproverRoleID_Clear = 1 THEN NULL ELSE ISNULL(@ManualJournalEntryApproverRoleID, [ManualJournalEntryApproverRoleID]) END,
         [BooksClosedThroughDate] = CASE WHEN @BooksClosedThroughDate_Clear = 1 THEN NULL ELSE ISNULL(@BooksClosedThroughDate, [BooksClosedThroughDate]) END,
-        [ERPJournalCode] = CASE WHEN @ERPJournalCode_Clear = 1 THEN NULL ELSE ISNULL(@ERPJournalCode, [ERPJournalCode]) END
+        [ERPJournalCode] = CASE WHEN @ERPJournalCode_Clear = 1 THEN NULL ELSE ISNULL(@ERPJournalCode, [ERPJournalCode]) END,
+        [__mj_UpdatedAt] = GETUTCDATE()
     WHERE
         [ID] = @ID
 
@@ -2271,7 +2272,8 @@ BEGIN
         [SentByUserID] = CASE WHEN @SentByUserID_Clear = 1 THEN NULL ELSE ISNULL(@SentByUserID, [SentByUserID]) END,
         [SendAttemptCount] = ISNULL(@SendAttemptCount, [SendAttemptCount]),
         [SealMismatchDetectedAt] = CASE WHEN @SealMismatchDetectedAt_Clear = 1 THEN NULL ELSE ISNULL(@SealMismatchDetectedAt, [SealMismatchDetectedAt]) END,
-        [ERPPostUnconfirmedAt] = CASE WHEN @ERPPostUnconfirmedAt_Clear = 1 THEN NULL ELSE ISNULL(@ERPPostUnconfirmedAt, [ERPPostUnconfirmedAt]) END
+        [ERPPostUnconfirmedAt] = CASE WHEN @ERPPostUnconfirmedAt_Clear = 1 THEN NULL ELSE ISNULL(@ERPPostUnconfirmedAt, [ERPPostUnconfirmedAt]) END,
+        [__mj_UpdatedAt] = GETUTCDATE()
     WHERE
         [ID] = @ID
 
@@ -2350,7 +2352,8 @@ BEGIN
     SET
         [Name] = ISNULL(@Name, [Name]),
         [Description] = CASE WHEN @Description_Clear = 1 THEN NULL ELSE ISNULL(@Description, [Description]) END,
-        [IsActive] = ISNULL(@IsActive, [IsActive])
+        [IsActive] = ISNULL(@IsActive, [IsActive]),
+        [__mj_UpdatedAt] = GETUTCDATE()
     WHERE
         [Code] = @Code
 
@@ -2372,15 +2375,18 @@ AFTER UPDATE
 AS
 BEGIN
     SET NOCOUNT ON;
-    UPDATE
-        [${flyway:defaultSchema}].[TaxCategory]
-    SET
-        __mj_UpdatedAt = GETUTCDATE()
-    FROM
-        [${flyway:defaultSchema}].[TaxCategory] AS _organicTable
-    INNER JOIN
-        INSERTED AS I ON
-        _organicTable.[Code] = I.[Code];
+    IF NOT UPDATE([__mj_UpdatedAt])
+    BEGIN
+        UPDATE
+            [${flyway:defaultSchema}].[TaxCategory]
+        SET
+            __mj_UpdatedAt = GETUTCDATE()
+        FROM
+            [${flyway:defaultSchema}].[TaxCategory] AS _organicTable
+        INNER JOIN
+            INSERTED AS I ON
+            _organicTable.[Code] = I.[Code];
+    END
 END;
 GO
 
@@ -2473,7 +2479,8 @@ BEGIN
         [Name] = ISNULL(@Name, [Name]),
         [Description] = CASE WHEN @Description_Clear = 1 THEN NULL ELSE ISNULL(@Description, [Description]) END,
         [IsDefault] = ISNULL(@IsDefault, [IsDefault]),
-        [IsActive] = ISNULL(@IsActive, [IsActive])
+        [IsActive] = ISNULL(@IsActive, [IsActive]),
+        [__mj_UpdatedAt] = GETUTCDATE()
     WHERE
         [Code] = @Code
 
@@ -2495,15 +2502,18 @@ AFTER UPDATE
 AS
 BEGIN
     SET NOCOUNT ON;
-    UPDATE
-        [${flyway:defaultSchema}].[ExternalAccountingSystem]
-    SET
-        __mj_UpdatedAt = GETUTCDATE()
-    FROM
-        [${flyway:defaultSchema}].[ExternalAccountingSystem] AS _organicTable
-    INNER JOIN
-        INSERTED AS I ON
-        _organicTable.[Code] = I.[Code];
+    IF NOT UPDATE([__mj_UpdatedAt])
+    BEGIN
+        UPDATE
+            [${flyway:defaultSchema}].[ExternalAccountingSystem]
+        SET
+            __mj_UpdatedAt = GETUTCDATE()
+        FROM
+            [${flyway:defaultSchema}].[ExternalAccountingSystem] AS _organicTable
+        INNER JOIN
+            INSERTED AS I ON
+            _organicTable.[Code] = I.[Code];
+    END
 END;
 GO
 

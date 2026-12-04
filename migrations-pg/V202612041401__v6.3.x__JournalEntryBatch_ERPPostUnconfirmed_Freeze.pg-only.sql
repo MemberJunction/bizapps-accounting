@@ -1,12 +1,12 @@
 -- =============================================================================
--- Migration: V202611171401__v0.29.x__JournalEntryBatch_ERPPostUnconfirmed_Freeze.pg-only.sql
+-- Migration: V202612041401__v6.3.x__JournalEntryBatch_ERPPostUnconfirmed_Freeze.pg-only.sql
 -- Description: #414 — PostgreSQL twin of the ERPPostUnconfirmedAt rule (50040)
 --              on JournalEntryBatch.
 -- =============================================================================
 --
 -- WHY A PG-ONLY FILE
 --
--- V202611171400__v0.29.x__Post_GoLive_Schema_and_Metadata_Sync updates
+-- V202612041400__v6.3.x__Post_GoLive_Schema_and_Metadata_Sync updates
 -- trg_JournalEntryBatch_Immutability on SQL Server to enforce the transition
 -- rule on ERPPostUnconfirmedAt. The SQL converter does not convert triggers
 -- (its .pg.sql output marks the trigger SKIPPED), so the PostgreSQL trigger is
@@ -20,7 +20,7 @@
 -- Compared at millisecond precision, as on SQL Server: the entity writes
 -- JavaScript dates.
 --
--- Runs after the converted V202611171400 file, once, in order.
+-- Runs after the converted V202612041400 file, once, in order.
 -- =============================================================================
 
 CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_JournalEntryBatch_ERPPostUnconfirmedFreeze"()

@@ -5,7 +5,9 @@
  *
  *   GL Accounts · GL Account Roles · GL Account Links (+ their ordered Link Dimensions) ·
  *   Dimensions · Dimension Values · Accounting Company Profiles · Currencies (reference only — FX deferred) ·
- *   Intercompany Account Matches (+ their ordered Match Dimensions)
+ *   Journal Entry Types · Intercompany Account Matches (+ their ordered Match Dimensions) ·
+ *   Accounting Engine Extensions · Finance Exception Types ·
+ *   Tax Authorities · Tax Jurisdictions · Tax Rates · Company Tax Nexus
  *
  * Also exposes:
  *   - ResolveLinkedAccount(entityId, recordId, role, asOfDate) — the per-record link primitive
@@ -31,14 +33,16 @@
  *   PIPELINE: ./pipeline.ts consumes CreatePipelineLookups()
  *   DOC:     plans/accounting-engine-plan.md §2.1
  */
-import { BaseEngine, BaseEnginePropertyConfig, IMetadataProvider, UserInfo } from '@memberjunction/core';
-import { RegisterForStartup } from '@memberjunction/core';
+import { BaseEngine, BaseEnginePropertyConfig, BaseEntity, IMetadataProvider, Metadata, ProviderType, RegisterForStartup, UserInfo } from '@memberjunction/core';
 import type {
   mjBizAppsAccountingAccountingCompanyProfileEntity,
+  mjBizAppsAccountingAccountingEngineExtensionEntity,
+  mjBizAppsAccountingCompanyTaxNexusEntity,
   mjBizAppsAccountingCurrencyEntity,
   mjBizAppsAccountingCurrencySpotRateEntity,
   mjBizAppsAccountingDimensionEntity,
   mjBizAppsAccountingDimensionValueEntity,
+  mjBizAppsAccountingFinanceExceptionTypeEntity,
   mjBizAppsAccountingGLAccountEntity,
   mjBizAppsAccountingGLAccountLinkDimensionEntity,
   mjBizAppsAccountingGLAccountLinkEntity,
@@ -46,6 +50,9 @@ import type {
   mjBizAppsAccountingIntercompanyAccountMatchDimensionEntity,
   mjBizAppsAccountingIntercompanyAccountMatchEntity,
   mjBizAppsAccountingJournalEntryTypeEntity,
+  mjBizAppsAccountingTaxAuthorityEntity,
+  mjBizAppsAccountingTaxJurisdictionEntity,
+  mjBizAppsAccountingTaxRateEntity,
 } from '@mj-biz-apps/accounting-entities';
 import type { PipelineLookups } from './pipeline.js';
 import { DEFAULT_FISCAL_YEAR_START, type FiscalYearStart } from './fiscal-year.js';
@@ -256,7 +263,7 @@ export function coveringActiveLinkIndexes(candidates: LinkCandidate[], asOf: Dat
   return out;
 }
 
-@RegisterForStartup()
+@RegisterForStartup({ deferred: typeof window !== 'undefined' })
 export class AccountingEngineBase extends BaseEngine<AccountingEngineBase> {
   private _glAccounts: mjBizAppsAccountingGLAccountEntity[] = [];
   private _glAccountRoles: mjBizAppsAccountingGLAccountRoleEntity[] = [];
@@ -267,35 +274,672 @@ export class AccountingEngineBase extends BaseEngine<AccountingEngineBase> {
   private _companyProfiles: mjBizAppsAccountingAccountingCompanyProfileEntity[] = [];
   private _currencies: mjBizAppsAccountingCurrencyEntity[] = [];
   private _currencySpotRates: mjBizAppsAccountingCurrencySpotRateEntity[] = [];
+  private _journalEntryTypes: mjBizAppsAccountingJournalEntryTypeEntity[] = [];
   private _intercompanyMatches: mjBizAppsAccountingIntercompanyAccountMatchEntity[] = [];
   private _intercompanyMatchDimensions: mjBizAppsAccountingIntercompanyAccountMatchDimensionEntity[] = [];
+  private _accountingEngineExtensions: mjBizAppsAccountingAccountingEngineExtensionEntity[] = [];
+  private _financeExceptionTypes: mjBizAppsAccountingFinanceExceptionTypeEntity[] = [];
+  private _taxAuthorities: mjBizAppsAccountingTaxAuthorityEntity[] = [];
+  private _taxJurisdictions: mjBizAppsAccountingTaxJurisdictionEntity[] = [];
+  private _taxRates: mjBizAppsAccountingTaxRateEntity[] = [];
+  private _companyTaxNexus: mjBizAppsAccountingCompanyTaxNexusEntity[] = [];
   private _linkMissRefresh: Promise<void> | null = null;
   private _lastLinkMissRefreshAt = 0;
+
+  private _activeProvider: IMetadataProvider | null = null;
+  private _loadedForUserId: string | null = null;
+  private _cacheInvalidated = false;
+
+  public override get ProviderToUse(): IMetadataProvider {
+    return this._activeProvider ?? Metadata.Provider;
+  }
+
+  private _indexGeneration = 0;
+
+  protected override NotifyDataChange(
+    config: BaseEnginePropertyConfig,
+    data: unknown[],
+    changeType: 'refresh' | 'add' | 'update' | 'delete' = 'refresh',
+    affectedEntity?: BaseEntity,
+  ): void {
+    super.NotifyDataChange(config, data, changeType, affectedEntity);
+    this._indexGeneration++;
+  }
+
+  // ─── index caches ──────────────────────────────────────────────────────────
+  private _glAccountsGen = -1;
+  private _glAccountsArray: mjBizAppsAccountingGLAccountEntity[] | null = null;
+  private _glAccountsLength = -1;
+  private _glAccountById: Map<string, mjBizAppsAccountingGLAccountEntity> | null = null;
+  private _glAccountByCompanyAndCode: Map<string, mjBizAppsAccountingGLAccountEntity> | null = null;
+
+  private _glAccountRolesGen = -1;
+  private _glAccountRolesArray: mjBizAppsAccountingGLAccountRoleEntity[] | null = null;
+  private _glAccountRolesLength = -1;
+  private _glAccountRoleByName: Map<string, mjBizAppsAccountingGLAccountRoleEntity> | null = null;
+  private _glAccountRoleById: Map<string, mjBizAppsAccountingGLAccountRoleEntity> | null = null;
+
+  private _companyProfilesGen = -1;
+  private _companyProfilesArray: mjBizAppsAccountingAccountingCompanyProfileEntity[] | null = null;
+  private _companyProfilesLength = -1;
+  private _companyProfileById: Map<string, mjBizAppsAccountingAccountingCompanyProfileEntity> | null = null;
+
+  private _glAccountLinksGen = -1;
+  private _glAccountLinksArray: mjBizAppsAccountingGLAccountLinkEntity[] | null = null;
+  private _glAccountLinksLength = -1;
+  private _glAccountLinksByEntityRecordRole: Map<string, mjBizAppsAccountingGLAccountLinkEntity[]> | null = null;
+
+  private _glAccountLinkDimensionsGen = -1;
+  private _glAccountLinkDimensionsArray: mjBizAppsAccountingGLAccountLinkDimensionEntity[] | null = null;
+  private _glAccountLinkDimensionsLength = -1;
+  private _glAccountLinkDimensionsByLinkId: Map<string, mjBizAppsAccountingGLAccountLinkDimensionEntity[]> | null = null;
+
+  private _intercompanyMatchesGen = -1;
+  private _intercompanyMatchesArray: mjBizAppsAccountingIntercompanyAccountMatchEntity[] | null = null;
+  private _intercompanyMatchesLength = -1;
+  private _intercompanyMatchesBySourceTarget: Map<string, mjBizAppsAccountingIntercompanyAccountMatchEntity[]> | null = null;
+
+  private _intercompanyMatchDimensionsGen = -1;
+  private _intercompanyMatchDimensionsArray: mjBizAppsAccountingIntercompanyAccountMatchDimensionEntity[] | null = null;
+  private _intercompanyMatchDimensionsLength = -1;
+  private _intercompanyMatchDimensionsByMatchAndSide: Map<string, IntercompanyDimensionRequirement[]> | null = null;
+
+  private _journalEntryTypesGen = -1;
+  private _journalEntryTypesArray: mjBizAppsAccountingJournalEntryTypeEntity[] | null = null;
+  private _journalEntryTypesLength = -1;
+  private _journalEntryTypeByCode: Map<string, mjBizAppsAccountingJournalEntryTypeEntity> | null = null;
+  private _journalEntryBatchSummaryEntryType: mjBizAppsAccountingJournalEntryTypeEntity | undefined = undefined;
+
+  private _currenciesGen = -1;
+  private _currenciesArray: mjBizAppsAccountingCurrencyEntity[] | null = null;
+  private _currenciesLength = -1;
+  private _currencyByCode: Map<string, mjBizAppsAccountingCurrencyEntity> | null = null;
+
+  private _dimensionsGen = -1;
+  private _dimensionsArray: mjBizAppsAccountingDimensionEntity[] | null = null;
+  private _dimensionsLength = -1;
+  private _dimensionById: Map<string, mjBizAppsAccountingDimensionEntity> | null = null;
+  private _dimensionByCode: Map<string, mjBizAppsAccountingDimensionEntity> | null = null;
+
+  private _accountingEngineExtensionsGen = -1;
+  private _accountingEngineExtensionsArray: mjBizAppsAccountingAccountingEngineExtensionEntity[] | null = null;
+  private _accountingEngineExtensionsLength = -1;
+  private _accountingEngineExtensionByCode: Map<string, mjBizAppsAccountingAccountingEngineExtensionEntity> | null = null;
+
+  private _financeExceptionTypesGen = -1;
+  private _financeExceptionTypesArray: mjBizAppsAccountingFinanceExceptionTypeEntity[] | null = null;
+  private _financeExceptionTypesLength = -1;
+  private _financeExceptionTypeByCode: Map<string, mjBizAppsAccountingFinanceExceptionTypeEntity> | null = null;
+
+  private _taxAuthoritiesGen = -1;
+  private _taxAuthoritiesArray: mjBizAppsAccountingTaxAuthorityEntity[] | null = null;
+  private _taxAuthoritiesLength = -1;
+  private _taxAuthorityById: Map<string, mjBizAppsAccountingTaxAuthorityEntity> | null = null;
+  private _taxAuthorityByCode: Map<string, mjBizAppsAccountingTaxAuthorityEntity> | null = null;
+
+  private _taxJurisdictionsGen = -1;
+  private _taxJurisdictionsArray: mjBizAppsAccountingTaxJurisdictionEntity[] | null = null;
+  private _taxJurisdictionsLength = -1;
+  private _taxJurisdictionById: Map<string, mjBizAppsAccountingTaxJurisdictionEntity> | null = null;
+  private _taxJurisdictionByCode: Map<string, mjBizAppsAccountingTaxJurisdictionEntity> | null = null;
+
+  private _taxRatesGen = -1;
+  private _taxRatesArray: mjBizAppsAccountingTaxRateEntity[] | null = null;
+  private _taxRatesLength = -1;
+  private _taxRatesByJurisdictionId: Map<string, mjBizAppsAccountingTaxRateEntity[]> | null = null;
+
+  private _companyTaxNexusGen = -1;
+  private _companyTaxNexusArray: mjBizAppsAccountingCompanyTaxNexusEntity[] | null = null;
+  private _companyTaxNexusLength = -1;
+  private _companyTaxNexusByCompanyId: Map<string, mjBizAppsAccountingCompanyTaxNexusEntity[]> | null = null;
+
+  private ensureGLAccountsIndexes(): {
+    byId: Map<string, mjBizAppsAccountingGLAccountEntity>;
+    byCompanyAndCode: Map<string, mjBizAppsAccountingGLAccountEntity>;
+  } {
+    const current = this.GLAccounts;
+    if (
+      this._glAccountsGen !== this._indexGeneration ||
+      this._glAccountsArray !== current ||
+      this._glAccountsLength !== current.length ||
+      !this._glAccountById ||
+      !this._glAccountByCompanyAndCode
+    ) {
+      const byId = new Map<string, mjBizAppsAccountingGLAccountEntity>();
+      const byCompanyAndCode = new Map<string, mjBizAppsAccountingGLAccountEntity>();
+      for (const a of current) {
+        const idKey = uuidKey(a.ID);
+        if (!byId.has(idKey)) {
+          byId.set(idKey, a);
+        }
+        const compCodeKey = `${uuidKey(a.CompanyID)}|${a.Code ?? ''}`;
+        if (!byCompanyAndCode.has(compCodeKey)) {
+          byCompanyAndCode.set(compCodeKey, a);
+        }
+      }
+      this._glAccountById = byId;
+      this._glAccountByCompanyAndCode = byCompanyAndCode;
+      this._glAccountsGen = this._indexGeneration;
+      this._glAccountsArray = current;
+      this._glAccountsLength = current.length;
+    }
+    return {
+      byId: this._glAccountById,
+      byCompanyAndCode: this._glAccountByCompanyAndCode,
+    };
+  }
+
+  private ensureGLAccountRolesIndexes(): {
+    byName: Map<string, mjBizAppsAccountingGLAccountRoleEntity>;
+    byId: Map<string, mjBizAppsAccountingGLAccountRoleEntity>;
+  } {
+    const current = this.GLAccountRoles;
+    if (
+      this._glAccountRolesGen !== this._indexGeneration ||
+      this._glAccountRolesArray !== current ||
+      this._glAccountRolesLength !== current.length ||
+      !this._glAccountRoleByName ||
+      !this._glAccountRoleById
+    ) {
+      const byName = new Map<string, mjBizAppsAccountingGLAccountRoleEntity>();
+      const byId = new Map<string, mjBizAppsAccountingGLAccountRoleEntity>();
+      for (const r of current) {
+        byName.set((r.Name ?? '').trim().toLowerCase(), r);
+        byId.set(uuidKey(r.ID), r);
+      }
+      this._glAccountRoleByName = byName;
+      this._glAccountRoleById = byId;
+      this._glAccountRolesGen = this._indexGeneration;
+      this._glAccountRolesArray = current;
+      this._glAccountRolesLength = current.length;
+    }
+    return {
+      byName: this._glAccountRoleByName,
+      byId: this._glAccountRoleById,
+    };
+  }
+
+  private ensureCompanyProfilesIndex(): {
+    byId: Map<string, mjBizAppsAccountingAccountingCompanyProfileEntity>;
+  } {
+    const current = this.CompanyProfiles;
+    if (
+      this._companyProfilesGen !== this._indexGeneration ||
+      this._companyProfilesArray !== current ||
+      this._companyProfilesLength !== current.length ||
+      !this._companyProfileById
+    ) {
+      const byId = new Map<string, mjBizAppsAccountingAccountingCompanyProfileEntity>();
+      for (const p of current) {
+        byId.set(uuidKey(p.ID), p);
+      }
+      this._companyProfileById = byId;
+      this._companyProfilesGen = this._indexGeneration;
+      this._companyProfilesArray = current;
+      this._companyProfilesLength = current.length;
+    }
+    return {
+      byId: this._companyProfileById,
+    };
+  }
+
+  private ensureGLAccountLinksIndex(): {
+    byEntityRecordRole: Map<string, mjBizAppsAccountingGLAccountLinkEntity[]>;
+  } {
+    const current = this.GLAccountLinks;
+    if (
+      this._glAccountLinksGen !== this._indexGeneration ||
+      this._glAccountLinksArray !== current ||
+      this._glAccountLinksLength !== current.length ||
+      !this._glAccountLinksByEntityRecordRole
+    ) {
+      const byEntityRecordRole = new Map<string, mjBizAppsAccountingGLAccountLinkEntity[]>();
+      for (const l of current) {
+        const key = `${uuidKey(l.EntityID)}|${(l.RecordID ?? '').trim().toLowerCase()}|${uuidKey(l.GLAccountRoleID)}`;
+        const bucket = byEntityRecordRole.get(key);
+        if (bucket) {
+          bucket.push(l);
+        } else {
+          byEntityRecordRole.set(key, [l]);
+        }
+      }
+      this._glAccountLinksByEntityRecordRole = byEntityRecordRole;
+      this._glAccountLinksGen = this._indexGeneration;
+      this._glAccountLinksArray = current;
+      this._glAccountLinksLength = current.length;
+    }
+    return {
+      byEntityRecordRole: this._glAccountLinksByEntityRecordRole,
+    };
+  }
+
+  private ensureGLAccountLinkDimensionsIndex(): {
+    byLinkId: Map<string, mjBizAppsAccountingGLAccountLinkDimensionEntity[]>;
+  } {
+    const current = this.GLAccountLinkDimensions;
+    if (
+      this._glAccountLinkDimensionsGen !== this._indexGeneration ||
+      this._glAccountLinkDimensionsArray !== current ||
+      this._glAccountLinkDimensionsLength !== current.length ||
+      !this._glAccountLinkDimensionsByLinkId
+    ) {
+      const byLinkId = new Map<string, mjBizAppsAccountingGLAccountLinkDimensionEntity[]>();
+      for (const d of current) {
+        const key = uuidKey(d.GLAccountLinkID);
+        const bucket = byLinkId.get(key);
+        if (bucket) {
+          bucket.push(d);
+        } else {
+          byLinkId.set(key, [d]);
+        }
+      }
+      for (const bucket of byLinkId.values()) {
+        bucket.sort((a, b) => a.Sequence - b.Sequence);
+      }
+      this._glAccountLinkDimensionsByLinkId = byLinkId;
+      this._glAccountLinkDimensionsGen = this._indexGeneration;
+      this._glAccountLinkDimensionsArray = current;
+      this._glAccountLinkDimensionsLength = current.length;
+    }
+    return {
+      byLinkId: this._glAccountLinkDimensionsByLinkId,
+    };
+  }
+
+  private ensureIntercompanyMatchesIndex(): {
+    bySourceTarget: Map<string, mjBizAppsAccountingIntercompanyAccountMatchEntity[]>;
+  } {
+    const current = this.IntercompanyAccountMatches;
+    if (
+      this._intercompanyMatchesGen !== this._indexGeneration ||
+      this._intercompanyMatchesArray !== current ||
+      this._intercompanyMatchesLength !== current.length ||
+      !this._intercompanyMatchesBySourceTarget
+    ) {
+      const bySourceTarget = new Map<string, mjBizAppsAccountingIntercompanyAccountMatchEntity[]>();
+      for (const m of current) {
+        const key = `${uuidKey(m.SourceCompanyID)}|${uuidKey(m.TargetCompanyID)}`;
+        const bucket = bySourceTarget.get(key);
+        if (bucket) {
+          bucket.push(m);
+        } else {
+          bySourceTarget.set(key, [m]);
+        }
+      }
+      this._intercompanyMatchesBySourceTarget = bySourceTarget;
+      this._intercompanyMatchesGen = this._indexGeneration;
+      this._intercompanyMatchesArray = current;
+      this._intercompanyMatchesLength = current.length;
+    }
+    return {
+      bySourceTarget: this._intercompanyMatchesBySourceTarget,
+    };
+  }
+
+  private ensureIntercompanyMatchDimensionsIndex(): {
+    byMatchAndSide: Map<string, IntercompanyDimensionRequirement[]>;
+  } {
+    const current = this.IntercompanyAccountMatchDimensions;
+    if (
+      this._intercompanyMatchDimensionsGen !== this._indexGeneration ||
+      this._intercompanyMatchDimensionsArray !== current ||
+      this._intercompanyMatchDimensionsLength !== current.length ||
+      !this._intercompanyMatchDimensionsByMatchAndSide
+    ) {
+      const byMatchAndSide = new Map<string, IntercompanyDimensionRequirement[]>();
+      for (const d of current) {
+        const key = `${uuidKey(d.IntercompanyAccountMatchID)}|${d.Side}`;
+        const req: IntercompanyDimensionRequirement = {
+          DimensionID: d.DimensionID,
+          DimensionValueID: d.DimensionValueID,
+          Sequence: d.Sequence,
+        };
+        const bucket = byMatchAndSide.get(key);
+        if (bucket) {
+          bucket.push(req);
+        } else {
+          byMatchAndSide.set(key, [req]);
+        }
+      }
+      for (const bucket of byMatchAndSide.values()) {
+        bucket.sort((a, b) => a.Sequence - b.Sequence);
+      }
+      this._intercompanyMatchDimensionsByMatchAndSide = byMatchAndSide;
+      this._intercompanyMatchDimensionsGen = this._indexGeneration;
+      this._intercompanyMatchDimensionsArray = current;
+      this._intercompanyMatchDimensionsLength = current.length;
+    }
+    return {
+      byMatchAndSide: this._intercompanyMatchDimensionsByMatchAndSide,
+    };
+  }
+
+  private ensureJournalEntryTypesIndex(): {
+    byCode: Map<string, mjBizAppsAccountingJournalEntryTypeEntity>;
+    summaryEntryType: mjBizAppsAccountingJournalEntryTypeEntity | undefined;
+  } {
+    const current = this.JournalEntryTypes;
+    if (
+      this._journalEntryTypesGen !== this._indexGeneration ||
+      this._journalEntryTypesArray !== current ||
+      this._journalEntryTypesLength !== current.length ||
+      !this._journalEntryTypeByCode
+    ) {
+      const byCode = new Map<string, mjBizAppsAccountingJournalEntryTypeEntity>();
+      let summaryEntryType: mjBizAppsAccountingJournalEntryTypeEntity | undefined = undefined;
+      for (const t of current) {
+        byCode.set((t.Code ?? '').trim().toLowerCase(), t);
+        if (t.IsJournalEntryBatchSummary && !summaryEntryType) {
+          summaryEntryType = t;
+        }
+      }
+      this._journalEntryTypeByCode = byCode;
+      this._journalEntryBatchSummaryEntryType = summaryEntryType;
+      this._journalEntryTypesGen = this._indexGeneration;
+      this._journalEntryTypesArray = current;
+      this._journalEntryTypesLength = current.length;
+    }
+    return {
+      byCode: this._journalEntryTypeByCode,
+      summaryEntryType: this._journalEntryBatchSummaryEntryType,
+    };
+  }
+
+  private ensureCurrenciesIndex(): {
+    byCode: Map<string, mjBizAppsAccountingCurrencyEntity>;
+  } {
+    const current = this.Currencies;
+    if (
+      this._currenciesGen !== this._indexGeneration ||
+      this._currenciesArray !== current ||
+      this._currenciesLength !== current.length ||
+      !this._currencyByCode
+    ) {
+      const byCode = new Map<string, mjBizAppsAccountingCurrencyEntity>();
+      for (const c of current) {
+        const key = (c.Code ?? '').trim().toUpperCase();
+        if (key && !byCode.has(key)) byCode.set(key, c);
+      }
+      this._currencyByCode = byCode;
+      this._currenciesGen = this._indexGeneration;
+      this._currenciesArray = current;
+      this._currenciesLength = current.length;
+    }
+    return { byCode: this._currencyByCode };
+  }
+
+  private ensureDimensionsIndex(): {
+    byId: Map<string, mjBizAppsAccountingDimensionEntity>;
+    byCode: Map<string, mjBizAppsAccountingDimensionEntity>;
+  } {
+    const current = this.Dimensions;
+    if (
+      this._dimensionsGen !== this._indexGeneration ||
+      this._dimensionsArray !== current ||
+      this._dimensionsLength !== current.length ||
+      !this._dimensionById ||
+      !this._dimensionByCode
+    ) {
+      const byId = new Map<string, mjBizAppsAccountingDimensionEntity>();
+      const byCode = new Map<string, mjBizAppsAccountingDimensionEntity>();
+      for (const d of current) {
+        const idKey = uuidKey(d.ID);
+        if (idKey && !byId.has(idKey)) byId.set(idKey, d);
+        const codeKey = (d.Code ?? '').trim().toLowerCase();
+        if (codeKey && !byCode.has(codeKey)) byCode.set(codeKey, d);
+      }
+      this._dimensionById = byId;
+      this._dimensionByCode = byCode;
+      this._dimensionsGen = this._indexGeneration;
+      this._dimensionsArray = current;
+      this._dimensionsLength = current.length;
+    }
+    return { byId: this._dimensionById, byCode: this._dimensionByCode };
+  }
+
+  private ensureAccountingEngineExtensionsIndex(): {
+    byCode: Map<string, mjBizAppsAccountingAccountingEngineExtensionEntity>;
+  } {
+    const current = this.AccountingEngineExtensions;
+    if (
+      this._accountingEngineExtensionsGen !== this._indexGeneration ||
+      this._accountingEngineExtensionsArray !== current ||
+      this._accountingEngineExtensionsLength !== current.length ||
+      !this._accountingEngineExtensionByCode
+    ) {
+      const byCode = new Map<string, mjBizAppsAccountingAccountingEngineExtensionEntity>();
+      for (const ext of current) {
+        const codeKey = (ext.Code ?? '').trim().toLowerCase();
+        if (codeKey && !byCode.has(codeKey)) byCode.set(codeKey, ext);
+      }
+      this._accountingEngineExtensionByCode = byCode;
+      this._accountingEngineExtensionsGen = this._indexGeneration;
+      this._accountingEngineExtensionsArray = current;
+      this._accountingEngineExtensionsLength = current.length;
+    }
+    return { byCode: this._accountingEngineExtensionByCode };
+  }
+
+  private ensureFinanceExceptionTypesIndex(): {
+    byCode: Map<string, mjBizAppsAccountingFinanceExceptionTypeEntity>;
+  } {
+    const current = this.FinanceExceptionTypes;
+    if (
+      this._financeExceptionTypesGen !== this._indexGeneration ||
+      this._financeExceptionTypesArray !== current ||
+      this._financeExceptionTypesLength !== current.length ||
+      !this._financeExceptionTypeByCode
+    ) {
+      const byCode = new Map<string, mjBizAppsAccountingFinanceExceptionTypeEntity>();
+      for (const t of current) {
+        const codeKey = (t.Code ?? '').trim().toLowerCase();
+        if (codeKey && !byCode.has(codeKey)) byCode.set(codeKey, t);
+      }
+      this._financeExceptionTypeByCode = byCode;
+      this._financeExceptionTypesGen = this._indexGeneration;
+      this._financeExceptionTypesArray = current;
+      this._financeExceptionTypesLength = current.length;
+    }
+    return { byCode: this._financeExceptionTypeByCode };
+  }
+
+  private ensureTaxAuthoritiesIndex(): {
+    byId: Map<string, mjBizAppsAccountingTaxAuthorityEntity>;
+    byCode: Map<string, mjBizAppsAccountingTaxAuthorityEntity>;
+  } {
+    const current = this.TaxAuthorities;
+    if (
+      this._taxAuthoritiesGen !== this._indexGeneration ||
+      this._taxAuthoritiesArray !== current ||
+      this._taxAuthoritiesLength !== current.length ||
+      !this._taxAuthorityById ||
+      !this._taxAuthorityByCode
+    ) {
+      const byId = new Map<string, mjBizAppsAccountingTaxAuthorityEntity>();
+      const byCode = new Map<string, mjBizAppsAccountingTaxAuthorityEntity>();
+      for (const a of current) {
+        const idKey = uuidKey(a.ID);
+        if (idKey && !byId.has(idKey)) byId.set(idKey, a);
+        const codeKey = (a.Code ?? '').trim().toLowerCase();
+        if (codeKey && !byCode.has(codeKey)) byCode.set(codeKey, a);
+      }
+      this._taxAuthorityById = byId;
+      this._taxAuthorityByCode = byCode;
+      this._taxAuthoritiesGen = this._indexGeneration;
+      this._taxAuthoritiesArray = current;
+      this._taxAuthoritiesLength = current.length;
+    }
+    return { byId: this._taxAuthorityById, byCode: this._taxAuthorityByCode };
+  }
+
+  private ensureTaxJurisdictionsIndex(): {
+    byId: Map<string, mjBizAppsAccountingTaxJurisdictionEntity>;
+    byCode: Map<string, mjBizAppsAccountingTaxJurisdictionEntity>;
+  } {
+    const current = this.TaxJurisdictions;
+    if (
+      this._taxJurisdictionsGen !== this._indexGeneration ||
+      this._taxJurisdictionsArray !== current ||
+      this._taxJurisdictionsLength !== current.length ||
+      !this._taxJurisdictionById ||
+      !this._taxJurisdictionByCode
+    ) {
+      const byId = new Map<string, mjBizAppsAccountingTaxJurisdictionEntity>();
+      const byCode = new Map<string, mjBizAppsAccountingTaxJurisdictionEntity>();
+      for (const j of current) {
+        const idKey = uuidKey(j.ID);
+        if (idKey && !byId.has(idKey)) byId.set(idKey, j);
+        const codeKey = (j.Code ?? '').trim().toLowerCase();
+        if (codeKey && !byCode.has(codeKey)) byCode.set(codeKey, j);
+      }
+      this._taxJurisdictionById = byId;
+      this._taxJurisdictionByCode = byCode;
+      this._taxJurisdictionsGen = this._indexGeneration;
+      this._taxJurisdictionsArray = current;
+      this._taxJurisdictionsLength = current.length;
+    }
+    return { byId: this._taxJurisdictionById, byCode: this._taxJurisdictionByCode };
+  }
+
+  private ensureTaxRatesIndex(): {
+    byJurisdictionId: Map<string, mjBizAppsAccountingTaxRateEntity[]>;
+  } {
+    const current = this.TaxRates;
+    if (
+      this._taxRatesGen !== this._indexGeneration ||
+      this._taxRatesArray !== current ||
+      this._taxRatesLength !== current.length ||
+      !this._taxRatesByJurisdictionId
+    ) {
+      const byJurisdictionId = new Map<string, mjBizAppsAccountingTaxRateEntity[]>();
+      for (const r of current) {
+        const key = uuidKey(r.TaxJurisdictionID);
+        if (!key) continue;
+        const bucket = byJurisdictionId.get(key);
+        if (bucket) bucket.push(r);
+        else byJurisdictionId.set(key, [r]);
+      }
+      this._taxRatesByJurisdictionId = byJurisdictionId;
+      this._taxRatesGen = this._indexGeneration;
+      this._taxRatesArray = current;
+      this._taxRatesLength = current.length;
+    }
+    return { byJurisdictionId: this._taxRatesByJurisdictionId };
+  }
+
+  private ensureCompanyTaxNexusIndex(): {
+    byCompanyId: Map<string, mjBizAppsAccountingCompanyTaxNexusEntity[]>;
+  } {
+    const current = this.CompanyTaxNexus;
+    if (
+      this._companyTaxNexusGen !== this._indexGeneration ||
+      this._companyTaxNexusArray !== current ||
+      this._companyTaxNexusLength !== current.length ||
+      !this._companyTaxNexusByCompanyId
+    ) {
+      const byCompanyId = new Map<string, mjBizAppsAccountingCompanyTaxNexusEntity[]>();
+      for (const n of current) {
+        const key = uuidKey(n.CompanyID);
+        if (!key) continue;
+        const bucket = byCompanyId.get(key);
+        if (bucket) bucket.push(n);
+        else byCompanyId.set(key, [n]);
+      }
+      this._companyTaxNexusByCompanyId = byCompanyId;
+      this._companyTaxNexusGen = this._indexGeneration;
+      this._companyTaxNexusArray = current;
+      this._companyTaxNexusLength = current.length;
+    }
+    return { byCompanyId: this._companyTaxNexusByCompanyId };
+  }
 
   public static get Instance(): AccountingEngineBase {
     return super.getInstance<AccountingEngineBase>();
   }
 
+  /**
+   * Marks the cached reference metadata stale so the next `Config()` call performs a full reload,
+   * and clears the tracked client user so the next caller re-validates its session.
+   */
+  public InvalidateCache(): void {
+    this._cacheInvalidated = true;
+    this._loadedForUserId = null;
+    this._indexGeneration++;
+  }
+
+  /**
+   * True when this engine holds a valid, non-invalidated load for `userId`.
+   * On client (`ProviderType.Network`) providers, verifies that the cached data belongs to `userId`
+   * (impersonation / user-switch safety). On server (`ProviderType.Database`) providers, returns
+   * `this.Loaded && !this._cacheInvalidated` because the server holds shared non-RLS reference data.
+   */
+  public IsConfiguredForUser(userId: string | null | undefined): boolean {
+    if (!this.Loaded || this._cacheInvalidated) return false;
+    const md = this.ProviderToUse;
+    if (md?.ProviderType !== ProviderType.Network) return true;
+    const normalized = userId ? uuidKey(userId) : null;
+    return normalized !== null && this._loadedForUserId === normalized;
+  }
+
   public async Config(forceRefresh?: boolean, contextUser?: UserInfo, provider?: IMetadataProvider): Promise<unknown> {
+    this._activeProvider = provider ?? null;
+    const md = this.ProviderToUse;
+    const effectiveUser = contextUser ?? md?.CurrentUser;
+    const nextUserId = effectiveUser?.ID ? uuidKey(effectiveUser.ID) : null;
+    const isClientProvider = md?.ProviderType === ProviderType.Network;
+    const userChanged =
+      isClientProvider &&
+      this._loadedForUserId !== null &&
+      nextUserId !== this._loadedForUserId;
+    const shouldForceRefresh = Boolean(forceRefresh || this._cacheInvalidated || userChanged);
+
+    // Every entity below is bounded, global, non-RLS reference/configuration metadata (verified
+    // against metadata/ and migrations/: none carries RowLevelSecurity filters), so CacheLocal: true
+    // is safe. Any future RLS-filtered entity MUST set CacheLocal: false.
     const params: Array<Partial<BaseEnginePropertyConfig>> = [
-      { PropertyName: '_glAccounts', EntityName: 'MJ_BizApps_Accounting: GL Accounts' },
-      { PropertyName: '_glAccountRoles', EntityName: 'MJ_BizApps_Accounting: GL Account Roles', OrderBy: 'Sequence ASC' },
-      { PropertyName: '_glAccountLinks', EntityName: 'MJ_BizApps_Accounting: GL Account Links' },
-      { PropertyName: '_glAccountLinkDimensions', EntityName: 'MJ_BizApps_Accounting: GL Account Link Dimensions', OrderBy: 'Sequence ASC' },
-      { PropertyName: '_dimensions', EntityName: 'MJ_BizApps_Accounting: Dimensions' },
-      { PropertyName: '_dimensionValues', EntityName: 'MJ_BizApps_Accounting: Dimension Values' },
-      { PropertyName: '_companyProfiles', EntityName: 'MJ_BizApps_Accounting: Accounting Company Profiles' },
-      { PropertyName: '_currencies', EntityName: 'MJ_BizApps_Accounting: Currencies' },
-      { PropertyName: '_currencySpotRates', EntityName: 'MJ_BizApps_Accounting: Currency Spot Rates' },
-      { PropertyName: '_journalEntryTypes', EntityName: 'MJ_BizApps_Accounting: Journal Entry Types' },
-      { PropertyName: '_intercompanyMatches', EntityName: 'MJ_BizApps_Accounting: Intercompany Account Matches' },
+      { PropertyName: '_glAccounts', EntityName: 'MJ_BizApps_Accounting: GL Accounts', CacheLocal: true },
+      { PropertyName: '_glAccountRoles', EntityName: 'MJ_BizApps_Accounting: GL Account Roles', OrderBy: 'Sequence ASC', CacheLocal: true },
+      { PropertyName: '_glAccountLinks', EntityName: 'MJ_BizApps_Accounting: GL Account Links', CacheLocal: true },
+      { PropertyName: '_glAccountLinkDimensions', EntityName: 'MJ_BizApps_Accounting: GL Account Link Dimensions', OrderBy: 'Sequence ASC', CacheLocal: true },
+      { PropertyName: '_dimensions', EntityName: 'MJ_BizApps_Accounting: Dimensions', CacheLocal: true },
+      { PropertyName: '_dimensionValues', EntityName: 'MJ_BizApps_Accounting: Dimension Values', CacheLocal: true },
+      { PropertyName: '_companyProfiles', EntityName: 'MJ_BizApps_Accounting: Accounting Company Profiles', CacheLocal: true },
+      { PropertyName: '_currencies', EntityName: 'MJ_BizApps_Accounting: Currencies', CacheLocal: true },
+      { PropertyName: '_currencySpotRates', EntityName: 'MJ_BizApps_Accounting: Currency Spot Rates', CacheLocal: true },
+      { PropertyName: '_journalEntryTypes', EntityName: 'MJ_BizApps_Accounting: Journal Entry Types', CacheLocal: true },
+      { PropertyName: '_intercompanyMatches', EntityName: 'MJ_BizApps_Accounting: Intercompany Account Matches', CacheLocal: true },
       {
         PropertyName: '_intercompanyMatchDimensions',
         EntityName: 'MJ_BizApps_Accounting: Intercompany Account Match Dimensions',
         OrderBy: 'Sequence ASC',
+        CacheLocal: true,
       },
+      {
+        PropertyName: '_accountingEngineExtensions',
+        EntityName: 'MJ_BizApps_Accounting: Accounting Engine Extensions',
+        OrderBy: 'Sequence ASC, Code ASC',
+        CacheLocal: true,
+      },
+      {
+        PropertyName: '_financeExceptionTypes',
+        EntityName: 'MJ_BizApps_Accounting: Finance Exception Types',
+        OrderBy: 'Code ASC',
+        CacheLocal: true,
+      },
+      { PropertyName: '_taxAuthorities', EntityName: 'MJ_BizApps_Accounting: Tax Authorities', OrderBy: 'Code ASC', CacheLocal: true },
+      { PropertyName: '_taxJurisdictions', EntityName: 'MJ_BizApps_Accounting: Tax Jurisdictions', OrderBy: 'Code ASC', CacheLocal: true },
+      { PropertyName: '_taxRates', EntityName: 'MJ_BizApps_Accounting: Tax Rates', CacheLocal: true },
+      { PropertyName: '_companyTaxNexus', EntityName: 'MJ_BizApps_Accounting: Company Tax Nexus', CacheLocal: true },
     ];
-    return await this.Load(params, provider as IMetadataProvider, forceRefresh ?? false, contextUser);
+    const result = await this.Load(params, md, shouldForceRefresh, contextUser);
+    this._cacheInvalidated = false;
+    if (isClientProvider) {
+      this._loadedForUserId = nextUserId;
+    }
+    if (shouldForceRefresh) {
+      this._indexGeneration++;
+    }
+    return result;
   }
 
   // ─── cached collections ────────────────────────────────────────────────────
@@ -339,23 +983,103 @@ export class AccountingEngineBase extends BaseEngine<AccountingEngineBase> {
   public get IntercompanyAccountMatchDimensions(): mjBizAppsAccountingIntercompanyAccountMatchDimensionEntity[] {
     return this.GetConfigData<mjBizAppsAccountingIntercompanyAccountMatchDimensionEntity>('_intercompanyMatchDimensions');
   }
+  public get AccountingEngineExtensions(): mjBizAppsAccountingAccountingEngineExtensionEntity[] {
+    return this.GetConfigData<mjBizAppsAccountingAccountingEngineExtensionEntity>('_accountingEngineExtensions');
+  }
+  public get FinanceExceptionTypes(): mjBizAppsAccountingFinanceExceptionTypeEntity[] {
+    return this.GetConfigData<mjBizAppsAccountingFinanceExceptionTypeEntity>('_financeExceptionTypes');
+  }
+  public get TaxAuthorities(): mjBizAppsAccountingTaxAuthorityEntity[] {
+    return this.GetConfigData<mjBizAppsAccountingTaxAuthorityEntity>('_taxAuthorities');
+  }
+  public get TaxJurisdictions(): mjBizAppsAccountingTaxJurisdictionEntity[] {
+    return this.GetConfigData<mjBizAppsAccountingTaxJurisdictionEntity>('_taxJurisdictions');
+  }
+  public get TaxRates(): mjBizAppsAccountingTaxRateEntity[] {
+    return this.GetConfigData<mjBizAppsAccountingTaxRateEntity>('_taxRates');
+  }
+  public get CompanyTaxNexus(): mjBizAppsAccountingCompanyTaxNexusEntity[] {
+    return this.GetConfigData<mjBizAppsAccountingCompanyTaxNexusEntity>('_companyTaxNexus');
+  }
 
   // ─── point lookups ─────────────────────────────────────────────────────────
 
+  public CompanyProfileByID(companyId: string | null | undefined): mjBizAppsAccountingAccountingCompanyProfileEntity | undefined {
+    const key = uuidKey(companyId);
+    return key ? this.ensureCompanyProfilesIndex().byId.get(key) : undefined;
+  }
+
+  public CurrencyByCode(code: string | null | undefined): mjBizAppsAccountingCurrencyEntity | undefined {
+    const key = (code ?? '').trim().toUpperCase();
+    return key ? this.ensureCurrenciesIndex().byCode.get(key) : undefined;
+  }
+
+  public DimensionByID(dimensionId: string | null | undefined): mjBizAppsAccountingDimensionEntity | undefined {
+    const key = uuidKey(dimensionId);
+    return key ? this.ensureDimensionsIndex().byId.get(key) : undefined;
+  }
+
+  public DimensionByCode(code: string | null | undefined): mjBizAppsAccountingDimensionEntity | undefined {
+    const key = (code ?? '').trim().toLowerCase();
+    return key ? this.ensureDimensionsIndex().byCode.get(key) : undefined;
+  }
+
+  public AccountingEngineExtensionByCode(code: string | null | undefined): mjBizAppsAccountingAccountingEngineExtensionEntity | undefined {
+    const key = (code ?? '').trim().toLowerCase();
+    return key ? this.ensureAccountingEngineExtensionsIndex().byCode.get(key) : undefined;
+  }
+
+  public FinanceExceptionTypeByCode(code: string | null | undefined): mjBizAppsAccountingFinanceExceptionTypeEntity | undefined {
+    const key = (code ?? '').trim().toLowerCase();
+    return key ? this.ensureFinanceExceptionTypesIndex().byCode.get(key) : undefined;
+  }
+
+  public TaxAuthorityByID(taxAuthorityId: string | null | undefined): mjBizAppsAccountingTaxAuthorityEntity | undefined {
+    const key = uuidKey(taxAuthorityId);
+    return key ? this.ensureTaxAuthoritiesIndex().byId.get(key) : undefined;
+  }
+
+  public TaxAuthorityByCode(code: string | null | undefined): mjBizAppsAccountingTaxAuthorityEntity | undefined {
+    const key = (code ?? '').trim().toLowerCase();
+    return key ? this.ensureTaxAuthoritiesIndex().byCode.get(key) : undefined;
+  }
+
+  public TaxJurisdictionByID(taxJurisdictionId: string | null | undefined): mjBizAppsAccountingTaxJurisdictionEntity | undefined {
+    const key = uuidKey(taxJurisdictionId);
+    return key ? this.ensureTaxJurisdictionsIndex().byId.get(key) : undefined;
+  }
+
+  public TaxJurisdictionByCode(code: string | null | undefined): mjBizAppsAccountingTaxJurisdictionEntity | undefined {
+    const key = (code ?? '').trim().toLowerCase();
+    return key ? this.ensureTaxJurisdictionsIndex().byCode.get(key) : undefined;
+  }
+
+  public TaxRatesForJurisdiction(taxJurisdictionId: string | null | undefined): mjBizAppsAccountingTaxRateEntity[] {
+    const key = uuidKey(taxJurisdictionId);
+    const bucket = key ? this.ensureTaxRatesIndex().byJurisdictionId.get(key) : undefined;
+    return bucket ? [...bucket] : [];
+  }
+
+  public CompanyTaxNexusForCompany(companyId: string | null | undefined): mjBizAppsAccountingCompanyTaxNexusEntity[] {
+    const key = uuidKey(companyId);
+    const bucket = key ? this.ensureCompanyTaxNexusIndex().byCompanyId.get(key) : undefined;
+    return bucket ? [...bucket] : [];
+  }
+
   public GLAccountByID(glAccountId: string): mjBizAppsAccountingGLAccountEntity | undefined {
     const key = uuidKey(glAccountId);
-    return this.GLAccounts.find(a => uuidKey(a.ID) === key);
+    return this.ensureGLAccountsIndexes().byId.get(key);
   }
 
   public GLAccountByCompanyAndCode(companyId: string, code: string): mjBizAppsAccountingGLAccountEntity | undefined {
     const companyKey = uuidKey(companyId);
     const codeKey = (code ?? '').trim();
-    return this.GLAccounts.find(a => uuidKey(a.CompanyID) === companyKey && a.Code === codeKey);
+    return this.ensureGLAccountsIndexes().byCompanyAndCode.get(`${companyKey}|${codeKey}`);
   }
 
   public GLAccountRoleByName(name: string): mjBizAppsAccountingGLAccountRoleEntity | undefined {
     const key = (name ?? '').trim().toLowerCase();
-    return this.GLAccountRoles.find(r => r.Name.trim().toLowerCase() === key);
+    return this.ensureGLAccountRolesIndexes().byName.get(key);
   }
 
   /**
@@ -364,7 +1088,7 @@ export class AccountingEngineBase extends BaseEngine<AccountingEngineBase> {
    */
   public FiscalYearStartFor(companyId: string | null | undefined): FiscalYearStart {
     const key = uuidKey(companyId);
-    const profile = key ? this.CompanyProfiles.find(p => uuidKey(p.ID) === key) : undefined;
+    const profile = key ? this.ensureCompanyProfilesIndex().byId.get(key) : undefined;
     return {
       Month: profile?.FiscalYearStartMonth ?? DEFAULT_FISCAL_YEAR_START.Month,
       Day: profile?.FiscalYearStartDay ?? DEFAULT_FISCAL_YEAR_START.Day,
@@ -378,7 +1102,7 @@ export class AccountingEngineBase extends BaseEngine<AccountingEngineBase> {
    */
   public BooksClosedThroughFor(companyId: string | null | undefined): Date | null {
     const key = uuidKey(companyId);
-    const profile = key ? this.CompanyProfiles.find(p => uuidKey(p.ID) === key) : undefined;
+    const profile = key ? this.ensureCompanyProfilesIndex().byId.get(key) : undefined;
     return profile?.BooksClosedThroughDate ?? null;
   }
 
@@ -391,9 +1115,10 @@ export class AccountingEngineBase extends BaseEngine<AccountingEngineBase> {
    * GL account must belong to.
    */
   public LegalEntityFor(companyId: string): string {
+    const index = this.ensureCompanyProfilesIndex();
     return ResolveLegalEntity(companyId, id => {
       const key = uuidKey(id);
-      return key ? this.CompanyProfiles.find(p => uuidKey(p.ID) === key) : undefined;
+      return key ? index.byId.get(key) : undefined;
     });
   }
 
@@ -523,7 +1248,8 @@ export class AccountingEngineBase extends BaseEngine<AccountingEngineBase> {
 
   private resolveRole(role: string): mjBizAppsAccountingGLAccountRoleEntity | undefined {
     const key = uuidKey(role);
-    return this.GLAccountRoles.find(r => uuidKey(r.ID) === key) ?? this.GLAccountRoleByName(role);
+    const indexes = this.ensureGLAccountRolesIndexes();
+    return indexes.byId.get(key) ?? indexes.byName.get((role ?? '').trim().toLowerCase());
   }
 
   private linkCandidates(
@@ -536,19 +1262,15 @@ export class AccountingEngineBase extends BaseEngine<AccountingEngineBase> {
     const recordKey = (recordId ?? '').trim().toLowerCase();
     const roleKey = uuidKey(roleId);
     const companyKey = uuidKey(forCompanyID ?? '');
-    return this.GLAccountLinks.filter(l =>
-      uuidKey(l.EntityID) === entityKey &&
-      (l.RecordID ?? '').trim().toLowerCase() === recordKey &&
-      uuidKey(l.GLAccountRoleID) === roleKey &&
-      (!companyKey || uuidKey(this.GLAccountByID(l.GLAccountID)?.CompanyID ?? '') === companyKey),
-    );
+    const bucket = this.ensureGLAccountLinksIndex().byEntityRecordRole.get(`${entityKey}|${recordKey}|${roleKey}`) ?? [];
+    if (!companyKey) return [...bucket];
+    return bucket.filter(l => uuidKey(this.GLAccountByID(l.GLAccountID)?.CompanyID ?? '') === companyKey);
   }
 
   private decorateLink(link: mjBizAppsAccountingGLAccountLinkEntity): ResolvedLinkedAccount {
     const linkKey = uuidKey(link.ID);
-    const dimensions = this.GLAccountLinkDimensions
-      .filter(d => uuidKey(d.GLAccountLinkID) === linkKey)
-      .sort((a, b) => a.Sequence - b.Sequence);
+    const bucket = this.ensureGLAccountLinkDimensionsIndex().byLinkId.get(linkKey);
+    const dimensions = bucket ? [...bucket] : [];
     return { Link: link, Dimensions: dimensions };
   }
 
@@ -581,9 +1303,9 @@ export class AccountingEngineBase extends BaseEngine<AccountingEngineBase> {
     // does not need a special case, and the DB CHECK already makes such a row unstorable.
     if (!sourceKey || !targetKey || sourceKey === targetKey) return null;
 
-    const candidates = this.IntercompanyAccountMatches.filter(
-      (m) => uuidKey(m.SourceCompanyID) === sourceKey && uuidKey(m.TargetCompanyID) === targetKey,
-    );
+    const candidates = this.ensureIntercompanyMatchesIndex().bySourceTarget.get(`${sourceKey}|${targetKey}`) ?? [];
+    if (candidates.length === 0) return null;
+
     const winner = pickActiveLinkIndex(
       candidates.map((m) => ({ Status: m.Status, StartedAt: m.StartedAt, EndedAt: m.EndedAt })),
       asOfDate,
@@ -609,11 +1331,8 @@ export class AccountingEngineBase extends BaseEngine<AccountingEngineBase> {
   /** The ordered dimension requirements for one side of a match. */
   private intercompanyDimensions(matchId: string, side: 'DueTo' | 'DueFrom'): IntercompanyDimensionRequirement[] {
     const matchKey = uuidKey(matchId);
-    return this.IntercompanyAccountMatchDimensions.filter(
-      (d) => uuidKey(d.IntercompanyAccountMatchID) === matchKey && d.Side === side,
-    )
-      .sort((a, b) => a.Sequence - b.Sequence)
-      .map((d) => ({ DimensionID: d.DimensionID, DimensionValueID: d.DimensionValueID, Sequence: d.Sequence }));
+    const bucket = this.ensureIntercompanyMatchDimensionsIndex().byMatchAndSide.get(`${matchKey}|${side}`);
+    return bucket ? [...bucket] : [];
   }
 
   // ─── pipeline adapter ──────────────────────────────────────────────────────
@@ -621,18 +1340,18 @@ export class AccountingEngineBase extends BaseEngine<AccountingEngineBase> {
   /** Point lookup: the JournalEntryType with this Code (case-insensitive), or undefined. */
   public JournalEntryTypeByCode(code: string): mjBizAppsAccountingJournalEntryTypeEntity | undefined {
     const key = (code ?? '').trim().toLowerCase();
-    return this.JournalEntryTypes.find(t => t.Code.trim().toLowerCase() === key);
+    return this.ensureJournalEntryTypesIndex().byCode.get(key);
   }
 
   /** The single IsJournalEntryBatchSummary=1 type row (filtered unique index guarantees at most one). */
   public get JournalEntryBatchSummaryEntryType(): mjBizAppsAccountingJournalEntryTypeEntity | undefined {
-    return this.JournalEntryTypes.find(t => t.IsJournalEntryBatchSummary);
+    return this.ensureJournalEntryTypesIndex().summaryEntryType;
   }
 
   /** Cache-backed lookups for the pure draft pipeline (./pipeline.ts). */
   public CreatePipelineLookups(): PipelineLookups {
-    const accounts = new Map(this.GLAccounts.map(a => [uuidKey(a.ID), a]));
-    const entryTypes = new Map(this.JournalEntryTypes.map(t => [t.Code.trim().toLowerCase(), t]));
+    const accounts = this.ensureGLAccountsIndexes().byId;
+    const entryTypes = this.ensureJournalEntryTypesIndex().byCode;
     const dimensions = new Set(this.Dimensions.map(d => uuidKey(d.ID)));
     const valuesByDimension = new Map<string, Set<string>>();
     for (const v of this.DimensionValues) {

@@ -71,7 +71,7 @@
  *   ENTITY:       'MJ_BizApps_Accounting: Journal Entry Batches'
  *   DOC:          plans/bizapps-accounting-master.md §7 (lifecycle + batching)
  */
-import { DatabaseProviderBase, IMetadataProvider, IRunViewProvider, LogError, LogStatus, UserInfo } from '@memberjunction/core';
+import { DatabaseProviderBase, IMetadataProvider, IRunViewProvider, LogError, LogStatus, RunViewParams, RunViewResult, UserInfo } from '@memberjunction/core';
 import { UUIDsEqual } from '@memberjunction/global';
 import { UserCache } from '@memberjunction/generic-database-provider';
 import type {
@@ -1131,7 +1131,7 @@ export async function resolveERPAccount(
   const p = resolveProviders(provider);
   const glRes = await p.rv.RunView<GLAccountWireFields>(
     {
-      EntityName: GL_ENTITY, ExtraFilter: `ID='${glAccountId}'`,
+      EntityName: GL_ENTITY, ExtraFilter: `ID=${sqlGuidLiteral(glAccountId, 'resolveERPAccount: GL account id')}`,
       Fields: ['Code', 'ExternalSystem', 'ExternalAccountID', 'ExternalBankAccountNumber'], ResultType: 'simple', BypassCache: true,
     },
     contextUser,
@@ -1239,10 +1239,35 @@ function unique(ids: string[]): string[] {
 
 /** Lock the member JEs: Status → Batched with JournalEntryBatchID (CK_JournalEntry_BatchedHasJournalEntryBatch + the immutability triggers). */
 async function lockJournalEntries(jeIds: string[], batchId: string, contextUser: UserInfo, p: Providers): Promise<void> {
+  const preloaded = new Map<string, mjBizAppsAccountingJournalEntryEntity>();
+  for (const chunk of chunkArray(jeIds)) {
+    const res = await p.rv.RunView<mjBizAppsAccountingJournalEntryEntity>(
+      {
+        EntityName: JE_ENTITY,
+        ExtraFilter: `ID IN (${chunk.map(sqlGuid).join(',')})`,
+        ResultType: 'entity_object',
+        BypassCache: true,
+        IgnoreMaxRows: true,
+      },
+      contextUser,
+    );
+    if (res.Success && res.Results) {
+      for (const item of res.Results) {
+        if ('Save' in item && typeof item.Save === 'function') {
+          preloaded.set(item.ID.toLowerCase(), item);
+        }
+      }
+    }
+  }
+
   for (const jeId of jeIds) {
-    const je = await p.md.GetEntityObject<mjBizAppsAccountingJournalEntryEntity & { LoadHeader?: (id: string) => Promise<boolean> }>(JE_ENTITY, contextUser);
-    if (typeof je.LoadHeader === 'function') await je.LoadHeader(jeId);
-    else await je.Load(jeId);
+    let je = preloaded.get(jeId.toLowerCase());
+    if (!je) {
+      const fallback = await p.md.GetEntityObject<mjBizAppsAccountingJournalEntryEntity & { LoadHeader?: (id: string) => Promise<boolean> }>(JE_ENTITY, contextUser);
+      if (typeof fallback.LoadHeader === 'function') await fallback.LoadHeader(jeId);
+      else await fallback.Load(jeId);
+      je = fallback;
+    }
     je.JournalEntryBatchID = batchId;
     je.Status = 'Batched';
     if (!(await je.Save())) throw new Error(`The batch was not built: journal entry ${jeId} could not be locked into it: ${je.LatestResult?.CompleteMessage ?? 'unknown error'}`);
@@ -1944,7 +1969,7 @@ async function postOrFail(
 async function loadSummaryLines(batch: mjBizAppsAccountingJournalEntryBatchEntity, contextUser: UserInfo, p: Providers): Promise<mjBizAppsAccountingJournalEntryLineEntity[]> {
   if (!batch.SummaryJournalEntryID) return [];
   const res = await p.rv.RunView<mjBizAppsAccountingJournalEntryLineEntity>(
-    { EntityName: JEL_ENTITY, ExtraFilter: `JournalEntryID='${batch.SummaryJournalEntryID}'`, OrderBy: 'LineNumber', ResultType: 'entity_object', BypassCache: true, IgnoreMaxRows: true },
+    { EntityName: JEL_ENTITY, ExtraFilter: `JournalEntryID=${sqlGuidLiteral(batch.SummaryJournalEntryID, 'loadSummaryLines: summary journal entry id')}`, OrderBy: 'LineNumber', ResultType: 'entity_object', BypassCache: true, IgnoreMaxRows: true },
     contextUser,
   );
   // Loud on failure: an empty result here would send the ERP an empty journal.
@@ -1994,6 +2019,12 @@ async function failAcceptedBatch(batch: JournalEntryBatchEntityServer, saveError
   );
 }
 
+const POST_FLIP_CONCURRENCY = 10;
+
+function isHydratedEntity(item: mjBizAppsAccountingJournalEntryEntity | { ID: string }): item is mjBizAppsAccountingJournalEntryEntity {
+  return 'Save' in item && typeof item.Save === 'function';
+}
+
 /**
  * Every Batched JE in the batch's orbit (members + summary) → GLPosted (only GL-roundtrip fields may
  * change on a locked JE). Stamps the BATCH's PostedAt and ERP reference, so an entry finished later
@@ -2002,21 +2033,31 @@ async function failAcceptedBatch(batch: JournalEntryBatchEntityServer, saveError
  * Returns how many entries it flipped.
  */
 async function markJournalEntriesGLPosted(batch: mjBizAppsAccountingJournalEntryBatchEntity, contextUser: UserInfo, p: Providers): Promise<number> {
-  const res = await p.rv.RunView<{ ID: string }>(
-    { EntityName: JE_ENTITY, ExtraFilter: `JournalEntryBatchID=${sqlGuid(batch.ID)} AND Status='Batched'`, Fields: ['ID'], ResultType: 'simple', BypassCache: true, IgnoreMaxRows: true },
+  const res = await p.rv.RunView<mjBizAppsAccountingJournalEntryEntity | { ID: string }>(
+    { EntityName: JE_ENTITY, ExtraFilter: `JournalEntryBatchID=${sqlGuid(batch.ID)} AND Status='Batched'`, ResultType: 'entity_object', BypassCache: true, IgnoreMaxRows: true },
     contextUser,
   );
   // Loud on failure: an empty result here would report the flip complete with every entry still Batched.
   if (!res.Success) throw new Error(`Could not load the journal entries of batch ${batch.ID} to mark them posted: ${res.ErrorMessage ?? 'unknown error'}`);
   const rows = res.Results ?? [];
-  for (const row of rows) {
-    const je = await p.md.GetEntityObject<mjBizAppsAccountingJournalEntryEntity & { LoadHeader?: (id: string) => Promise<boolean> }>(JE_ENTITY, contextUser);
-    const loaded = typeof je.LoadHeader === 'function' ? await je.LoadHeader(row.ID) : await je.Load(row.ID);
-    if (!loaded) throw new Error(`Journal entry ${row.ID} was not found while marking the batch's entries posted.`);
-    je.Status = 'GLPosted';
-    je.GLPostedAt = batch.PostedAt ?? new Date();
-    if (batch.ExternalJournalEntryBatchRef) je.GLReferenceID = batch.ExternalJournalEntryBatchRef;
-    if (!(await je.Save())) throw new Error(`Journal entry ${row.ID} could not be marked posted to the GL: ${je.LatestResult?.CompleteMessage ?? 'unknown error'}`);
+  for (const chunk of chunkArray(rows, POST_FLIP_CONCURRENCY)) {
+    await Promise.all(
+      chunk.map(async (row) => {
+        let je: mjBizAppsAccountingJournalEntryEntity;
+        if (isHydratedEntity(row)) {
+          je = row;
+        } else {
+          const fallback = await p.md.GetEntityObject<mjBizAppsAccountingJournalEntryEntity & { LoadHeader?: (id: string) => Promise<boolean> }>(JE_ENTITY, contextUser);
+          const loaded = typeof fallback.LoadHeader === 'function' ? await fallback.LoadHeader(row.ID) : await fallback.Load(row.ID);
+          if (!loaded) throw new Error(`Journal entry ${row.ID} was not found while marking the batch's entries posted.`);
+          je = fallback;
+        }
+        je.Status = 'GLPosted';
+        je.GLPostedAt = batch.PostedAt ?? new Date();
+        if (batch.ExternalJournalEntryBatchRef) je.GLReferenceID = batch.ExternalJournalEntryBatchRef;
+        if (!(await je.Save())) throw new Error(`Journal entry ${row.ID} could not be marked posted to the GL: ${je.LatestResult?.CompleteMessage ?? 'unknown error'}`);
+      }),
+    );
   }
   return rows.length;
 }
@@ -2412,6 +2453,19 @@ export function perCompanySubtotals(groups: NetGroup[]): Array<{ CompanyID: stri
  * @param includedIds when supplied, the netted summary reflects only these (the include/exclude
  *   preview). Omit to preview the whole candidate pool.
  */
+/** Execute multiple independent RunViewParams in ONE batched RunViews call (falling back only for minimal test doubles). */
+async function runViewsBatch(
+  p: Providers,
+  queries: RunViewParams[],
+  contextUser: UserInfo,
+): Promise<RunViewResult[]> {
+  if (queries.length === 0) return [];
+  if (typeof p.rv.RunViews === 'function') {
+    return p.rv.RunViews(queries, contextUser);
+  }
+  return Promise.all(queries.map(q => p.rv.RunView(q, contextUser)));
+}
+
 export async function previewBatch(
   options: BuildJournalEntryBatchOptions,
   contextUser: UserInfo,
@@ -2420,50 +2474,154 @@ export async function previewBatch(
 ): Promise<JournalEntryBatchPreviewResult> {
   const p = resolveProviders(provider);
   const filter = await candidateFilterParts(options, contextUser, p);
+  // Batch the candidate JE read and the JournalEntryType lookup in ONE RunViews call.
   // Read WITHOUT the approval part and split here: the entries awaiting approval are counted from
   // the same read instead of a second query (golive #353). The build applies the full filter.
-  const res = await p.rv.RunView<{ ID: string; EntryNumber: string; EffectiveDate: string; EntryTypeID: string; CompanyID: string; Description: string | null; ApprovalLevel: string | null; ApprovedAt: string | null; LinkedEntity: string | null; LinkedRecordID: string | null }>(
-    {
-      EntityName: JE_ENTITY,
-      ExtraFilter: [...filter.criteria, ...filter.postingStart].join(' AND '),
-      OrderBy: 'EffectiveDate ASC, EntryNumber ASC', // the same oldest-first order the build uses
-      Fields: ['ID', 'EntryNumber', 'EffectiveDate', 'EntryTypeID', 'CompanyID', 'Description', 'ApprovalLevel', 'ApprovedAt', 'LinkedEntity', 'LinkedRecordID'],
-      ResultType: 'simple',
-      BypassCache: true,
-      IgnoreMaxRows: true,
-    },
+  const [res, typeRes] = await runViewsBatch(
+    p,
+    [
+      {
+        EntityName: JE_ENTITY,
+        ExtraFilter: [...filter.criteria, ...filter.postingStart].join(' AND '),
+        OrderBy: 'EffectiveDate ASC, EntryNumber ASC', // the same oldest-first order the build uses
+        Fields: ['ID', 'EntryNumber', 'EffectiveDate', 'EntryTypeID', 'CompanyID', 'Description', 'ApprovalLevel', 'ApprovedAt', 'LinkedEntity', 'LinkedRecordID'],
+        ResultType: 'simple',
+        BypassCache: true,
+        IgnoreMaxRows: true,
+      },
+      { EntityName: JET_ENTITY, Fields: ['ID', 'Code'], ResultType: 'simple', IgnoreMaxRows: true },
+    ],
     contextUser,
   );
-  if (!res.Success) throw new Error(`Could not load the entries for the batch preview: ${res.ErrorMessage ?? 'unknown error'}`);
-  const matching = res.Results ?? [];
+  if (!res?.Success) throw new Error(`Could not load the entries for the batch preview: ${res?.ErrorMessage ?? 'unknown error'}`);
+  type CandidateRow = { ID: string; EntryNumber: string; EffectiveDate: string; EntryTypeID: string; CompanyID: string; Description: string | null; ApprovalLevel: string | null; ApprovedAt: string | null; LinkedEntity: string | null; LinkedRecordID: string | null };
+  const matching = (res.Results ?? []) as CandidateRow[];
   const rows = matching.filter(r => !IsAwaitingManualApproval(r));
   const included = includedIds ?? new Set(rows.map(r => r.ID));
   const includedRows = rows.filter(r => included.has(r.ID));
 
-  // Type CODES for the grid (ID → Code map, one read).
-  const typeRes = await p.rv.RunView<{ ID: string; Code: string }>(
-    { EntityName: JET_ENTITY, Fields: ['ID', 'Code'], ResultType: 'simple', IgnoreMaxRows: true }, contextUser);
-  const codeByTypeId = new Map((typeRes.Results ?? []).map(t => [t.ID.toLowerCase(), t.Code]));
+  const codeByTypeId = new Map(((typeRes?.Results ?? []) as Array<{ ID: string; Code: string }>).map(t => [t.ID.toLowerCase(), t.Code]));
+
+  // Read every candidate's lines ONCE in chunked RunViews — serves both per-candidate Amount (#253)
+  // and netting for includedRows without reading Journal Entry Lines twice or re-reading Journal Entries.
+  const companyByJE = new Map<string, string>(rows.map(r => [r.ID.toLowerCase(), r.CompanyID]));
+  const amountByJE = new Map<string, number>();
+  const allCandidateLines: Array<{ ID: string; JournalEntryID: string; GLAccountID: string; DebitAmount: number | null; CreditAmount: number | null }> = [];
+  if (rows.length > 0) {
+    const lineQueries: RunViewParams[] = chunkArray(rows.map(r => r.ID)).map(chunk => ({
+      EntityName: JEL_ENTITY,
+      ExtraFilter: `JournalEntryID IN (${chunk.map(id => `'${id}'`).join(',')})`,
+      Fields: ['ID', 'JournalEntryID', 'GLAccountID', 'DebitAmount', 'CreditAmount'],
+      ResultType: 'simple',
+      BypassCache: true,
+      IgnoreMaxRows: true,
+    }));
+    const lineResults = await runViewsBatch(p, lineQueries, contextUser);
+    for (const lineRes of lineResults) {
+      for (const l of (lineRes.Results ?? []) as Array<{ ID: string; JournalEntryID: string; GLAccountID: string; DebitAmount: number | null; CreditAmount: number | null }>) {
+        allCandidateLines.push(l);
+        amountByJE.set(l.JournalEntryID, Math.round(((amountByJE.get(l.JournalEntryID) ?? 0) + (l.DebitAmount ?? 0)) * 100) / 100);
+      }
+    }
+  }
 
   // Net exactly what a build of the INCLUDED set would net (grouped per company like the build).
-  const lines = includedRows.length > 0 ? await loadNettableLinesUnscoped(includedRows.map(r => r.ID), contextUser, p) : [];
+  const includedLinesRaw = includedRows.length > 0
+    ? allCandidateLines.filter(l => included.has(l.JournalEntryID))
+    : [];
+  const dimsByLine = includedLinesRaw.length > 0
+    ? await loadDimensionsByLine(includedLinesRaw.map(l => l.ID), contextUser, p)
+    : new Map<string, DimRef[]>();
+  const lines: NettableLine[] = includedLinesRaw.map(l => ({
+    companyId: companyByJE.get(l.JournalEntryID.toLowerCase()) ?? '',
+    glAccountId: l.GLAccountID,
+    debit: l.DebitAmount ?? 0,
+    credit: l.CreditAmount ?? 0,
+    dims: dimsByLine.get(l.ID) ?? [],
+  }));
   const groups = NetLines(lines);
   const { totalDebits, totalCredits } = summaryTotals(groups);
   const gross = grossTotals(lines);
 
-  // Σ debits per entry — the preview grid's money column. Loaded for EVERY candidate, ticked or
-  // not: an unticked entry still shows its own value (#253); only the totals above follow the selection.
-  const amountByJE = new Map<string, number>();
-  if (rows.length > 0) {
-    for (const chunk of chunkArray(rows.map(r => r.ID))) {
-      const lineRes = await p.rv.RunView<{ JournalEntryID: string; DebitAmount: number | null }>(
-        { EntityName: JEL_ENTITY, ExtraFilter: `JournalEntryID IN (${chunk.map(id => `'${id}'`).join(',')})`, Fields: ['JournalEntryID', 'DebitAmount'], ResultType: 'simple', BypassCache: true, IgnoreMaxRows: true },
-        contextUser,
-      );
-      for (const l of lineRes.Results ?? []) {
-        amountByJE.set(l.JournalEntryID, Math.round(((amountByJE.get(l.JournalEntryID) ?? 0) + (l.DebitAmount ?? 0)) * 100) / 100);
-      }
+  // Batch the 3 independent trailing preview reads (affected GL accounts, before-posting-start count,
+  // after-posting-date held-back entries) in ONE RunViews round-trip.
+  const trailingQueries: RunViewParams[] = [];
+  const glIds = [...new Set(groups.map(g => g.glAccountId))];
+  const glChunks = glIds.length > 0 ? chunkArray(glIds) : [];
+  const glStartIdx = trailingQueries.length;
+  for (const chunk of glChunks) {
+    trailingQueries.push({
+      EntityName: GL_ENTITY,
+      ExtraFilter: `ID IN (${chunk.map(id => `'${id}'`).join(',')})`,
+      Fields: ['ID', 'Code', 'Name'],
+      ResultType: 'simple',
+      BypassCache: true,
+      IgnoreMaxRows: true,
+    });
+  }
+  const beforeStartIdx = filter.postingStart.length > 0 ? trailingQueries.length : -1;
+  if (beforeStartIdx >= 0) {
+    trailingQueries.push({
+      EntityName: JE_ENTITY,
+      ExtraFilter: `${filter.criteria.join(' AND ')} AND NOT (${filter.postingStart.join(' AND ')})`,
+      ResultType: 'count_only',
+      BypassCache: true,
+    });
+  }
+  const afterPostingIdx = filter.afterPostingDate ? trailingQueries.length : -1;
+  if (afterPostingIdx >= 0 && filter.afterPostingDate) {
+    trailingQueries.push({
+      EntityName: JE_ENTITY,
+      ExtraFilter: [...filter.afterPostingDate, ...filter.postingStart, ...filter.approval].join(' AND '),
+      OrderBy: 'EffectiveDate ASC, EntryNumber ASC',
+      Fields: ['ID', 'EntryNumber', 'EffectiveDate', 'EntryTypeID', 'CompanyID', 'Description'],
+      MaxRows: AFTER_POSTING_DATE_LIST_LIMIT,
+      ResultType: 'simple',
+      BypassCache: true,
+    });
+  }
+
+  const trailingResults = await runViewsBatch(p, trailingQueries, contextUser);
+
+  const glById = new Map<string, { ID: string; Code: string; Name: string }>();
+  for (let i = 0; i < glChunks.length; i++) {
+    for (const g of (trailingResults[glStartIdx + i]?.Results ?? []) as Array<{ ID: string; Code: string; Name: string }>) {
+      glById.set(g.ID.toLowerCase(), g);
     }
+  }
+  const affectedAccounts = buildAffectedAccounts(groups, glById);
+
+  let beforePostingStartCount = 0;
+  if (beforeStartIdx >= 0) {
+    const beforeRes = trailingResults[beforeStartIdx];
+    if (!beforeRes?.Success) {
+      throw new Error(`Could not count the entries dated before the posting start dates for the batch preview: ${beforeRes?.ErrorMessage ?? 'unknown error'}`);
+    }
+    beforePostingStartCount = beforeRes.TotalRowCount ?? 0;
+  }
+
+  let afterPosting: { AfterPostingDateCount: number; AfterPostingDateEntries: JournalEntryBatchHeldBackEntry[] } = {
+    AfterPostingDateCount: 0,
+    AfterPostingDateEntries: [],
+  };
+  if (afterPostingIdx >= 0) {
+    const list = trailingResults[afterPostingIdx];
+    if (!list?.Success) {
+      throw new Error(`Could not load the entries dated after the posting date for the batch preview: ${list?.ErrorMessage ?? 'unknown error'}`);
+    }
+    const afterRows = (list.Results ?? []) as Array<{ ID: string; EntryNumber: string; EffectiveDate: string; EntryTypeID: string; CompanyID: string; Description: string | null }>;
+    afterPosting = {
+      AfterPostingDateCount: Math.max(list.TotalRowCount ?? 0, afterRows.length),
+      AfterPostingDateEntries: afterRows.slice(0, AFTER_POSTING_DATE_LIST_LIMIT).map(r => ({
+        ID: r.ID,
+        EntryNumber: r.EntryNumber,
+        EffectiveDate: new Date(r.EffectiveDate),
+        EntryTypeCode: codeByTypeId.get(r.EntryTypeID?.toLowerCase()) ?? '',
+        CompanyID: r.CompanyID,
+        Description: r.Description,
+        Reason: AfterPostingDateReason(ToCalendarDay(r.EffectiveDate) ?? String(r.EffectiveDate), filter.postingDay),
+      })),
+    };
   }
 
   return {
@@ -2478,121 +2636,24 @@ export async function previewBatch(
       LinkedEntity: r.LinkedEntity,
       LinkedRecordID: r.LinkedRecordID,
     })),
-    AffectedAccounts: await summarizeAffectedAccounts(groups, contextUser, p),
+    AffectedAccounts: affectedAccounts,
     TotalDebits: totalDebits,
     TotalCredits: totalCredits,
     GrossDebits: gross.grossDebits,
     GrossCredits: gross.grossCredits,
     PerCompany: perCompanySubtotals(groups),
     OutOfOrderSkipCount: outOfOrderSkipCount(rows, included),
-    BeforePostingStartCount: await countBeforePostingStart(filter, contextUser, p),
+    BeforePostingStartCount: beforePostingStartCount,
     AwaitingApprovalCount: matching.length - rows.length,
-    ...(await loadAfterPostingDate(filter, codeByTypeId, contextUser, p)),
+    ...afterPosting,
   };
 }
 
-/**
- * Entries the posting date alone holds back (golive #448): the other criteria, the posting start
- * floors and the approval rule admit them, but they are dated after the posting date. One read of
- * the oldest {@link AFTER_POSTING_DATE_LIST_LIMIT}, which also carries the full count; no read at all
- * when a cutoff on or before the posting date is the tighter bound.
- */
-async function loadAfterPostingDate(
-  filter: CandidateFilterParts,
-  codeByTypeId: Map<string, string>,
-  contextUser: UserInfo,
-  p: Providers,
-): Promise<{ AfterPostingDateCount: number; AfterPostingDateEntries: JournalEntryBatchHeldBackEntry[] }> {
-  if (!filter.afterPostingDate) return { AfterPostingDateCount: 0, AfterPostingDateEntries: [] };
-  // One read: with MaxRows set, the provider counts every match into TotalRowCount when the page fills.
-  const list = await p.rv.RunView<{ ID: string; EntryNumber: string; EffectiveDate: string; EntryTypeID: string; CompanyID: string; Description: string | null }>(
-    {
-      EntityName: JE_ENTITY,
-      ExtraFilter: [...filter.afterPostingDate, ...filter.postingStart, ...filter.approval].join(' AND '),
-      OrderBy: 'EffectiveDate ASC, EntryNumber ASC',
-      Fields: ['ID', 'EntryNumber', 'EffectiveDate', 'EntryTypeID', 'CompanyID', 'Description'],
-      MaxRows: AFTER_POSTING_DATE_LIST_LIMIT,
-      ResultType: 'simple',
-      BypassCache: true,
-    },
-    contextUser,
-  );
-  if (!list.Success) {
-    throw new Error(`Could not load the entries dated after the posting date for the batch preview: ${list.ErrorMessage ?? 'unknown error'}`);
-  }
-  const rows = list.Results ?? [];
-  return {
-    AfterPostingDateCount: Math.max(list.TotalRowCount ?? 0, rows.length),
-    AfterPostingDateEntries: rows.slice(0, AFTER_POSTING_DATE_LIST_LIMIT).map(r => ({
-      ID: r.ID,
-      EntryNumber: r.EntryNumber,
-      EffectiveDate: new Date(r.EffectiveDate),
-      EntryTypeCode: codeByTypeId.get(r.EntryTypeID?.toLowerCase()) ?? '',
-      CompanyID: r.CompanyID,
-      Description: r.Description,
-      Reason: AfterPostingDateReason(ToCalendarDay(r.EffectiveDate) ?? String(r.EffectiveDate), filter.postingDay),
-    })),
-  };
-}
-
-/** Entries the criteria match but a PostingStartDate removes: criteria AND NOT (every floor). */
-async function countBeforePostingStart(
-  filter: { criteria: string[]; postingStart: string[] },
-  contextUser: UserInfo,
-  p: Providers,
-): Promise<number> {
-  if (filter.postingStart.length === 0) return 0;
-  const res = await p.rv.RunView(
-    { EntityName: JE_ENTITY, ExtraFilter: `${filter.criteria.join(' AND ')} AND NOT (${filter.postingStart.join(' AND ')})`, ResultType: 'count_only', BypassCache: true },
-    contextUser,
-  );
-  if (!res.Success) throw new Error(`Could not count the entries dated before the posting start dates for the batch preview: ${res.ErrorMessage ?? 'unknown error'}`);
-  return res.TotalRowCount ?? 0;
-}
-
-/** Line loading for a MIXED-company id set (preview only — the build stays per company). */
-async function loadNettableLinesUnscoped(jeIds: string[], contextUser: UserInfo, p: Providers): Promise<NettableLine[]> {
-  const companyByJE = new Map<string, string>();
-  const lines: Array<{ ID: string; JournalEntryID: string; GLAccountID: string; DebitAmount: number | null; CreditAmount: number | null }> = [];
-  for (const chunk of chunkArray(jeIds)) {
-    const inList = chunk.map(id => `'${id}'`).join(',');
-    const jeRes = await p.rv.RunView<{ ID: string; CompanyID: string }>(
-      { EntityName: JE_ENTITY, ExtraFilter: `ID IN (${inList})`, Fields: ['ID', 'CompanyID'], ResultType: 'simple', BypassCache: true, IgnoreMaxRows: true },
-      contextUser,
-    );
-    for (const j of jeRes.Results ?? []) {
-      companyByJE.set(j.ID.toLowerCase(), j.CompanyID);
-    }
-    const lineRes = await p.rv.RunView<{ ID: string; JournalEntryID: string; GLAccountID: string; DebitAmount: number | null; CreditAmount: number | null }>(
-      { EntityName: JEL_ENTITY, ExtraFilter: `JournalEntryID IN (${inList})`, Fields: ['ID', 'JournalEntryID', 'GLAccountID', 'DebitAmount', 'CreditAmount'], ResultType: 'simple', BypassCache: true, IgnoreMaxRows: true },
-      contextUser,
-    );
-    lines.push(...(lineRes.Results ?? []));
-  }
-  const dimsByLine = await loadDimensionsByLine(lines.map(l => l.ID), contextUser, p);
-  return lines.map(l => ({
-    companyId: companyByJE.get(l.JournalEntryID.toLowerCase()) ?? '',
-    glAccountId: l.GLAccountID,
-    debit: l.DebitAmount ?? 0,
-    credit: l.CreditAmount ?? 0,
-    dims: dimsByLine.get(l.ID) ?? [],
-  }));
-}
-
-/** The affected-accounts summary rows (account code/name resolved in one read). */
-async function summarizeAffectedAccounts(groups: NetGroup[], contextUser: UserInfo, p: Providers): Promise<AffectedAccount[]> {
-  if (groups.length === 0) return [];
-  const glIds = [...new Set(groups.map(g => g.glAccountId))];
-  const glById = new Map<string, { ID: string; Code: string; Name: string }>();
-  for (const chunk of chunkArray(glIds)) {
-    const glRes = await p.rv.RunView<{ ID: string; Code: string; Name: string }>(
-      { EntityName: GL_ENTITY, ExtraFilter: `ID IN (${chunk.map(id => `'${id}'`).join(',')})`, Fields: ['ID', 'Code', 'Name'], ResultType: 'simple', BypassCache: true, IgnoreMaxRows: true },
-      contextUser,
-    );
-    for (const g of glRes.Results ?? []) {
-      glById.set(g.ID.toLowerCase(), g);
-    }
-  }
+/** Build the affected-accounts summary rows from netted groups and resolved GL accounts. */
+function buildAffectedAccounts(
+  groups: NetGroup[],
+  glById: ReadonlyMap<string, { ID: string; Code: string; Name: string }>,
+): AffectedAccount[] {
   const byAccount = new Map<string, AffectedAccount>();
   for (const g of groups) {
     const key = g.glAccountId.toLowerCase();

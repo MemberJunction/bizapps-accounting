@@ -5,11 +5,22 @@
   <div class="abt-body">
   <!-- The ONE subheader band: stats + toolbar fused; the title card is gone —
        the rail already names the page. Figures are filtered COUNTs over the grid's own predicate. -->
-  <div class="abt-subheader">
-  <mja-summary-strip
-    [Bare]="true"
-    [Figures]="SummaryFigures"
-    Note="Counts follow the active filters — they describe the list below, not every journal entry batch ever built." />
+  <mj-surface class="abt-subheader" Level="base" Padding="none" Radius="surface">
+  <div class="shell-kpi-strip" role="region" aria-label="Filtered batch summary">
+    @for (fig of SummaryFigures; track fig.Label) {
+      <mj-metric
+        class="shell-kpi-strip__metric"
+        [Label]="fig.Label"
+        [Value]="fig.Value"
+        [Tone]="SummaryTone(fig.Tone)"
+        Size="xs"
+        Density="xs" />
+    }
+    <span class="shell-kpi-strip__note">
+      <mj-badge Tone="neutral" Variant="subtle" Size="xs" Pill>Filtered scope</mj-badge>
+      Counts follow the active filters — they describe the list below, not every journal entry batch ever built.
+    </span>
+  </div>
 
   <!-- Search + status chips + the Filters disclosure (company + posting-date window inside). -->
   <mja-list-toolbar
@@ -57,7 +68,7 @@
       <input type="date" class="mj-input" [(ngModel)]="ToDate" (ngModelChange)="OnDateChanged()" aria-label="Posting date to" />
     </label>
   </mja-list-toolbar>
-  </div>
+  </mj-surface>
 
   <!-- MJ's house grid, bubbled — same interim client pagination as All JEs (see that page's note). -->
   <div class="abt-grid">
