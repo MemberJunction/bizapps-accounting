@@ -922,7 +922,11 @@ async function loadCompanyJournalCode(
     Fields: ['ID', 'ERPJournalCode'],
     ResultType: 'simple',
   }, user);
-  if (!res?.Success) return undefined;
+  if (!res?.Success) {
+    throw new Error(
+      `Could not load the Accounting Company Profile for company ${companyId} to determine ERPJournalCode: ${res?.ErrorMessage ?? 'unknown error'}`,
+    );
+  }
   const rows = res.Results ?? [];
   const match = rows.find((r) => !r.ID || UUIDsEqual(r.ID, companyId)) ?? rows[0];
   const code = typeof match?.ERPJournalCode === 'string' ? match.ERPJournalCode.trim() : '';

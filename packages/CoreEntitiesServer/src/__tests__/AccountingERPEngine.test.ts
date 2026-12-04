@@ -558,6 +558,51 @@ describe('BaseAccountingERPProvider plugins', () => {
     )?.[0];
     expect(createCall?.Params.JournalCode).toBe('GENJNL-AUTO');
   });
+
+  it('fails the post rather than falling back to the default journal when reading ERPJournalCode fails (#399)', async () => {
+    const runVerb = vi.fn(async () => ({
+      Success: true,
+      ResultCode: 'SUCCESS',
+      Params: [{ Name: 'DocNumber', Value: 'BATCH-1', Type: 'Output' }],
+    }));
+    AccountingERPEngine.Instance.UseSeams({ runVerb });
+    const baseViews = taggedViewsWithCodes();
+    const p = {
+      RunView: async (params: { EntityName: string }) => params.EntityName === 'MJ_BizApps_Accounting: Accounting Company Profiles'
+        ? { Success: false, ErrorMessage: 'profile read timeout' }
+        : { Success: true, Results: baseViews[params.EntityName] ?? [] },
+      RunViews: async (batch: Array<{ EntityName: string }>) =>
+        batch.map((params) => ({ Success: true, Results: baseViews[params.EntityName] ?? [] })),
+    } as never;
+
+    const result = await AccountingERPEngine.Instance.PostJournalBatch(taggedBatch(), taggedLines(), user, p);
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/ERPJournalCode.*profile read timeout/);
+    expect(runVerb).not.toHaveBeenCalled();
+  });
+
+  it('preserves an existing ERPPostUnconfirmedAt stamp when an unread post occurs again (#414)', async () => {
+    const originalStamp = new Date('2026-11-01T12:00:00.000Z');
+    const batch = {
+      ...taggedBatch(),
+      ERPPostUnconfirmedAt: originalStamp,
+    } as unknown as ReturnType<typeof taggedBatch>;
+    const runVerb = vi.fn(async (call: { Verb: string }) => {
+      if (call.Verb === 'CreateJournalEntry') {
+        return { Success: true, ResultCode: 'SUCCESS', Params: [{ Name: 'DocNumber', Value: 'BATCH-1', Type: 'Output' }] };
+      }
+      // Read-back returns nothing so raiseUnreadPosting runs
+      return { Success: true, ResultCode: 'SUCCESS', Params: [{ Name: 'Entries', Value: '[]', Type: 'Output' }] };
+    });
+    const raiseFinanceExceptions = vi.fn(async () => ({ Success: true, Results: [{ Skipped: false }] }));
+    AccountingERPEngine.Instance.UseSeams({ runVerb, raiseFinanceExceptions });
+
+    const result = await AccountingERPEngine.Instance.PostJournalBatch(batch, taggedLines(), user, providerWith(taggedViewsWithCodes()));
+
+    expect(result.success).toBe(true);
+    expect((batch as unknown as { ERPPostUnconfirmedAt: Date }).ERPPostUnconfirmedAt).toBe(originalStamp);
+  });
 });
 
 // ── #182: a post the ERP accepted stays accepted; the pre-flight lookup ──────────────────────

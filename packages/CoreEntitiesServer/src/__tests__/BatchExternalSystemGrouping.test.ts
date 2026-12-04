@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { IMetadataProvider, RunViewParams, UserInfo } from '@memberjunction/core';
 import {
+  AutoApproveGate,
+  buildJournalEntryBatch,
   MixedExternalSystemError,
   partitionEntriesByExternalSystem,
 } from '../JournalEntryBatchEngine.js';
@@ -63,5 +66,59 @@ describe('partitionEntriesByExternalSystem (#68)', () => {
     expect(() =>
       partitionEntriesByExternalSystem(entryIds, lines, externalSystemByAccountId, 'BusinessCentral'),
     ).toThrow(/mixes external accounting systems across its lines \(BusinessCentral, QuickBooks\)/);
+  });
+
+  it('refuses a pending-pool buildJournalEntryBatch when a pending entry mixes external systems (#68)', async () => {
+    const companyId = 'aaaaaaaa-0000-0000-0000-000000000001';
+    const jeId = 'bbbbbbbb-0000-0000-0000-000000000001';
+    const glBc = 'cccccccc-0000-0000-0000-000000000001';
+    const glQb = 'cccccccc-0000-0000-0000-000000000002';
+    const user = { ID: 'dddddddd-0000-0000-0000-000000000001' } as UserInfo;
+
+    const provider = {
+      BeginTransaction: vi.fn(async () => undefined),
+      CommitTransaction: vi.fn(async () => undefined),
+      RollbackTransaction: vi.fn(async () => undefined),
+      RunView: vi.fn(async (params: RunViewParams) => {
+        if (params.EntityName === 'MJ_BizApps_Accounting: Journal Entry Types') {
+          return {
+            Success: true,
+            Results: [{ ID: 'eeeeeeee-0000-0000-0000-000000000001', Code: 'JournalEntryBatchSummary', IsBatchSummaryType: true }],
+          };
+        }
+        if (params.EntityName === 'MJ_BizApps_Accounting: Journal Entries') {
+          if (params.ExtraFilter?.includes('EffectiveDate >')) {
+            return { Success: true, Results: [] };
+          }
+          return {
+            Success: true,
+            Results: [{ ID: jeId, CompanyID: companyId, EffectiveDate: '2026-11-01', Status: 'Pending' }],
+          };
+        }
+        if (params.EntityName === 'MJ_BizApps_Accounting: Journal Entry Lines') {
+          return {
+            Success: true,
+            Results: [
+              { ID: 'line-1', JournalEntryID: jeId, GLAccountID: glBc, DebitAmount: 100, CreditAmount: 0 },
+              { ID: 'line-2', JournalEntryID: jeId, GLAccountID: glQb, DebitAmount: 0, CreditAmount: 100 },
+            ],
+          };
+        }
+        if (params.EntityName === 'MJ_BizApps_Accounting: GL Accounts') {
+          return {
+            Success: true,
+            Results: [
+              { ID: glBc, ExternalSystem: 'BusinessCentral' },
+              { ID: glQb, ExternalSystem: 'QuickBooks' },
+            ],
+          };
+        }
+        return { Success: true, Results: [] };
+      }),
+    } as unknown as IMetadataProvider;
+
+    await expect(
+      buildJournalEntryBatch(companyId, 'BusinessCentral', user.ID, user, provider, AutoApproveGate),
+    ).rejects.toThrow(MixedExternalSystemError);
   });
 });
