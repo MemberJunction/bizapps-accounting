@@ -87,7 +87,7 @@ describe('partitionEntriesByExternalSystem (#68)', () => {
           };
         }
         if (params.EntityName === 'MJ_BizApps_Accounting: Journal Entries') {
-          if (params.ExtraFilter?.includes('EffectiveDate >')) {
+          if (typeof params.ExtraFilter === 'string' && params.ExtraFilter.includes('EffectiveDate >')) {
             return { Success: true, Results: [] };
           }
           return {

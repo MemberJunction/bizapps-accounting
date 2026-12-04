@@ -12,7 +12,7 @@
   height: 100%;
 }
 
-/* ── Header stacking without trapping inner dialogs (#456) ─────────────────────
+/* ── Header stacking without trapping inner dialogs (issue 456) ──────────────────
    Do NOT set `isolation: isolate` on `mj-left-nav-content`: pages mounted inside the content pane
    render MJ dialogs (`z-index: 1000`) in-place, and an isolated stacking context on the content
    pane traps those dialogs underneath sibling chrome such as the left rail (`z-index: 50+`).

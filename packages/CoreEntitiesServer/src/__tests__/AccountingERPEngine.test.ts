@@ -584,10 +584,8 @@ describe('BaseAccountingERPProvider plugins', () => {
 
   it('preserves an existing ERPPostUnconfirmedAt stamp when an unread post occurs again (#414)', async () => {
     const originalStamp = new Date('2026-11-01T12:00:00.000Z');
-    const batch = {
-      ...taggedBatch(),
-      ERPPostUnconfirmedAt: originalStamp,
-    } as unknown as ReturnType<typeof taggedBatch>;
+    const batch = taggedBatch();
+    (batch as unknown as { ERPPostUnconfirmedAt?: Date | null }).ERPPostUnconfirmedAt = originalStamp;
     const runVerb = vi.fn(async (call: { Verb: string }) => {
       if (call.Verb === 'CreateJournalEntry') {
         return { Success: true, ResultCode: 'SUCCESS', Params: [{ Name: 'DocNumber', Value: 'BATCH-1', Type: 'Output' }] };
@@ -595,7 +593,7 @@ describe('BaseAccountingERPProvider plugins', () => {
       // Read-back returns nothing so raiseUnreadPosting runs
       return { Success: true, ResultCode: 'SUCCESS', Params: [{ Name: 'Entries', Value: '[]', Type: 'Output' }] };
     });
-    const raiseFinanceExceptions = vi.fn(async () => ({ Success: true, Results: [{ Skipped: false }] }));
+    const raiseFinanceExceptions = vi.fn(async () => ({ Success: true, Results: [{ Index: 0, Created: true, Skipped: false }] }));
     AccountingERPEngine.Instance.UseSeams({ runVerb, raiseFinanceExceptions });
 
     const result = await AccountingERPEngine.Instance.PostJournalBatch(batch, taggedLines(), user, providerWith(taggedViewsWithCodes()));
