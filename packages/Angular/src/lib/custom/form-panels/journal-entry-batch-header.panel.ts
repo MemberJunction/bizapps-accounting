@@ -1,323 +1,213 @@
-import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { RegisterClassEx } from '@memberjunction/global';
+import { Metadata } from '@memberjunction/core';
 import { BaseFormPanel } from '@memberjunction/ng-base-forms';
-import { UserInfoEngine } from '@memberjunction/core-entities';
+import { NavigationService } from '@memberjunction/ng-shared';
+import type { MJAlertVariant } from '@memberjunction/ng-ui-components';
 import type { PrimitiveTone } from '@memberjunction/ui-primitives-core';
 import type { mjBizAppsAccountingJournalEntryBatchEntity } from '@mj-biz-apps/accounting-entities';
 import { formatJournalDate } from './journal-entry-panel.helpers';
+import type { BatchFormActionOutcome } from './journal-entry-batch-actions.component';
+import {
+    BATCH_DAY_FORMAT,
+    BuildBatchTimeline,
+    FormatBatchCount,
+    FormatBatchMoney,
+    FormatBatchTimestamp,
+    TargetSystemLabel,
+    type BatchTimelineEvent,
+} from './journal-entry-batch-form.model';
 
-const BATCH_HERO_CSS = `
-.mj-batch-hero {
-    display: flex;
-    flex-direction: column;
-    gap: var(--mj-space-3);
-    padding: var(--mj-space-4) var(--mj-space-5);
-    margin-bottom: var(--mj-space-4);
-    background: var(--mj-bg-surface-card);
-    border: 1px solid var(--mj-border-default);
-    border-radius: var(--mj-radius-lg);
-    transition: all 0.2s ease;
+/** The Accounting app's nav item where a batch is approved, sent, cancelled and archived. */
+const ACCOUNTING_APP = 'Accounting';
+const BATCHES_NAV_ITEM = 'Batches';
+
+/** What an alert above the facts says. */
+interface BatchHeaderAlert {
+    Key: string;
+    Variant: MJAlertVariant;
+    Title: string;
+    Message: string;
 }
 
-.mj-batch-hero--collapsed {
-    padding: var(--mj-space-3) var(--mj-space-4);
-}
-
-.mj-batch-hero__main-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--mj-space-4);
-    width: 100%;
-}
-
-.mj-batch-hero__identity {
-    display: flex;
-    align-items: center;
-    gap: var(--mj-space-3);
-    min-width: 0;
-}
-
-.mj-batch-hero__avatar {
-    width: 44px;
-    height: 44px;
-    border-radius: var(--mj-radius-md);
-    background: var(--mj-brand-primary);
-    color: var(--mj-brand-on-primary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--mj-text-base);
-    flex-shrink: 0;
-}
-
-.mj-batch-hero--collapsed .mj-batch-hero__avatar {
-    width: 30px;
-    height: 30px;
-    font-size: var(--mj-text-xs);
-    border-radius: var(--mj-radius-sm);
-}
-
-.mj-batch-hero__copy {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-}
-
-.mj-batch-hero__title-row {
-    display: flex;
-    align-items: center;
-    gap: var(--mj-space-2);
-    flex-wrap: wrap;
-}
-
-.mj-batch-hero__title {
-    font-size: var(--mj-text-lg);
-    font-weight: 700;
-    color: var(--mj-text-primary);
-    margin: 0;
-    line-height: 1.25;
-}
-
-.mj-batch-hero--collapsed .mj-batch-hero__title {
-    font-size: var(--mj-text-sm);
-}
-
-.mj-batch-hero__meta {
-    display: flex;
-    align-items: center;
-    gap: var(--mj-space-2);
-    color: var(--mj-text-secondary);
-    font-size: var(--mj-text-xs);
-    flex-wrap: wrap;
-}
-
-.mj-batch-hero__collapse-btn {
-    width: 30px;
-    height: 30px;
-    border-radius: var(--mj-radius-sm);
-    background: var(--mj-bg-surface);
-    border: 1px solid var(--mj-border-default);
-    color: var(--mj-text-secondary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    flex-shrink: 0;
-}
-
-.mj-batch-hero__collapse-btn:hover {
-    color: var(--mj-text-primary);
-    border-color: var(--mj-brand-primary);
-    background: color-mix(in srgb, var(--mj-brand-primary) 10%, transparent);
-}
-
-.mj-batch-hero__expanded {
-    padding-top: var(--mj-space-3);
-    border-top: 1px solid var(--mj-border-subtle);
-    display: flex;
-    flex-direction: column;
-    gap: var(--mj-space-3);
-    animation: mjBatchFadeIn 0.2s ease;
-}
-
-.mj-batch-hero__stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-    gap: var(--mj-space-3);
-}
-
-.mj-batch-stat ::ng-deep .mj-metric-label {
-    font-size: 10px;
-    font-weight: 700;
-    color: var(--mj-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.mj-batch-stat ::ng-deep .mj-metric-value {
-    font-size: var(--mj-text-sm);
-    font-weight: 700;
-}
-
-.mj-batch-code {
-    font-family: var(--mj-font-family-mono);
-    font-weight: 600;
-    font-size: var(--mj-text-sm);
-    color: var(--mj-brand-primary);
-}
-
-@keyframes mjBatchFadeIn {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-`;
-
+/**
+ * Journal Entry Batch header strip: what the batch is, where it stands and the dates that matter.
+ *
+ * Every value is a field on the batch record. A date the batch does not carry shows as a dash, and
+ * the status line is the latest entry of the same timeline the Journal entry section lists, so the
+ * two cannot disagree. The batch's actions (approve, reject, dispatch, retry, archive, cancel) sit
+ * beside the number, shown by the Batches screen's rules.
+ *
+ * Registered in `before-fields` as a `bare` strip that replaces no section, which is how a form
+ * shows a header above every group. (The earlier registration named a `header` slot; no form has
+ * one, so the strip was never mounted.)
+ */
 @RegisterClassEx(BaseFormPanel, {
     key: 'form-panel:JournalEntryBatches:header',
     metadata: {
         entity: 'MJ_BizApps_Accounting: Journal Entry Batches',
-        slot: 'header',
-        sortKey: 100,
+        slot: 'before-fields',
+        sortKey: 300,
         contributionKey: 'header',
+        presentation: 'bare',
     },
 })
 @Component({
     standalone: false,
     selector: 'mja-journal-entry-batch-header-panel',
+    styleUrls: ['./journal-entry-batch-form.css'],
     template: `
-        <mj-surface Level="bare" [Frameless]="true" Padding="none">
-            <mj-card class="mj-batch-hero" [class.mj-batch-hero--collapsed]="IsCollapsed" Level="elevated" Elevation="none" Padding="none" Gap="none">
-                <div class="mj-batch-hero__main-row">
-                    <div class="mj-batch-hero__identity">
-                        <div class="mj-batch-hero__avatar">
-                            <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
-                        </div>
-                        <div class="mj-batch-hero__copy">
-                            <div class="mj-batch-hero__title-row">
-                                <span class="mj-batch-code">{{ BatchNumber }}</span>
-                                <h1 class="mj-batch-hero__title">{{ TargetSystem }} ERP Batch</h1>
-                                <mj-badge [Tone]="StatusTone" Variant="subtle" Size="xs" Pill>{{ Status }}</mj-badge>
-                                <mj-badge Tone="info" Variant="subtle" Size="xs" Pill>{{ TargetSystem }}</mj-badge>
-                            </div>
-                            <div class="mj-batch-hero__meta">
-                                <span>Posting Date: <strong>{{ PostingDateLabel }}</strong></span>
-                                <span>&bull;</span>
-                                <span>Total Volume: <strong>{{ TotalDebitsLabel }}</strong></span>
-                                <span>&bull;</span>
-                                <span>Entries: <strong>{{ TotalEntries }}</strong></span>
-                            </div>
-                        </div>
+        @if (Record.IsSaved) {
+            <mj-surface Level="bare" [Frameless]="true" Padding="none">
+                <mj-card class="mja-bf-head" Level="elevated" Elevation="none" Padding="none" Gap="none" AriaLabel="Journal entry batch summary">
+                    <div class="mja-bf-head__top">
+                        <h2 class="mja-bf-head__number">{{ Record.JournalEntryBatchNumber }}</h2>
+                        <mj-badge [Tone]="StatusTone" Variant="subtle" Size="sm" Pill>{{ Record.Status }}</mj-badge>
+                        <span class="mja-bf-head__company">{{ Record.Company }}</span>
+                        <span class="mja-bf-head__spacer"></span>
+                        @if (!EditMode) {
+                            <mja-journal-entry-batch-actions [Batch]="Record" (Done)="OnActionDone($event)" />
+                        }
+                        @if (CanOpenBatches) {
+                            <button type="button" class="mja-bf-btn" (click)="OpenBatches()"
+                                title="Open the Batches screen, where batches are approved, sent, cancelled and archived">
+                                <i class="fa-solid fa-layer-group" aria-hidden="true"></i> All Batches
+                            </button>
+                        }
                     </div>
 
-                    <button
-                        class="mj-batch-hero__collapse-btn"
-                        (click)="ToggleCollapse()"
-                        [attr.aria-expanded]="!IsCollapsed"
-                        [attr.aria-label]="IsCollapsed ? 'Expand details' : 'Collapse details'"
-                        [title]="IsCollapsed ? 'Expand details' : 'Collapse details'"
-                        type="button">
-                        <i class="fa-solid" [class.fa-chevron-up]="!IsCollapsed" [class.fa-chevron-down]="IsCollapsed" aria-hidden="true"></i>
-                    </button>
-                </div>
+                    @if (ActionOutcome; as outcome) {
+                        <mj-alert [Variant]="outcome.IsError ? 'error' : 'success'" [Message]="outcome.Message" Dismissible (Dismissed)="DismissActionOutcome()"></mj-alert>
+                    }
+                    @for (alert of Alerts; track alert.Key) {
+                        <mj-alert [Variant]="alert.Variant" [Title]="alert.Title" [Message]="alert.Message"></mj-alert>
+                    }
 
-                @if (!IsCollapsed) {
-                    <div class="mj-batch-hero__expanded">
-                        <div class="mj-batch-hero__stats">
-                            <mj-metric
-                                class="mj-batch-stat"
-                                Label="Total Volume"
-                                [Value]="TotalDebitsLabel"
-                                Tone="success"
-                                Size="xs"
-                                Density="xs" />
-                            <mj-metric
-                                class="mj-batch-stat"
-                                Label="Member Entries"
-                                [Value]="MemberEntriesLabel"
-                                Tone="info"
-                                Size="xs"
-                                Density="xs" />
-                            <mj-metric
-                                class="mj-batch-stat"
-                                Label="Target ERP"
-                                [Value]="TargetSystem"
-                                Tone="neutral"
-                                Size="xs"
-                                Density="xs" />
-                            <mj-metric
-                                class="mj-batch-stat"
-                                Label="Transmission Status"
-                                [Value]="Status"
-                                Tone="warning"
-                                Size="xs"
-                                Density="xs" />
-                        </div>
+                    <div class="mja-bf-facts">
+                        <mj-metric Label="Posting date" [Value]="PostingDateLabel" Tone="neutral" Size="xs" Density="xs" />
+                        <mj-metric Label="Posted on" [Value]="PostedOnLabel" Tone="neutral" Size="xs" Density="xs" />
+                        <mj-metric Label="Amount" [Value]="AmountLabel" Tone="neutral" Size="xs" Density="xs" />
+                        <mj-metric Label="Entries" [Value]="EntriesLabel" Tone="neutral" Size="xs" Density="xs" />
+                        <mj-metric Label="Target system" [Value]="TargetLabel" Tone="neutral" Size="xs" Density="xs" />
+                        <mj-metric Label="ERP reference" [Value]="Record.ExternalJournalEntryBatchRef || '—'" Tone="neutral" Size="xs" Density="xs" />
                     </div>
-                }
-            </mj-card>
-        </mj-surface>
-    `,
-    styles: [BATCH_HERO_CSS]
-})
-export class JournalEntryBatchHeaderPanel extends BaseFormPanel<mjBizAppsAccountingJournalEntryBatchEntity> implements OnInit {
-    private cdr = inject(ChangeDetectorRef);
-    public IsCollapsed = false;
 
-    private get StorageKey(): string {
-        const id = this.Record?.ID ? String(this.Record.ID).toLowerCase() : 'new';
-        return `mj.batchHero.collapsed.${id}`;
-    }
-
-    public ngOnInit(): void {
-        const raw = UserInfoEngine.Instance.GetSetting(this.StorageKey);
-        if (raw) {
-            try {
-                this.IsCollapsed = JSON.parse(raw) === true;
-            } catch {
-                this.IsCollapsed = false;
-            }
+                    @if (StatusNote; as note) {
+                        <p class="mja-bf-head__note">
+                            <strong>{{ note.Label }}</strong>{{ StatusNoteTail(note) }}
+                        </p>
+                    }
+                </mj-card>
+            </mj-surface>
         }
+    `,
+})
+export class JournalEntryBatchHeaderPanel extends BaseFormPanel<mjBizAppsAccountingJournalEntryBatchEntity> {
+    /** Optional: a panel can be mounted outside Explorer (tests, harnesses), where there is no shell. */
+    private navService = inject(NavigationService, { optional: true });
+
+    /** The Accounting app, when this user has it. The Batches screen is one of its nav items. */
+    private get accountingAppID(): string | null {
+        return new Metadata().Applications.find((app) => app.Name === ACCOUNTING_APP)?.ID ?? null;
     }
 
-    public ToggleCollapse(): void {
-        this.IsCollapsed = !this.IsCollapsed;
-        UserInfoEngine.Instance.SetSettingDebounced(this.StorageKey, JSON.stringify(this.IsCollapsed));
-        this.cdr.detectChanges();
+    private cdr = inject(ChangeDetectorRef);
+
+    /** What the last action pressed here answered. Shown until dismissed or the next action. */
+    public ActionOutcome: BatchFormActionOutcome | null = null;
+
+    /**
+     * An action finished. Every answer reads the batch again: a call that reported an error can land
+     * after the batch has already moved. The refresh tells the other panels, so the journal follows.
+     */
+    public async OnActionDone(outcome: BatchFormActionOutcome): Promise<void> {
+        this.ActionOutcome = outcome;
+        this.cdr.markForCheck();
+        await this.FormComponent?.RefreshRecord({ ShowSuccessNotification: false });
+        this.cdr.markForCheck();
     }
 
-    public get BatchNumber(): string {
-        return this.Record?.JournalEntryBatchNumber || 'BAT-PENDING';
+    public DismissActionOutcome(): void {
+        this.ActionOutcome = null;
+        this.cdr.markForCheck();
     }
 
-    public get TargetSystem(): string {
-        return this.Record?.TargetSystem || 'ERP';
-    }
-
-    public get Status(): string {
-        return this.Record?.Status || 'Pending';
-    }
-
-    public get TotalEntries(): number {
-        return this.Record?.TotalEntries || 0;
-    }
-
-    public get TotalDebits(): number {
-        return Number(this.Record?.TotalDebits || 0);
-    }
-
-    public get TotalDebitsLabel(): string {
-        return `$${this.TotalDebits.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
-    }
-
-    public get MemberEntriesLabel(): string {
-        return `${this.TotalEntries} JEs`;
+    public get CanOpenBatches(): boolean {
+        return !!this.navService && !!this.accountingAppID;
     }
 
     /**
-     * `PostingDate` is a `DATE` column — a calendar day, not a timestamp — so it goes through
-     * `formatJournalDate` (UTC parts in, UTC-anchored formatting out) rather than the viewer's
-     * local parts, which would slide the day back by one anywhere west of Greenwich.
+     * Switches to the Accounting app's Batches screen. The app is named, not taken from the active
+     * app: a batch opened from Home or a link is not in Accounting, and has no Batches nav item.
      */
-    public get PostingDateLabel(): string {
-        if (!this.Record?.PostingDate) return 'Pending Date';
-        return formatJournalDate(this.Record.PostingDate);
+    public async OpenBatches(): Promise<void> {
+        const appID = this.accountingAppID;
+        if (appID) await this.navService?.SwitchToApp(appID, BATCHES_NAV_ITEM);
+    }
+
+    public get EntriesLabel(): string {
+        return FormatBatchCount(this.Record.TotalEntries);
     }
 
     public get StatusTone(): PrimitiveTone {
-        switch (this.Status) {
+        switch (this.Record.Status) {
             case 'Posted':
                 return 'success';
-            case 'Approved':
-                return 'info';
-            case 'Sent':
-                return 'warning';
             case 'Failed':
                 return 'error';
+            case 'Pending':
+                return 'warning';
+            case 'Approved':
+            case 'Sent':
+                return 'info';
             default:
                 return 'neutral';
         }
+    }
+
+    /** When the status note happened, who did it and the reason they gave, to follow its label. */
+    public StatusNoteTail(note: BatchTimelineEvent): string {
+        const reason = note.Tone === 'stopped' && note.Detail ? `: ${note.Detail}` : '';
+        return (note.At ? ` ${FormatBatchTimestamp(note.At)}` : '') + (note.By ? ` by ${note.By}` : '') + reason;
+    }
+
+    /** The latest thing that happened to the batch, or the step it is waiting for. A failure is an alert instead. */
+    public get StatusNote(): BatchTimelineEvent | null {
+        const timeline = BuildBatchTimeline(this.Record).filter((event) => event.Tone !== 'error' && event.Key !== 'sealMismatch');
+        return timeline.length ? timeline[timeline.length - 1] : null;
+    }
+
+    public get Alerts(): BatchHeaderAlert[] {
+        const batch = this.Record;
+        const alerts: BatchHeaderAlert[] = [];
+        if (batch.Status === 'Failed') {
+            alerts.push({ Key: 'failed', Variant: 'error', Title: 'This batch failed', Message: batch.ErrorMessage || 'No message was recorded.' });
+        }
+        if (batch.SealMismatchDetectedAt) {
+            alerts.push({
+                Key: 'sealMismatch', Variant: 'warning', Title: 'Dimension tags changed after approval',
+                Message: 'A retry found this batch already posted in the ERP and recorded it Posted without sending it again. Its summary lines no longer match what was approved and sent. Review them against the ERP.',
+            });
+        }
+        return alerts;
+    }
+
+    /** `PostingDate` is a `DATE` column, so it is read as a calendar day, never through local parts. */
+    public get PostingDateLabel(): string {
+        return formatJournalDate(this.Record.PostingDate, BATCH_DAY_FORMAT);
+    }
+
+    /** `PostedAt` is a true timestamp: when the ERP accepted the batch, in the viewer's time. */
+    public get PostedOnLabel(): string {
+        return this.Record.PostedAt ? FormatBatchTimestamp(this.Record.PostedAt) : 'Not posted';
+    }
+
+    public get AmountLabel(): string {
+        return FormatBatchMoney(this.Record.TotalDebits);
+    }
+
+    public get TargetLabel(): string {
+        const label = TargetSystemLabel(this.Record.TargetSystem);
+        return label === 'the ERP' ? 'Other' : label;
     }
 }
