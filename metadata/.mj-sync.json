@@ -5,6 +5,8 @@
   },
   "directoryOrder": [
     "entities",
+    "entity-access-policies",
+    "row-level-security-filters",
     "entity-fields",
     "currencies",
     "journal-entry-types",

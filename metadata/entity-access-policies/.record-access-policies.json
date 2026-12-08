@@ -1,0 +1,402 @@
+[
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Accounting Company Profiles",
+      "Name": "Accounting Company Profiles - Company Isolation",
+      "Description": "Accounting Company Profiles - Company Isolation (Company)",
+      "PolicyKind": "Company",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Accounting Company Profiles",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10,
+      "PrincipalSourceType": "Company",
+      "PrincipalIDField": "ID"
+    },
+    "primaryKey": {
+      "ID": "AC34DC40-B8AF-54D2-8B30-2A822FA51276"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Accounting Company Profiles",
+      "Name": "Accounting Company Profiles - Approval CFO Owner",
+      "Description": "Accounting Company Profiles - Approval CFO Owner (Owner)",
+      "PolicyKind": "Owner",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Accounting Company Profiles",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 0,
+      "InheritUpHierarchy": true,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 20,
+      "PrincipalSourceType": "User",
+      "PrincipalIDField": "ApprovalCFOUserID"
+    },
+    "primaryKey": {
+      "ID": "AE55086E-65FB-5E9F-9B1D-AB87FA19F97C"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Accounting Company Profiles",
+      "Name": "Accounting Company Profiles - Parent Company Containment",
+      "Description": "Accounting Company Profiles - Parent Company Containment (ParentInherit)",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Accounting Company Profiles",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 30,
+      "ParentEntityField": "ParentAccountingCompanyID"
+    },
+    "primaryKey": {
+      "ID": "7A3FEB3E-A8CE-5B4C-A981-AAB20D91E13F"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: GL Accounts",
+      "Name": "GL Accounts - Company Isolation",
+      "Description": "GL Accounts - Company Isolation (Company)",
+      "PolicyKind": "Company",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: GL Accounts",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10,
+      "PrincipalSourceType": "Company",
+      "PrincipalIDField": "CompanyID"
+    },
+    "primaryKey": {
+      "ID": "69469CE4-63B5-5DE9-988D-DFC3E5BE4D26"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entry Batches",
+      "Name": "Journal Entry Batches - Company Isolation",
+      "Description": "Journal Entry Batches - Company Isolation (Company)",
+      "PolicyKind": "Company",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entry Batches",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10,
+      "PrincipalSourceType": "Company",
+      "PrincipalIDField": "CompanyID"
+    },
+    "primaryKey": {
+      "ID": "69AF156A-C726-515A-8688-9002B04AA590"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entries",
+      "Name": "Journal Entries - Company Isolation",
+      "Description": "Journal Entries - Company Isolation (Company)",
+      "PolicyKind": "Company",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entries",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10,
+      "PrincipalSourceType": "Company",
+      "PrincipalIDField": "CompanyID"
+    },
+    "primaryKey": {
+      "ID": "3FD838A9-2F8E-5824-9980-6D2075FB24A3"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entry Lines",
+      "Name": "Journal Entry Lines - Inherit From Journal Entry",
+      "Description": "Journal Entry Lines - Inherit From Journal Entry (ParentInherit)",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entries",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10,
+      "ParentEntityField": "JournalEntryID"
+    },
+    "primaryKey": {
+      "ID": "CC16DAC9-659D-5D77-8FB6-1BE566F8E557"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Tax Liabilities",
+      "Name": "Tax Liabilities - Company Isolation",
+      "Description": "Tax Liabilities - Company Isolation (Company)",
+      "PolicyKind": "Company",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Tax Liabilities",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10,
+      "PrincipalSourceType": "Company",
+      "PrincipalIDField": "CompanyID"
+    },
+    "primaryKey": {
+      "ID": "8E8F4EBC-5730-5CB1-8EC2-6A6FBDA019C7"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Company Tax Nexus",
+      "Name": "Company Tax Nexus - Company Isolation",
+      "Description": "Company Tax Nexus - Company Isolation (Company)",
+      "PolicyKind": "Company",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Company Tax Nexus",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10,
+      "PrincipalSourceType": "Company",
+      "PrincipalIDField": "CompanyID"
+    },
+    "primaryKey": {
+      "ID": "02200ACD-245E-5B2D-AA51-A0C42957A992"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: GL Account Links",
+      "Name": "GL Account Links - Inherit From GL Account",
+      "Description": "GL Account Links - Inherit From GL Account (ParentInherit)",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: GL Accounts",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10,
+      "ParentEntityField": "GLAccountID"
+    },
+    "primaryKey": {
+      "ID": "E59DD1EC-D551-5A86-96ED-C79003B67E04"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Intercompany Account Matches",
+      "Name": "Intercompany Account Matches - Source Company Isolation",
+      "Description": "Intercompany Account Matches - Source Company Isolation (Company)",
+      "PolicyKind": "Company",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Intercompany Account Matches",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10,
+      "PrincipalSourceType": "Company",
+      "PrincipalIDField": "SourceCompanyID"
+    },
+    "primaryKey": {
+      "ID": "604087A7-1D25-579F-90E6-103FC7886353"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Intercompany Account Matches",
+      "Name": "Intercompany Account Matches - Target Company Isolation",
+      "Description": "Intercompany Account Matches - Target Company Isolation (Company)",
+      "PolicyKind": "Company",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Intercompany Account Matches",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 20,
+      "PrincipalSourceType": "Company",
+      "PrincipalIDField": "TargetCompanyID"
+    },
+    "primaryKey": {
+      "ID": "4A86CBB2-5DE6-5848-A08F-F4C030BB5A3D"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Intercompany Account Match Dimensions",
+      "Name": "Intercompany Account Match Dimensions - Inherit From Match",
+      "Description": "Intercompany Account Match Dimensions - Inherit From Match (ParentInherit)",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Intercompany Account Matches",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10,
+      "ParentEntityField": "IntercompanyAccountMatchID"
+    },
+    "primaryKey": {
+      "ID": "001BC38B-7A34-5FB2-8F38-3F68406F90B0"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Finance Exceptions",
+      "Name": "Finance Exceptions - Company Isolation",
+      "Description": "Finance Exceptions - Company Isolation (Company)",
+      "PolicyKind": "Company",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Finance Exceptions",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10,
+      "PrincipalSourceType": "Company",
+      "PrincipalIDField": "CompanyID"
+    },
+    "primaryKey": {
+      "ID": "46E7D6EB-0414-5E33-BDD3-81A8FDF96E3F"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Finance Exceptions",
+      "Name": "Finance Exceptions - Source Creator Owner",
+      "Description": "Finance Exceptions - Source Creator Owner (Owner)",
+      "PolicyKind": "Owner",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Finance Exceptions",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 0,
+      "InheritUpHierarchy": true,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 20,
+      "PrincipalSourceType": "User",
+      "PrincipalIDField": "SourceCreatedByUserID"
+    },
+    "primaryKey": {
+      "ID": "B964A524-2C9D-5CA7-A366-5D890A90D225"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entry Line Dimensions",
+      "Name": "Journal Entry Line Dimensions - Scope Via Journal Entry",
+      "Description": "Inherits multi-company access from JournalEntry via JournalEntryLineID.",
+      "PolicyKind": "CustomProjector",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entries",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10
+    },
+    "primaryKey": {
+      "ID": "4DAD7D99-4712-5AC6-8E47-BF1149B62FD8"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: GL Account Link Dimensions",
+      "Name": "GL Account Link Dimensions - Scope Via GL Account",
+      "Description": "Inherits multi-company access from GLAccount via GLAccountLinkID.",
+      "PolicyKind": "CustomProjector",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: GL Accounts",
+      "TargetRecordField": "ID",
+      "DefaultMaxVisibilityTier": 1,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10
+    },
+    "primaryKey": {
+      "ID": "308A4C7E-F9B1-5913-B0F6-B8B3FEED20DB"
+    }
+  }
+]
