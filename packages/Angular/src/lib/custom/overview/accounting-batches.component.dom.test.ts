@@ -52,6 +52,14 @@ function stubBatchedViews(answer: (p: RunViewParams) => ReturnType<typeof viewRe
   vi.spyOn(RunView.prototype, 'RunViews').mockImplementation(async (ps: RunViewParams[]) => ps.map(answer));
 }
 
+/**
+ * Every read but the batch list. A count of pending entries (one row asked for) answers one, so the
+ * company on file has entries to build; any other read finds nothing.
+ */
+function otherRead(p: RunViewParams): ReturnType<typeof viewResult> {
+  return viewResult([], p.MaxRows === 1 ? 1 : 0);
+}
+
 /** Sign in as `userId`: the page reads the current user from the global provider. */
 function signInAs(userId: string): void {
   const user = new UserInfo();
@@ -93,7 +101,7 @@ describe('AccountingBatchesPageComponent — Build Batch modal cutoff (DOM)', ()
     stubCompanyProfiles([{ ID: COMPANY_ID, Name: 'Test Company', ApprovalCFOUserID: APPROVER_USER_ID }]);
     stubBatchedViews((p: RunViewParams) => {
       if (p.EntityName === BATCH_ENTITY) return viewResult([LISTED_BATCH]);
-      return viewResult([], 0);
+      return otherRead(p);
     });
     previewCalls = [];
     vi.spyOn(JournalEntryBatchDispatchClient.prototype, 'PreviewJournalEntryBatch').mockImplementation(async (options) => {
@@ -118,7 +126,7 @@ describe('AccountingBatchesPageComponent — Build Batch modal cutoff (DOM)', ()
     await fixture.componentInstance.OpenBuildBatchModal();
     fixture.detectChanges();
     await fixture.whenStable();
-    const input = fixture.nativeElement.querySelector('input[aria-label="Effective Date Cutoff"]') as HTMLInputElement | null;
+    const input = fixture.nativeElement.querySelector('input[aria-label="Effective date to"]') as HTMLInputElement | null;
     expect(input, 'the modal renders its cutoff date input').not.toBeNull();
     return input!;
   }
@@ -141,7 +149,7 @@ describe('AccountingBatchesPageComponent — Build Batch modal cutoff (DOM)', ()
   it('defaults the posting date to the business day and sends it to the preview (golive #315)', async () => {
     const fixture = await render();
     await openModal(fixture);
-    const input = fixture.nativeElement.querySelector('input[aria-label="Posting Date"]') as HTMLInputElement | null;
+    const input = fixture.nativeElement.querySelector('input[aria-label="Posting date"]') as HTMLInputElement | null;
 
     expect(fixture.componentInstance.BuildPostingDate).toBe(BUSINESS_DAY);
     expect(previewCalls.map(c => c.PostingDate)).toEqual([BUSINESS_DAY]);
@@ -177,8 +185,8 @@ describe('AccountingBatchesPageComponent — Build Batch modal cutoff (DOM)', ()
   it('says so when the cutoff is cleared — the preview then runs through the posting date', async () => {
     const fixture = await render();
     const input = await openModal(fixture);
-    const hint = () => fixture.nativeElement.querySelector('.mja-modal-hint') as HTMLElement | null;
-    expect(hint(), 'no warning while a cutoff is set').toBeNull();
+    const hint = () => fixture.nativeElement.querySelector('.mja-modal-hint[data-hint="to"]') as HTMLElement | null;
+    expect(hint(), 'no hint while a cutoff is set').toBeNull();
 
     input.value = '';
     input.dispatchEvent(new Event('input'));
@@ -186,7 +194,7 @@ describe('AccountingBatchesPageComponent — Build Batch modal cutoff (DOM)', ()
     await fixture.whenStable();
 
     expect(previewCalls.at(-1)?.Cutoff).toBeNull();
-    expect(hint()?.textContent?.trim()).toBe('No cutoff — includes everything through the posting date.');
+    expect(hint()?.textContent?.trim()).toBe('Leave blank to include entries through the posting date.');
   });
 
   it('keeps a cutoff the user chose when the modal is closed and reopened', async () => {
@@ -206,7 +214,7 @@ describe('AccountingBatchesPageComponent — Build Batch modal cutoff (DOM)', ()
     expect(reopened.value).toBe('2026-07-15');
   });
 
-  it('shows entry totals beside the netted totals, and counts the excluded entries in the ordering warning (golive #284)', async () => {
+  it('shows gross totals beside the netted totals, with no warning about older entries left unselected (golive #284)', async () => {
     vi.mocked(JournalEntryBatchDispatchClient.prototype.PreviewJournalEntryBatch).mockResolvedValue({
       Success: true,
       Candidates: [],
@@ -223,13 +231,12 @@ describe('AccountingBatchesPageComponent — Build Batch modal cutoff (DOM)', ()
     const facts = [...fixture.nativeElement.querySelectorAll('.mja-fact-item')].map((el: Element) =>
       Array.from(el.querySelectorAll('.mja-fact-lbl, .mja-fact-val'), p => p.textContent?.trim()).join(' '),
     );
-    expect(facts).toContain('Entry Totals Dr $8,666.63 Cr $8,666.63');
-    expect(facts).toContain('Net to Post Dr $8,000.00 Cr $8,000.00');
-    expect(fixture.nativeElement.querySelector('.mja-fact-note')?.textContent).toContain('Net to Post is what the batch carries');
+    expect(facts).toContain('Gross Dr $8,666.63 Cr $8,666.63');
+    expect(facts).toContain('Net to post Dr $8,000.00 Cr $8,000.00');
+    expect(fixture.nativeElement.querySelector('.mja-fact-note')?.textContent).toContain('so the batch posts the net amount.');
 
-    const warning = fixture.nativeElement.querySelector('.mja-banner[role="status"]')?.textContent?.replace(/\s+/g, ' ');
-    expect(warning).toContain('225 excluded entries are older than an entry you included');
-    expect(warning).not.toContain('included entries will batch');
+    // Leaving older entries for a later batch is allowed, and the dialog does not warn about it.
+    expect(fixture.nativeElement.querySelector('.mja-banner[role="status"]')).toBeNull();
   });
 });
 
@@ -250,7 +257,7 @@ describe('AccountingBatchesPageComponent — DATE columns read as the stored day
     stubCompanyProfiles([{ ID: COMPANY_ID, Name: 'Test Company', ApprovalCFOUserID: APPROVER_USER_ID }]);
     stubBatchedViews((p: RunViewParams) => {
       if (p.EntityName === BATCH_ENTITY) return viewResult([LISTED_BATCH]);
-      return viewResult([], 0);
+      return otherRead(p);
     });
     vi.spyOn(JournalEntryBatchDispatchClient.prototype, 'PreviewJournalEntryBatch').mockResolvedValue({
       Success: true,
@@ -278,8 +285,8 @@ describe('AccountingBatchesPageComponent — DATE columns read as the stored day
     const row = fixture.nativeElement.querySelector('.mja-batch-num')?.closest('tr') as HTMLTableRowElement | null;
     expect(row, 'the batch list rendered').not.toBeNull();
     const cells = Array.from(row!.cells, c => c.textContent?.trim());
-    expect(cells).toContain('Aug 30, 2026'); // LISTED_BATCH.PostingDate
-    expect(cells).not.toContain('Aug 29, 2026');
+    expect(cells).toContain('08/30/2026'); // LISTED_BATCH.PostingDate
+    expect(cells).not.toContain('08/29/2026');
   });
 
   it('shows the preview covered range and each entry date as the stored days', async () => {
@@ -289,14 +296,15 @@ describe('AccountingBatchesPageComponent — DATE columns read as the stored day
     await fixture.whenStable();
 
     const range = [...fixture.nativeElement.querySelectorAll('.mja-fact-item')]
-      .find((el: Element) => el.querySelector('.mja-fact-lbl')?.textContent?.trim() === 'Date Range')
+      .find((el: Element) => el.querySelector('.mja-fact-lbl')?.textContent?.trim() === 'Effective dates')
       ?.querySelector('.mja-fact-val')?.textContent?.replace(/\s+/g, ' ').trim();
-    expect(range).toBe('Aug 3, 2026 → Sep 1, 2026');
+    expect(range).toBe('08/03/2026 to 09/01/2026');
 
-    const entryDates = [...fixture.nativeElement.querySelectorAll('.mja-modal-table tbody tr')].map(
-      (tr: Element) => (tr as HTMLTableRowElement).cells[2].textContent?.trim(),
+    // Columns: select, lines toggle, Entry, Effective date.
+    const entryDates = [...fixture.nativeElement.querySelectorAll('tr.mja-bf-candidate')].map(
+      (tr: Element) => (tr as HTMLTableRowElement).cells[3].textContent?.trim(),
     );
-    expect(entryDates).toEqual(['Sep 1, 2026', 'Aug 3, 2026']);
+    expect(entryDates).toEqual(['09/01/2026', '08/03/2026']);
   });
 });
 
@@ -306,8 +314,9 @@ describe('AccountingBatchesPageComponent — entries held back by a posting star
   beforeEach(() => {
     // Building needs the batch-operator grant (#448); the signed-in user holds it.
     signInAs(APPROVER_USER_ID);
-    stubCompanyProfiles([]);
-    stubBatchedViews(() => viewResult([], 0));
+    // One company on file, so the dialog opens with it chosen: entries are listed only for a company.
+    stubCompanyProfiles([{ ID: COMPANY_ID, Name: 'Test Company', ApprovalCFOUserID: APPROVER_USER_ID }]);
+    stubBatchedViews(otherRead);
   });
 
   async function openWith(heldBack: number): Promise<ComponentFixture<AccountingBatchesPageComponent>> {
@@ -317,6 +326,7 @@ describe('AccountingBatchesPageComponent — entries held back by a posting star
     const fixture = TestBed.createComponent(AccountingBatchesPageComponent);
     fixture.detectChanges();
     await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.IsLoading).toBe(false));
     await fixture.componentInstance.OpenBuildBatchModal();
     fixture.detectChanges();
     return fixture;
@@ -327,7 +337,7 @@ describe('AccountingBatchesPageComponent — entries held back by a posting star
 
   it('says how many entries the posting start date holds back', async () => {
     const fixture = await openWith(3);
-    expect(banners(fixture).some(b => b.includes("3 entries are dated before their company's posting start date and held back"))).toBe(true);
+    expect(banners(fixture).some(b => b.includes("3 entries are dated before the company's posting start date. They stay pending and are not in this batch."))).toBe(true);
   });
 
   it('says nothing when none are held back', async () => {
@@ -341,8 +351,9 @@ describe('AccountingBatchesPageComponent — entries held back by the posting da
 
   beforeEach(() => {
     signInAs(APPROVER_USER_ID);
-    stubCompanyProfiles([]);
-    stubBatchedViews(() => viewResult([], 0));
+    // One company on file, so the dialog opens with it chosen: entries are listed only for a company.
+    stubCompanyProfiles([{ ID: COMPANY_ID, Name: 'Test Company', ApprovalCFOUserID: APPROVER_USER_ID }]);
+    stubBatchedViews(otherRead);
   });
 
   const PAYMENT = {
@@ -359,6 +370,7 @@ describe('AccountingBatchesPageComponent — entries held back by the posting da
     const fixture = TestBed.createComponent(AccountingBatchesPageComponent);
     fixture.detectChanges();
     await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.IsLoading).toBe(false));
     await fixture.componentInstance.OpenBuildBatchModal();
     fixture.detectChanges();
     return fixture;
@@ -369,7 +381,7 @@ describe('AccountingBatchesPageComponent — entries held back by the posting da
 
   it('counts them and lists each with its reason', async () => {
     const fixture = await openWith(1, [PAYMENT]);
-    expect(banner(fixture)).toContain('1 entry is dated after the posting date and held back');
+    expect(banner(fixture)).toContain('1 entry is dated after the posting date. It stays pending for a batch posted on or after its own date.');
     expect(banner(fixture)).toContain('JE-2026-0448 · Wire received — Dated 2026-11-01, after the posting date 2026-10-30');
   });
 
@@ -405,8 +417,9 @@ describe('AccountingBatchesPageComponent — overlapping Build Batch previews (#
   beforeEach(() => {
     // Building needs the batch-operator grant (#448); the signed-in user holds it.
     signInAs(APPROVER_USER_ID);
-    stubCompanyProfiles([]);
-    stubBatchedViews(() => viewResult([], 0));
+    // One company on file, so the dialog opens with it chosen: entries are listed only for a company.
+    stubCompanyProfiles([{ ID: COMPANY_ID, Name: 'Test Company', ApprovalCFOUserID: APPROVER_USER_ID }]);
+    stubBatchedViews(otherRead);
     pending = [];
     vi.spyOn(JournalEntryBatchDispatchClient.prototype, 'PreviewJournalEntryBatch').mockImplementation(
       () => new Promise<PreviewJournalEntryBatchResult>((resolve, reject) => pending.push({ resolve, reject })),
@@ -419,7 +432,10 @@ describe('AccountingBatchesPageComponent — overlapping Build Batch previews (#
     fixture.detectChanges();
     await fixture.whenStable();
     const page = fixture.componentInstance;
+    await vi.waitFor(() => expect(page.IsLoading).toBe(false));
     const opened = page.OpenBuildBatchModal();
+    // The dialog counts the companies with pending entries first, then previews.
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
     pending[0].resolve(totals(300, 0));
     await opened;
     expect(page.PreviewTotalDebits).toBe(300);
@@ -538,7 +554,7 @@ describe('AccountingBatchesPageComponent — Build Batch selection after Clear A
     // Building needs the batch-operator grant (#448); the signed-in user holds it.
     signInAs(APPROVER_USER_ID);
     stubCompanyProfiles([{ ID: 'co-1', Name: 'Company One', ApprovalCFOUserID: APPROVER_USER_ID }]);
-    stubBatchedViews(() => viewResult([], 0));
+    stubBatchedViews(otherRead);
     previewCalls = [];
     buildCalls = [];
     vi.spyOn(JournalEntryBatchDispatchClient.prototype, 'PreviewJournalEntryBatch').mockImplementation(async (options) => {
@@ -555,7 +571,11 @@ describe('AccountingBatchesPageComponent — Build Batch selection after Clear A
     const fixture = TestBed.createComponent(AccountingBatchesPageComponent);
     fixture.detectChanges();
     await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.IsLoading).toBe(false));
     await fixture.componentInstance.OpenBuildBatchModal();
+    fixture.detectChanges();
+    // Open the entry types dropdown, so the Revenue Recognition box is on screen.
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Entry types"]')!.click();
     fixture.detectChanges();
     return fixture;
   }
@@ -571,11 +591,11 @@ describe('AccountingBatchesPageComponent — Build Batch selection after Clear A
     fixture.detectChanges();
   }
 
-  const revRecFilter = 'label.mja-modal-checkbox-label input[type="checkbox"]';
-  const clearAll = 'input[aria-label="Include every candidate"]';
-  const row = (n: number) => `input[aria-label="Include JE-${n}"]`;
+  const revRecFilter = 'input[aria-label="Include Revenue Recognition entries"]';
+  const clearAll = 'input[aria-label="Select every entry"]';
+  const row = (n: number) => `input[aria-label="Select JE-${n}"]`;
 
-  /** What the operator reads: the header count, Entry Totals, the warning, the ticks and the Build button. */
+  /** What the operator reads: the selected count, the gross totals, the warning, the ticks and the Build button. */
   function screen(fixture: ComponentFixture<AccountingBatchesPageComponent>) {
     const el = fixture.nativeElement as HTMLElement;
     const fact = (label: string) =>
@@ -584,29 +604,29 @@ describe('AccountingBatchesPageComponent — Build Batch selection after Clear A
         ?.querySelectorAll('.mja-fact-val');
     const build = Array.from(el.querySelectorAll('button')).find(b => b.textContent?.includes('Build Batch (')) as HTMLButtonElement | undefined;
     return {
-      Including: fact('Including')?.[0]?.textContent?.trim(),
-      EntryTotals: Array.from(fact('Entry Totals') ?? [], (v: Element) => v.textContent?.trim()).join(' '),
+      Including: fact('Selected')?.[0]?.textContent?.replace(/\s+/g, ' ').trim(),
+      EntryTotals: Array.from(fact('Gross') ?? [], (v: Element) => v.textContent?.trim()).join(' '),
       Warning: el.querySelector('.mja-banner[role="status"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
-      Ticked: Array.from(el.querySelectorAll<HTMLInputElement>('.mja-modal-table tbody input[type="checkbox"]'))
+      Ticked: Array.from(el.querySelectorAll<HTMLInputElement>('tr.mja-bf-candidate td.mja-bf-check input[type="checkbox"]'))
         .filter(b => b.checked)
-        .map(b => b.getAttribute('aria-label')?.replace('Include ', '')),
+        .map(b => b.getAttribute('aria-label')?.replace('Select ', '')),
       Build: build?.textContent?.trim(),
       BuildEnabled: build ? !build.disabled : false,
     };
   }
 
-  it('after Clear All, unticking Exclude Rev Rec brings the recognition entries in unticked, and the totals stay at zero', async () => {
+  it('after Clear All, ticking Revenue Recognition brings the recognition entries in unticked, and the totals stay at zero', async () => {
     const fixture = await openModal();
-    expect(screen(fixture)).toMatchObject({ Including: '3 of 3 JEs', EntryTotals: 'Dr $600.00 Cr $600.00', Build: 'Build Batch (3)', BuildEnabled: true });
+    expect(screen(fixture)).toMatchObject({ Including: '3 of 3 entries', EntryTotals: 'Dr $600.00 Cr $600.00', Build: 'Build Batch (3)', BuildEnabled: true });
 
     await click(fixture, clearAll);
     expect(previewCalls.at(-1)?.IncludedJournalEntryIDs).toEqual([]);
-    expect(screen(fixture)).toMatchObject({ Including: '0 of 3 JEs', EntryTotals: 'Dr $0.00 Cr $0.00', Ticked: [], Build: 'Build Batch (0)', BuildEnabled: false });
+    expect(screen(fixture)).toMatchObject({ Including: '0 of 3 entries', EntryTotals: 'Dr $0.00 Cr $0.00', Ticked: [], Build: 'Build Batch (0)', BuildEnabled: false });
 
     await click(fixture, revRecFilter);
     expect(previewCalls.at(-1)).toMatchObject({ ExcludeEntryTypeCodes: null, IncludedJournalEntryIDs: [] });
     expect(screen(fixture)).toEqual({
-      Including: '0 of 5 JEs',
+      Including: '0 of 5 entries',
       EntryTotals: 'Dr $0.00 Cr $0.00',
       Warning: null,
       Ticked: [],
@@ -615,7 +635,7 @@ describe('AccountingBatchesPageComponent — Build Batch selection after Clear A
     });
   });
 
-  it('ticking one entry then totals that entry alone, counts the older unticked ones in the warning, and builds only it', async () => {
+  it('ticking one entry then totals that entry alone, with no warning about the older unticked ones, and builds only it', async () => {
     const fixture = await openModal();
     await click(fixture, clearAll);
     await click(fixture, revRecFilter);
@@ -623,9 +643,9 @@ describe('AccountingBatchesPageComponent — Build Batch selection after Clear A
     await click(fixture, row(3));
     expect(previewCalls.at(-1)?.IncludedJournalEntryIDs).toEqual(['je-3']);
     expect(screen(fixture)).toEqual({
-      Including: '1 of 5 JEs',
+      Including: '1 of 5 entries',
       EntryTotals: 'Dr $200.00 Cr $200.00',
-      Warning: expect.stringContaining('2 excluded entries are older than an entry you included'),
+      Warning: null,
       Ticked: ['JE-3'],
       Build: 'Build Batch (1)',
       BuildEnabled: true,
@@ -643,9 +663,9 @@ describe('AccountingBatchesPageComponent — Build Batch selection after Clear A
     await click(fixture, revRecFilter);
     expect(previewCalls.at(-1)?.IncludedJournalEntryIDs).toEqual(['je-3', 'je-5']);
     expect(screen(fixture)).toEqual({
-      Including: '2 of 5 JEs',
+      Including: '2 of 5 entries',
       EntryTotals: 'Dr $500.00 Cr $500.00',
-      Warning: expect.stringContaining('3 excluded entries are older than an entry you included'),
+      Warning: null,
       Ticked: ['JE-3', 'JE-5'],
       Build: 'Build Batch (2)',
       BuildEnabled: true,
@@ -659,7 +679,7 @@ describe('AccountingBatchesPageComponent — Build Batch selection after Clear A
     expect(previewCalls.at(-1)?.IncludedJournalEntryIDs).toBeNull();
 
     await click(fixture, revRecFilter);
-    expect(screen(fixture)).toMatchObject({ Including: '5 of 5 JEs', EntryTotals: 'Dr $670.00 Cr $670.00', Build: 'Build Batch (5)' });
+    expect(screen(fixture)).toMatchObject({ Including: '5 of 5 entries', EntryTotals: 'Dr $670.00 Cr $670.00', Build: 'Build Batch (5)' });
   });
 });
 
@@ -683,7 +703,7 @@ describe('AccountingBatchesPageComponent — Cancel a batch (#183, golive #302)'
     stubCompanyProfiles([{ ID: COMPANY_ID, ApprovalCFOUserID: APPROVER_USER_ID }]);
     stubBatchedViews((p: RunViewParams) => {
       if (p.EntityName === BATCH_ENTITY) return viewResult([LISTED_BATCH, APPROVED, FAILED]);
-      return viewResult([], 0);
+      return otherRead(p);
     });
     // The dialog reads the cancel reason's limit from the batch entity's metadata when it opens (#307).
     const signedInUser = Metadata.Provider.CurrentUser;
@@ -835,7 +855,7 @@ describe('AccountingBatchesPageComponent — a failed Cancel or Archive reloads 
     batchReads = 0;
     stubCompanyProfiles([]);
     stubBatchedViews((p: RunViewParams) => {
-      if (p.EntityName !== BATCH_ENTITY) return viewResult([], 0);
+      if (p.EntityName !== BATCH_ENTITY) return otherRead(p);
       batchReads++;
       return viewResult([{ ...LISTED_BATCH, Status: listedStatus }]);
     });
@@ -918,7 +938,7 @@ describe('AccountingBatchesPageComponent — who sees Cancel (#308, #339, DOM)',
     ]);
     stubBatchedViews((p: RunViewParams) => {
       if (p.EntityName === BATCH_ENTITY) return viewResult([LISTED_BATCH, NIGHTLY, APPROVED]);
-      return viewResult([], 0);
+      return otherRead(p);
     });
   });
 
@@ -971,7 +991,7 @@ describe('AccountingBatchesPageComponent — Build Batch needs the batch-operato
     stubCompanyProfiles([{ ID: COMPANY_ID, Name: 'Test Company', ApprovalCFOUserID: APPROVER_USER_ID }]);
     stubBatchedViews((p: RunViewParams) => {
       if (p.EntityName === BATCH_ENTITY) return viewResult([LISTED_BATCH]);
-      return viewResult([], 0);
+      return otherRead(p);
     });
   });
 
@@ -1028,7 +1048,7 @@ describe('AccountingBatchesPageComponent — Approve, Reject, Dispatch and Retry
         batchReads++;
         return viewResult([PENDING, APPROVED, FAILED]);
       }
-      return viewResult([], 0);
+      return otherRead(p);
     });
   });
 
@@ -1101,7 +1121,7 @@ describe('AccountingBatchesPageComponent — Approve, Reject, Dispatch and Retry
     expect(opened).not.toHaveBeenCalled();
     expect(batchReads).toBeGreaterThan(before);
     expect(page.ActionMessageIsError).toBe(false);
-    expect(page.ActionMessage).toBe('Approved batch JEB-TEST-0001. It can now be dispatched to BusinessCentral.');
+    expect(page.ActionMessage).toBe('Approved batch JEB-TEST-0001. It can now be dispatched to Business Central.');
   });
 
   it('Reject asks for a reason and records it as the decision notes', async () => {
@@ -1127,7 +1147,7 @@ describe('AccountingBatchesPageComponent — Approve, Reject, Dispatch and Retry
 
     await page.OnDispatch(APPROVED, new Event('click'));
     expect(page.ActionMessageIsError).toBe(true);
-    expect(page.ActionMessage).toContain('JEB-TEST-0002 did not post; it is Failed.');
+    expect(page.ActionMessage).toContain('JEB-TEST-0002 did not post. Status: Failed.');
   });
 
   it("Retry opens the retry dialog when the ERP lookup cannot settle it, and retries with the operator's word", async () => {
@@ -1148,7 +1168,7 @@ describe('AccountingBatchesPageComponent — Approve, Reject, Dispatch and Retry
     await page.ConfirmRetry();
     expect(confirms).toEqual([false, true]);
     expect(page.RetryConfirm.IsOpen).toBe(false);
-    expect(page.ActionMessage).toBe('Dispatched batch JEB-TEST-0003 to BusinessCentral: Posted (ref BC-1).');
+    expect(page.ActionMessage).toBe('Dispatched batch JEB-TEST-0003 to Business Central. Posted (ref BC-1).');
   });
 });
 
@@ -1195,7 +1215,7 @@ describe('AccountingBatchesPageComponent — Single-company Build Batch dialog (
     ]);
     stubBatchedViews((p: RunViewParams) => {
       if (p.EntityName === BATCH_ENTITY) return viewResult([LISTED_BATCH]);
-      return viewResult([], 0);
+      return otherRead(p);
     });
     previewCalls = [];
     buildCalls = [];
@@ -1236,6 +1256,10 @@ describe('AccountingBatchesPageComponent — Single-company Build Batch dialog (
     expect(page.BuildCompanyID).toBe('');
     expect(page.BuildBlockedReason).toBe('Choose a company.');
     expect(page.CanBuild).toBe(false);
+    // No company, no read: the entries are listed once one is chosen.
+    expect(previewCalls).toEqual([]);
+    expect(fixture.nativeElement.querySelector('.mja-modal-empty')?.textContent?.trim()).toBe('Choose a company to list its pending entries.');
+    expect(fixture.nativeElement.querySelector('mja-build-batch-candidates')).toBeNull();
 
     page.BuildCompanyID = COMPANY_TWO_ID;
     await page.OnBuildPreviewFilterChange();
@@ -1286,7 +1310,7 @@ describe('AccountingBatchesPageComponent — Archive permissions (#325) and 1024
     stubCompanyProfiles([{ ID: COMPANY_ID, Name: 'Test Company', ApprovalCFOUserID: APPROVER_USER_ID }]);
     stubBatchedViews((p: RunViewParams) => {
       if (p.EntityName === BATCH_ENTITY) return viewResult([PENDING, APPROVED, FAILED]);
-      return viewResult([], 0);
+      return otherRead(p);
     });
   });
 
@@ -1360,7 +1384,7 @@ describe('AccountingBatchesPageComponent — Send approved batches (golive #451,
         batchReads++;
         return viewResult([LISTED_BATCH, APPROVED_ONE, APPROVED_TWO]);
       }
-      return viewResult([], 0);
+      return otherRead(p);
     });
   });
 

@@ -1,15 +1,49 @@
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { CompositeKey, Metadata, RunView } from '@memberjunction/core';
+import { CompositeKey, Metadata, RunView, type IMetadataProvider, type RunViewParams } from '@memberjunction/core';
 import { NormalizeUUID } from '@memberjunction/global';
 import { AccountingEngineBase, UserCanOperateJournalEntryBatches } from '@mj-biz-apps/accounting-engine-base';
 import { GraphQLDataProvider } from '@memberjunction/graphql-dataprovider';
 import { NavigationService } from '@memberjunction/ng-shared';
+import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import { MJButtonDirective, MJDialogComponent, MJDialogActionsComponent, MJDropdownComponent } from '@memberjunction/ng-ui-components';
 import { mjBizAppsAccountingJournalEntryBatchEntity } from '@mj-biz-apps/accounting-entities';
 import { BusinessTimeZoneEngine, IsCalendarDay } from '@mj-biz-apps/common-entities';
 import { calendarDaySpan, formatJournalDate } from '../form-panels/journal-entry-panel.helpers';
+import { DownloadCsvFile } from '../form-panels/journal-entry-batch-form.data';
+import {
+    AllUuids,
+    AriaSort,
+    BATCH_DAY_FORMAT,
+    BATCH_FORM_READ_LIMIT,
+    CollectPages,
+    NextSort,
+    RemainingPages,
+    SortIconClass,
+    TargetSystemLabel,
+    type TableSort,
+} from '../form-panels/journal-entry-batch-form.model';
+import {
+    BatchesCsv,
+    BatchesMatching,
+    BatchListFilter,
+    CountByStatus,
+    DefaultBatchRange,
+    EntryTypeOptions,
+    ExcludedTypeCodes,
+    LeftOutTypesText,
+    OfferedTypeOptions,
+    PendingTypeFilter,
+    REVENUE_RECOGNITION_TYPE,
+    SortBatches,
+    TargetSystemName,
+    type BatchDateRange,
+    type BatchSortKey,
+    type EntryTypeOption,
+} from './accounting-batches.model';
+import { BuildBatchCandidatesComponent } from './build-batch-candidates.component';
+import { EntryTypePickerComponent } from './entry-type-picker.component';
 import { ClosedBooksProblem, PostingDateMonthWarning, PostingMonthLabel } from '../shared/posting-date-warning';
 import {
     ALL_ENTRIES,
@@ -78,16 +112,44 @@ const BATCH_ENTITY = 'MJ_BizApps_Accounting: Journal Entry Batches';
 type CompanyProfileRow = { ID: string; Name?: string | null; ApprovalCFOUserID?: string | null };
 const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
 
+/** The batch fields the list reads: `BatchItem`'s own. */
+const BATCH_FIELDS: Array<keyof BatchItem> = [
+    'ID', 'JournalEntryBatchNumber', 'Status', 'TargetSystem', 'PostingDate', 'BatchedAt', 'TotalEntries', 'TotalDebits', 'TotalCredits',
+    'Company', 'ExternalJournalEntryBatchRef', 'ArchiveReason', 'CancelReason', 'CompanyID', 'BatchedByUserID', 'ApprovedByUserID',
+];
+
+interface BatchColumn {
+    Key: BatchSortKey;
+    Label: string;
+    Numeric?: boolean;
+}
+
+const BATCH_COLUMNS: readonly BatchColumn[] = [
+    { Key: 'batch', Label: 'Batch' },
+    { Key: 'erp', Label: 'ERP' },
+    { Key: 'postingDate', Label: 'Posting date' },
+    { Key: 'company', Label: 'Company' },
+    { Key: 'status', Label: 'Status' },
+    { Key: 'entries', Label: 'Entries', Numeric: true },
+    { Key: 'amount', Label: 'Amount', Numeric: true },
+];
+
+/** `1 entry`, `3 entries`. */
+function countOf(count: number, one: string, many: string): string {
+    return `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
+}
+
 /**
  * Journal Entry Batches Workspace.
  *
- * Provides a dedicated phase & stage control center for ERP posting batches,
- * stage filtering, target system filtering, and batch creation.
+ * The app's one batch list: batches by posting-date range, status, company and ERP, each with the
+ * actions its status and the signed-in user allow, and the Build Batch dialog. The list rules live
+ * in `accounting-batches.model.ts`.
  */
 @Component({
     selector: 'mj-accounting-batches-page',
     standalone: true,
-    imports: [CommonModule, FormsModule, MJButtonDirective, MJDialogComponent, MJDialogActionsComponent, MJDropdownComponent, BatchActionDialogComponent, RetryConfirmDialogComponent, SendApprovedBatchesComponent],
+    imports: [CommonModule, FormsModule, SharedGenericModule, MJButtonDirective, MJDialogComponent, MJDialogActionsComponent, MJDropdownComponent, BatchActionDialogComponent, RetryConfirmDialogComponent, SendApprovedBatchesComponent, BuildBatchCandidatesComponent, EntryTypePickerComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="mja-batches-layout">
@@ -111,7 +173,7 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                         </div>
                         <div class="mja-titles">
                             <h1 class="mja-title">Journal Entry Batches</h1>
-                            <p class="mja-sub">Review and manage ERP posting batches, inspect consolidated GL movements, and dispatch to target systems.</p>
+                            <p class="mja-sub">Review, approve and dispatch journal entry batches to the ERP.</p>
                         </div>
                     </div>
 
@@ -128,15 +190,15 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                     </div>
                 </div>
 
-                <!-- Phase / Stage Tabs -->
+                <!-- Status tabs. Each count is of the batches the other filters leave. -->
                 <div class="mja-stage-tabs">
                     <button
                         type="button"
                         class="mja-stage-tab"
                         [class.mja-stage-tab--active]="SelectedStage === 'All'"
                         (click)="SetStage('All')">
-                        <span>All Batches</span>
-                        <span class="mja-tab-count">{{ Batches.length }}</span>
+                        <span>All</span>
+                        <span class="mja-tab-count">{{ MatchingCount }}</span>
                     </button>
                     @for (stage of Stages; track stage.Status) {
                         <button
@@ -156,81 +218,94 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                     <div class="mja-search-box">
                         <i class="fa-solid fa-magnifying-glass"></i>
                         <input
-                            type="text"
+                            type="search"
                             class="mja-search-input"
-                            placeholder="Search by batch № or reference…"
+                            placeholder="Search batch number or ERP reference"
+                            aria-label="Search batches"
                             [(ngModel)]="SearchTerm"
                             (ngModelChange)="OnFilterChange()" />
                     </div>
 
                     <div class="mja-filter-group">
                         <label class="mja-filter-label">
-                            <span>Target ERP</span>
-                            <select class="mja-select" [(ngModel)]="SelectedTarget" (ngModelChange)="OnFilterChange()">
-                                <option value="">All Systems</option>
-                                <option value="QuickBooks">QuickBooks</option>
-                                <option value="NetSuite">NetSuite</option>
-                                <option value="BusinessCentral">Business Central</option>
-                                <option value="Sage">Sage</option>
-                                <option value="Xero">Xero</option>
-                                <option value="Other">Other</option>
+                            <span>Posting date from</span>
+                            <input type="date" class="mja-select" [(ngModel)]="Range.From" (ngModelChange)="OnRangeChange()" aria-label="Posting date from" />
+                        </label>
+                        <label class="mja-filter-label">
+                            <span>to</span>
+                            <input type="date" class="mja-select" [(ngModel)]="Range.To" (ngModelChange)="OnRangeChange()" aria-label="Posting date to" />
+                        </label>
+                        <label class="mja-filter-label">
+                            <span>Company</span>
+                            <select class="mja-select" [(ngModel)]="SelectedCompanyID" (ngModelChange)="OnFilterChange()" aria-label="Company">
+                                <option value="">All companies</option>
+                                @for (company of ListCompanyOptions; track company.Value) {
+                                    <option [value]="company.Value">{{ company.Label }}</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="mja-filter-label">
+                            <span>ERP</span>
+                            <select class="mja-select" [(ngModel)]="SelectedTarget" (ngModelChange)="OnFilterChange()" aria-label="ERP">
+                                <option value="">All ERPs</option>
+                                @for (target of TargetOptions; track target) {
+                                    <option [value]="target">{{ TargetName(target) }}</option>
+                                }
                             </select>
                         </label>
 
-                        <button mjButton variant="flat" size="sm" type="button" (click)="ResetFilters()" title="Reset all filters">
-                            <i class="fa-solid fa-rotate-left"></i> Reset
+                        <button mjButton variant="flat" size="sm" type="button" (click)="ResetFilters()">
+                            <i class="fa-solid fa-rotate-left"></i> Reset filters
+                        </button>
+                        <button mjButton variant="flat" size="sm" type="button" [disabled]="FilteredBatches.length === 0" (click)="ExportBatches()"
+                                title="Download the listed batches as a CSV file">
+                            <i class="fa-solid fa-download"></i> Export
                         </button>
                     </div>
                 </div>
+                @if (HasDateRange) {
+                    <p class="mja-filter-note">Pending, approved and failed batches are always listed, regardless of posting date.</p>
+                }
             </header>
 
             <!-- Main Content Area -->
             <main class="mja-body-card">
-                @if (IsLoading) {
-                    <div class="mja-loading">
-                        <i class="fa-solid fa-spinner fa-spin"></i>
-                        <span>Loading batch lifecycle data…</span>
+                @if (LoadError) {
+                    <div class="mja-banner mja-banner--error mja-banner--inset" role="alert">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <span>The batches could not be loaded. {{ LoadError }}</span>
                     </div>
-                } @else if (FilteredBatches.length === 0) {
+                }
+                @if (IsLoading && Batches.length === 0) {
+                    <div class="mja-loading"><mj-loading text="Loading batches…" size="small"></mj-loading></div>
+                } @else if (FilteredBatches.length === 0 && !LoadError) {
                     <div class="mja-empty-hero">
                         <div class="mja-empty-icon">
                             <i class="fa-solid fa-layer-group"></i>
                         </div>
-                        <h3 class="mja-empty-title">
-                            @if (Batches.length === 0) {
-                                No Batches Created Yet
-                            } @else {
-                                No Batches Match Selected Filters
-                            }
-                        </h3>
-                        <p class="mja-empty-desc">
-                            @if (Batches.length === 0) {
-                                There are currently <strong>{{ PendingJECount }} Pending Journal Entries</strong> in the subledger ready to be consolidated and dispatched.
-                            } @else {
-                                Try adjusting your phase or search filters to view other batches in flight.
-                            }
-                        </p>
-                        @if (MayOperateBatches) {
+                        <h3 class="mja-empty-title">{{ EmptyTitle }}</h3>
+                        <p class="mja-empty-desc">{{ EmptyText }}</p>
+                        @if (MayOperateBatches && Batches.length === 0) {
                             <div class="mja-empty-actions">
                                 <button mjButton variant="primary" size="md" type="button" (click)="OpenBuildBatchModal()">
-                                    <i class="fa-solid fa-plus"></i> Build First Batch
+                                    <i class="fa-solid fa-plus"></i> Build Batch
                                 </button>
                             </div>
                         }
                     </div>
-                } @else {
+                } @else if (FilteredBatches.length > 0) {
                     <div class="mja-table-wrap">
-                        <table class="mja-table">
+                        <table class="mja-table" aria-label="Journal entry batches">
                             <thead>
                                 <tr>
-                                    <th>Batch №</th>
-                                    <th>Target System</th>
-                                    <th>Posting Date</th>
-                                    <th>Company</th>
-                                    <th>Phase / Status</th>
-                                    <th class="mja-th-right">Entries</th>
-                                    <th class="mja-th-right">Total Volume</th>
-                                    <th></th>
+                                    @for (column of BatchColumns; track column.Key) {
+                                        <th [class.mja-th-right]="column.Numeric" [attr.aria-sort]="SortState(column.Key)">
+                                            <button type="button" class="mja-sort" (click)="SortBy(column.Key)">
+                                                {{ column.Label }} <i [class]="SortIcon(column.Key)" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                    }
+                                    <th><span class="mja-sr">Actions</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -241,10 +316,10 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                                         </td>
                                         <td>
                                             <span class="mja-target-badge">
-                                                <i class="fa-solid fa-server"></i> {{ batch.TargetSystem }}
+                                                <i class="fa-solid fa-server"></i> {{ TargetName(batch.TargetSystem) }}
                                             </span>
                                         </td>
-                                        <td>{{ batch.PostingDate | date:'mediumDate':'UTC' }}</td>
+                                        <td>{{ FormatDay(batch.PostingDate) }}</td>
                                         <td>{{ batch.Company || '—' }}</td>
                                         <td>
                                             <span class="mja-status-pill" [attr.data-status]="batch.Status">
@@ -268,7 +343,7 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                                                     <button mjButton variant="primary" size="sm" type="button"
                                                             aria-label="Dispatch"
                                                             [disabled]="DispatchingBatchID === batch.ID"
-                                                            [title]="'Send this approved batch to ' + batch.TargetSystem + '.'"
+                                                            [title]="'Sends this approved batch to ' + ErpName(batch) + '.'"
                                                             (click)="OnDispatch(batch, $event)">
                                                         <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> <span class="mja-btn-label">Dispatch</span>
                                                     </button>
@@ -277,7 +352,7 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                                                     <button mjButton variant="primary" size="sm" type="button"
                                                             aria-label="Retry"
                                                             [disabled]="DispatchingBatchID === batch.ID"
-                                                            [title]="'Send this batch to ' + batch.TargetSystem + ' again. The ERP is checked first, so a batch it already holds is not posted twice.'"
+                                                            title="Sends this batch again. The ERP is checked first, so a batch it already holds is not posted twice."
                                                             (click)="OnDispatch(batch, $event)">
                                                         <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> <span class="mja-btn-label">Retry</span>
                                                     </button>
@@ -286,14 +361,14 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                                                     <button mjButton variant="success" size="sm" type="button"
                                                             aria-label="Approve"
                                                             [disabled]="DecidingBatchID === batch.ID"
-                                                            title="Approve this batch so it can be dispatched to the ERP."
+                                                            title="Approves this batch for dispatch to the ERP."
                                                             (click)="OnApprove(batch, $event)">
                                                         <i class="fa-solid fa-thumbs-up" aria-hidden="true"></i> <span class="mja-btn-label">Approve</span>
                                                     </button>
                                                     <button mjButton variant="danger" size="sm" type="button"
                                                             aria-label="Reject"
                                                             [disabled]="DecidingBatchID === batch.ID"
-                                                            title="Reject this batch. It is cancelled and its journal entries return to the next build."
+                                                            title="Rejects and cancels this batch. Its entries become available for a new batch."
                                                             (click)="OnReject(batch, $event)">
                                                         <i class="fa-solid fa-thumbs-down" aria-hidden="true"></i> <span class="mja-btn-label">Reject</span>
                                                     </button>
@@ -302,7 +377,7 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                                                     <button mjButton variant="secondary" size="sm" type="button"
                                                             aria-label="Archive"
                                                             [disabled]="ArchivingBatchID === batch.ID"
-                                                            title="Close this batch permanently without sending it to the ERP. Its journal entries stay locked to it."
+                                                            title="Closes this batch permanently without sending it. Its entries stay locked to it."
                                                             (click)="OnArchive(batch, $event)">
                                                         <i class="fa-solid fa-box-archive" aria-hidden="true"></i> <span class="mja-btn-label">Archive</span>
                                                     </button>
@@ -311,7 +386,7 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                                                     <button mjButton variant="secondary" size="sm" type="button"
                                                             aria-label="Cancel"
                                                             [disabled]="CancellingBatchID === batch.ID"
-                                                            title="Cancel this batch and return its journal entries to the next build."
+                                                            title="Cancels this batch. Its entries become available for a new batch."
                                                             (click)="OnCancel(batch, $event)">
                                                         <i class="fa-solid fa-ban" aria-hidden="true"></i> <span class="mja-btn-label">Cancel</span>
                                                     </button>
@@ -327,7 +402,7 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
             </main>
 
             <!-- Build Batch Modal Dialog -->
-            <mj-dialog [Visible]="BuildModalVisible" Title="Build Journal Entry Batch" [Width]="700" (Close)="CloseBuildBatchModal()">
+            <mj-dialog [Visible]="BuildModalVisible" Title="Build Journal Entry Batch" Width="min(1280px, 96vw)" (Close)="CloseBuildBatchModal()">
                 <div class="mja-modal-content">
                     @if (ModalErrorMessage) {
                         <div class="mja-banner mja-banner--error" role="alert">
@@ -340,7 +415,7 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                         <div class="mja-modal-field">
                             <label class="mja-modal-label">Company</label>
                             <mj-dropdown
-                                [Data]="CompanyOptions"
+                                [Data]="BuildCompanyOptions"
                                 TextField="Label"
                                 ValueField="Value"
                                 [ValuePrimitive]="true"
@@ -352,39 +427,77 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                         </div>
 
                         <div class="mja-modal-field">
-                            <label class="mja-modal-label">Target ERP</label>
+                            <label class="mja-modal-label">ERP</label>
                             <mj-dropdown
-                                [Data]="TargetOptions"
+                                [Data]="TargetChoices"
+                                TextField="Label"
+                                ValueField="Value"
                                 [ValuePrimitive]="true"
                                 [(ngModel)]="BuildTarget"
-                                (ngModelChange)="OnBuildPreviewFilterChange()"
-                                aria-label="Target ERP">
+                                aria-label="ERP">
                             </mj-dropdown>
                         </div>
 
                         <div class="mja-modal-field">
-                            <label class="mja-modal-label">Effective Date Cutoff</label>
-                            <input
-                                type="date"
-                                class="mj-input mja-modal-date-input"
-                                [(ngModel)]="BuildCutoffDate"
-                                (ngModelChange)="OnBuildPreviewFilterChange()"
-                                aria-label="Effective Date Cutoff" />
+                            <label class="mja-modal-label">Effective date from</label>
+                            <div class="mja-date-wrap">
+                                <input
+                                    type="date"
+                                    class="mj-input mja-modal-date-input"
+                                    [(ngModel)]="BuildStartDate"
+                                    (ngModelChange)="OnBuildPreviewFilterChange()"
+                                    aria-label="Effective date from" />
+                                @if (BuildStartDate) {
+                                    <button type="button" class="mja-date-clear" (click)="ClearBuildStartDate()" aria-label="Clear the effective date from" title="Clear this date">
+                                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                    </button>
+                                }
+                            </div>
+                            @if (!BuildStartDate) {
+                                <span class="mja-modal-hint" data-hint="from">Leave blank to include every earlier pending entry.</span>
+                            }
+                        </div>
+
+                        <div class="mja-modal-field">
+                            <label class="mja-modal-label">Effective date to</label>
+                            <div class="mja-date-wrap">
+                                <input
+                                    type="date"
+                                    class="mj-input mja-modal-date-input"
+                                    [(ngModel)]="BuildCutoffDate"
+                                    (ngModelChange)="OnBuildPreviewFilterChange()"
+                                    aria-label="Effective date to" />
+                                @if (BuildCutoffDate) {
+                                    <button type="button" class="mja-date-clear" (click)="ClearBuildCutoffDate()" aria-label="Clear the effective date to" title="Clear this date">
+                                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                    </button>
+                                }
+                            </div>
                             @if (!BuildCutoffDate) {
-                                <span class="mja-modal-hint">No cutoff — includes everything through the posting date.</span>
+                                <span class="mja-modal-hint" data-hint="to">Leave blank to include entries through the posting date.</span>
                             }
                         </div>
 
                         <!-- The journal date the ERP receives (golive #315); it also ends the pool. -->
                         <div class="mja-modal-field">
-                            <label class="mja-modal-label">Posting Date</label>
+                            <label class="mja-modal-label">Posting date</label>
                             <input
                                 type="date"
                                 class="mj-input mja-modal-date-input"
                                 [(ngModel)]="BuildPostingDate"
                                 (ngModelChange)="OnBuildPreviewFilterChange()"
-                                title="The journal date the ERP receives. Entries dated after it wait for a later batch."
-                                aria-label="Posting Date" />
+                                title="The journal date sent to the ERP. Entries dated later wait for a later batch."
+                                aria-label="Posting date" />
+                        </div>
+
+                        <!-- A ticked type is in the pool; the types offered are those with pending entries this batch could take. -->
+                        <div class="mja-modal-field">
+                            <label class="mja-modal-label">Entry types</label>
+                            <mja-entry-type-picker [Options]="OfferedTypes" [Disabled]="IsBuildingBatch"
+                                (Changed)="OnTypeToggle($event.Option, $event.Included)" (SetAll)="SetAllTypes($event)" />
+                            @if (LeftOutTypes && !TypesLoading) {
+                                <span class="mja-modal-hint" data-hint="types">{{ LeftOutTypes }}</span>
+                            }
                         </div>
                     </div>
 
@@ -399,144 +512,85 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                         </div>
                     }
 
-                    <div class="mja-modal-options">
-                        <label class="mja-modal-checkbox-label">
-                            <input type="checkbox" [(ngModel)]="ExcludeRevRec" (ngModelChange)="OnBuildPreviewFilterChange()" />
-                            <span><strong>Exclude subscription revenue recognition</strong> (defer Rev Rec until month-end)</span>
-                        </label>
-                    </div>
-
-                    <!-- Preview Statistics -->
-                    <div class="mja-modal-facts">
-                        <div class="mja-fact-item">
-                            <span class="mja-fact-lbl">Including</span>
-                            <strong class="mja-fact-val">{{ IncludedCount }} of {{ PreviewCandidateCount }} JEs</strong>
-                        </div>
-                        <div class="mja-fact-item" title="Every line of every ticked entry, before netting">
-                            <span class="mja-fact-lbl">Entry Totals</span>
-                            <strong class="mja-fact-val">Dr {{ PreviewGrossDebits | currency }}</strong>
-                            <strong class="mja-fact-val">Cr {{ PreviewGrossCredits | currency }}</strong>
-                        </div>
-                        <div class="mja-fact-item" title="The netted summary the batch will carry and post">
-                            <span class="mja-fact-lbl">Net to Post</span>
-                            <strong class="mja-fact-val">Dr {{ PreviewTotalDebits | currency }}</strong>
-                            <strong class="mja-fact-val">Cr {{ PreviewTotalCredits | currency }}</strong>
-                        </div>
-                        <div class="mja-fact-item">
-                            <span class="mja-fact-lbl">Date Range</span>
-                            <strong class="mja-fact-val">
-                                {{ FormatCoveredDay(PreviewCoveredStartDate) }} &rarr;
-                                {{ FormatCoveredDay(PreviewCoveredEndDate) }}
-                            </strong>
-                        </div>
-                    </div>
-
-                    <!-- Netting is why the two pairs differ: a booking's Cr Deferred Revenue and its
-                         recognition's Dr Deferred Revenue cancel inside the batch (golive #284). -->
-                    @if (NetsBelowGross) {
-                        <p class="mja-fact-note">
-                            Lines on the same account net against each other inside the batch, so Net to Post is
-                            less than Entry Totals. Net to Post is what the batch carries.
-                        </p>
-                    }
-
-                    <!-- Skipping an older entry while batching a newer one is ALLOWED, but it must
-                         be visible: the entries reach the ERP out of their own date order. -->
-                    @if (HasOutOfOrder) {
-                        <div class="mja-banner" role="status">
-                            <i class="fa-solid fa-triangle-exclamation"></i>
-                            <span>
-                                {{ PreviewOutOfOrderSkipCount }} excluded entr{{ PreviewOutOfOrderSkipCount === 1 ? 'y is' : 'ies are' }}
-                                older than an entry you included, so newer entries will batch ahead of
-                                {{ PreviewOutOfOrderSkipCount === 1 ? 'it' : 'them' }}. That is allowed — the excluded
-                                entries stay Pending for a later batch.
-                            </span>
-                        </div>
-                    }
-
-                    <!-- Held back by AccountingCompanyProfile.PostingStartDate: never in any batch, so say how many. -->
-                    @if (PreviewBeforePostingStartCount > 0) {
-                        <div class="mja-banner" role="status">
-                            <i class="fa-solid fa-calendar-xmark"></i>
-                            <span>
-                                {{ PreviewBeforePostingStartCount }} entr{{ PreviewBeforePostingStartCount === 1 ? 'y is' : 'ies are' }}
-                                dated before {{ PreviewBeforePostingStartCount === 1 ? 'its' : 'their' }} company's posting start date and held back.
-                                They stay Pending and are not in this batch.
-                            </span>
-                        </div>
-                    }
-
-                    <!-- golive #448: an entry dated after the posting date would reach the ERP before it happened, so it waits. -->
-                    @if (PreviewAfterPostingDateCount > 0) {
-                        <div class="mja-banner mja-banner-held-back" role="status">
-                            <i class="fa-solid fa-calendar-plus"></i>
-                            <span>
-                                {{ PreviewAfterPostingDateCount }} entr{{ PreviewAfterPostingDateCount === 1 ? 'y is' : 'ies are' }}
-                                dated after the posting date and held back. They stay Pending for a batch posted on or after their own date.
-                                <details>
-                                    <summary>Show {{ PreviewAfterPostingDateEntries.length < PreviewAfterPostingDateCount ? 'the oldest ' + PreviewAfterPostingDateEntries.length : (PreviewAfterPostingDateCount === 1 ? 'it' : 'them') }}</summary>
-                                    <ul class="mja-held-back-list">
-                                        @for (e of PreviewAfterPostingDateEntries; track e.ID) {
-                                            <li><b>{{ e.EntryNumber }}</b>@if (e.Description) { · {{ e.Description }} } — {{ e.Reason }}</li>
-                                        }
-                                    </ul>
-                                </details>
-                            </span>
-                        </div>
-                    }
-
-                    <!-- Candidate List -->
-                    @if (IsPreviewLoading) {
-                        <div class="mja-modal-loading">
-                            <i class="fa-solid fa-spinner fa-spin"></i>
-                            <span>Gathering candidate journal entries…</span>
-                        </div>
-                    } @else if (PreviewCandidateCount === 0) {
+                    @if (!BuildCompanyID) {
                         <div class="mja-modal-empty">
-                            <i class="fa-solid fa-inbox"></i>
-                            <p>No unbatched pending journal entries match the selected filters.</p>
+                            <i class="fa-solid fa-building"></i>
+                            <p>{{ NoBuildCompanies ? 'No company has pending entries.' : 'Choose a company to list its pending entries.' }}</p>
                         </div>
                     } @else {
-                        <div class="mja-modal-table-wrap">
-                            <table class="mja-table mja-modal-table">
-                                <thead>
-                                    <tr>
-                                        <th class="mja-th-check">
-                                            <input
-                                                type="checkbox"
-                                                [checked]="AllEntriesIncluded"
-                                                [disabled]="IsBuildingBatch"
-                                                (change)="SetAllEntriesIncluded(!AllEntriesIncluded)"
-                                                aria-label="Include every candidate" />
-                                        </th>
-                                        <th>Entry №</th>
-                                        <th>Date</th>
-                                        <th>Type</th>
-                                        <th>Description</th>
-                                        <th class="mja-th-right">Amount</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @for (e of PreviewEntries; track e.ID) {
-                                        <tr [class.mja-row--excluded]="IsExcluded(e.ID)">
-                                            <td class="mja-td-check">
-                                                <input
-                                                    type="checkbox"
-                                                    [checked]="!IsExcluded(e.ID)"
-                                                    [disabled]="IsBuildingBatch"
-                                                    (change)="ToggleEntry(e.ID)"
-                                                    [attr.aria-label]="'Include ' + e.EntryNumber" />
-                                            </td>
-                                            <td><strong>{{ e.EntryNumber }}</strong></td>
-                                            <td>{{ e.EffectiveDate | date:'mediumDate':'UTC' }}</td>
-                                            <td><span class="mja-type-tag">{{ e.EntryTypeCode }}</span></td>
-                                            <td class="mja-desc-cell">{{ e.Description || '—' }}</td>
-                                            <td class="mja-td-right">{{ e.Amount | currency }}</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
+                        <!-- Preview Statistics -->
+                        <div class="mja-modal-facts" [class.mja-modal-facts--busy]="IsPreviewLoading">
+                            <div class="mja-fact-item">
+                                <span class="mja-fact-lbl">Selected</span>
+                                <strong class="mja-fact-val">{{ IncludedCount }} of {{ PreviewCandidateCount }} {{ PreviewCandidateCount === 1 ? 'entry' : 'entries' }}</strong>
+                            </div>
+                            <div class="mja-fact-item" title="Every line of every selected entry, before netting.">
+                                <span class="mja-fact-lbl">Gross</span>
+                                <strong class="mja-fact-val">Dr {{ PreviewGrossDebits | currency }}</strong>
+                                <strong class="mja-fact-val">Cr {{ PreviewGrossCredits | currency }}</strong>
+                            </div>
+                            <div class="mja-fact-item" title="The summary entry this batch posts.">
+                                <span class="mja-fact-lbl">Net to post</span>
+                                <strong class="mja-fact-val">Dr {{ PreviewTotalDebits | currency }}</strong>
+                                <strong class="mja-fact-val">Cr {{ PreviewTotalCredits | currency }}</strong>
+                            </div>
+                            <div class="mja-fact-item">
+                                <span class="mja-fact-lbl">Effective dates</span>
+                                <strong class="mja-fact-val">{{ CoveredDatesLabel }}</strong>
+                            </div>
                         </div>
+
+                        <!-- Netting is why the two pairs differ: a booking's Cr Deferred Revenue and its
+                             recognition's Dr Deferred Revenue cancel inside the batch (golive #284). -->
+                        @if (NetsBelowGross) {
+                            <p class="mja-fact-note">
+                                Debits and credits to the same account and dimensions offset each other, so the batch posts the net amount.
+                            </p>
+                        }
+
+                        <!-- Held back by AccountingCompanyProfile.PostingStartDate: never in any batch, so say how many. -->
+                        @if (PreviewBeforePostingStartCount > 0) {
+                            <div class="mja-banner mja-banner--notice" role="status">
+                                <i class="fa-solid fa-calendar-xmark"></i>
+                                <span>{{ BeforePostingStartNotice }}</span>
+                            </div>
+                        }
+
+                        <!-- golive #448: an entry dated after the posting date would reach the ERP before it happened, so it waits. -->
+                        @if (PreviewAfterPostingDateCount > 0) {
+                            <div class="mja-banner mja-banner--notice mja-banner-held-back" role="status">
+                                <i class="fa-solid fa-calendar-plus"></i>
+                                <span>
+                                    {{ AfterPostingDateNotice }}
+                                    <details>
+                                        <summary>Show {{ PreviewAfterPostingDateEntries.length < PreviewAfterPostingDateCount ? 'the oldest ' + PreviewAfterPostingDateEntries.length : (PreviewAfterPostingDateCount === 1 ? 'it' : 'them') }}</summary>
+                                        <ul class="mja-held-back-list">
+                                            @for (e of PreviewAfterPostingDateEntries; track e.ID) {
+                                                <li><b>{{ e.EntryNumber }}</b>@if (e.Description) { · {{ e.Description }} } — {{ e.Reason }}</li>
+                                            }
+                                        </ul>
+                                    </details>
+                                </span>
+                            </div>
+                        }
+
+                        <!-- Candidate List. It stays up while a tick re-totals, so open rows and the sort are kept. -->
+                        @if (IsPreviewLoading && PreviewCandidateCount === 0) {
+                            <div class="mja-modal-loading"><mj-loading text="Loading pending entries…" size="small"></mj-loading></div>
+                        } @else if (PreviewCandidateCount === 0) {
+                            <div class="mja-modal-empty">
+                                <i class="fa-solid fa-inbox"></i>
+                                <p>No pending entries match these filters.</p>
+                            </div>
+                        } @else {
+                            <mja-build-batch-candidates
+                                [Entries]="PreviewEntries"
+                                [Selection]="Selection"
+                                [TypeOptions]="TypeOptions"
+                                [Disabled]="IsBuildingBatch"
+                                (Toggle)="ToggleEntry($event)"
+                                (ToggleAll)="SetAllEntriesIncluded($event)" />
+                        }
                     }
                 </div>
 
@@ -550,10 +604,10 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
                         size="sm"
                         type="button"
                         [disabled]="!CanBuild"
-                        [title]="BuildBlockedReason || 'Build a batch from the ticked entries'"
+                        [title]="BuildBlockedReason || 'Builds a batch from the selected entries.'"
                         (click)="ExecuteBuildBatch()">
                         @if (IsBuildingBatch) {
-                            <i class="fa-solid fa-spinner fa-spin"></i> Building Batch…
+                            <i class="fa-solid fa-spinner fa-spin"></i> Building batch…
                         } @else {
                             <i class="fa-solid fa-layer-group"></i> Build Batch ({{ IncludedCount }})
                         }
@@ -645,6 +699,16 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
             opacity: 0.7;
         }
         .mja-banner-close:hover { opacity: 1; }
+        /* A notice inside the dialog: allowed, but the operator should read it. */
+        .mja-banner--notice {
+            background: color-mix(in srgb, var(--mj-status-warning) 10%, var(--mj-bg-surface));
+            border: 1px solid color-mix(in srgb, var(--mj-status-warning) 40%, transparent);
+            color: var(--mj-text-primary);
+            font-weight: 400;
+        }
+        .mja-banner--inset {
+            margin: 12px 16px 0;
+        }
 
         /* 1. Header Card */
         .mja-head-card {
@@ -821,7 +885,43 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
             display: flex;
             align-items: center;
             gap: 12px;
+            flex-wrap: wrap;
         }
+
+        .mja-filter-note {
+            margin: 0;
+            font-size: 12px;
+            color: var(--mj-text-muted, #64748b);
+        }
+
+        /* Read by a screen reader, not shown. */
+        .mja-sr {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+
+        /* A column header that sorts: the header's own text, as a button. */
+        .mja-sort {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0;
+            border: none;
+            background: transparent;
+            font: inherit;
+            color: inherit;
+            cursor: pointer;
+        }
+        .mja-sort:hover { color: var(--mj-text-primary, #0f172a); }
+        .mja-sort:focus-visible {
+            outline: 2px solid var(--mj-brand-primary);
+            outline-offset: 2px;
+        }
+        .mja-sort i { font-size: 11px; }
 
         .mja-filter-label {
             display: inline-flex;
@@ -1051,9 +1151,33 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
         }
         .mja-modal-controls {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
             gap: 16px;
             align-items: start;
+        }
+        /* An optional date with its own clear button: a native date box offers none outside its picker. */
+        .mja-date-wrap {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .mja-date-clear {
+            flex: none;
+            width: 28px;
+            height: 28px;
+            border: none;
+            border-radius: var(--mj-radius-sm, 6px);
+            background: transparent;
+            color: var(--mj-text-muted);
+            cursor: pointer;
+        }
+        .mja-date-clear:hover {
+            background: var(--mj-bg-surface-hover);
+            color: var(--mj-text-primary);
+        }
+        .mja-date-clear:focus-visible {
+            outline: 2px solid var(--mj-brand-primary);
+            outline-offset: 1px;
         }
         .mja-modal-field {
             display: flex;
@@ -1063,7 +1187,7 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
         }
         .mja-modal-hint {
             font-size: 12px;
-            color: var(--mj-status-warning);
+            color: var(--mj-text-muted);
         }
         .mja-modal-posting-warning {
             display: flex;
@@ -1099,12 +1223,6 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
         .mj-input:focus, .mja-modal-date-input:focus {
             border-color: var(--mj-brand-primary);
         }
-        .mja-modal-options {
-            padding: 10px 14px;
-            background: var(--mj-bg-surface-sunken);
-            border: 1px solid var(--mj-border-default);
-            border-radius: var(--mj-radius-sm, 6px);
-        }
         .mja-modal-checkbox-label {
             display: inline-flex;
             align-items: center;
@@ -1119,6 +1237,10 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
             width: 16px;
             height: 16px;
             cursor: pointer;
+        }
+        /* The totals of a selection still being re-totalled. */
+        .mja-modal-facts--busy .mja-fact-val {
+            opacity: 0.5;
         }
         .mja-modal-facts {
             display: grid;
@@ -1151,57 +1273,9 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
             font-size: 12px;
             color: var(--mj-text-muted);
         }
-        .mja-modal-table-wrap {
-            max-height: 240px;
-            overflow-y: auto;
-            border: 1px solid var(--mj-border-default);
-            border-radius: var(--mj-radius-md, 8px);
-            background: var(--mj-bg-surface);
-        }
-        .mja-modal-table thead th {
-            background: var(--mj-bg-surface-sunken);
-            color: var(--mj-text-secondary);
-            border-bottom: 1px solid var(--mj-border-default);
-        }
-        .mja-modal-table tbody tr {
-            border-bottom: 1px solid var(--mj-border-subtle);
-        }
-        .mja-modal-table tbody tr:hover {
-            background: var(--mj-bg-surface-hover);
-        }
-        .mja-modal-table tbody td {
-            color: var(--mj-text-primary);
-        }
-        .mja-th-check, .mja-td-check {
-            width: 32px;
-            text-align: center;
-            padding-right: 0;
-        }
-        /* An excluded row stays legible and re-tickable — dimmed, never hidden. */
-        .mja-modal-table tbody tr.mja-row--excluded td:not(.mja-td-check) {
-            opacity: 0.45;
-            text-decoration: line-through;
-        }
         .mja-modal-blocked {
             margin-right: auto;
             font-size: 12px;
-            color: var(--mj-text-muted);
-        }
-        .mja-type-tag {
-            display: inline-block;
-            padding: 2px 7px;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: 600;
-            background: var(--mj-bg-surface-sunken);
-            color: var(--mj-text-secondary);
-            border: 1px solid var(--mj-border-subtle);
-        }
-        .mja-desc-cell {
-            max-width: 220px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
             color: var(--mj-text-muted);
         }
         .mja-modal-loading, .mja-modal-empty {
@@ -1227,9 +1301,23 @@ export class AccountingBatchesPageComponent implements OnInit {
     public SelectedStage = 'All';
     public SearchTerm = '';
     public SelectedTarget = '';
+    public SelectedCompanyID = '';
     public PendingJECount = 0;
+    /** Why the last read of the list failed, or null. */
+    public LoadError: string | null = null;
+    /** The posting dates the list was asked for. Batches still needing action are listed whatever it says. */
+    public Range: BatchDateRange = { From: '', To: '' };
+    /** A column sort, or null for the order read: newest posting date first. */
+    public Sort: TableSort<BatchSortKey> | null = null;
+    /** How many batches the company, ERP and search leave, before the status tab: the All tab's count. */
+    public MatchingCount = 0;
+    public readonly BatchColumns = BATCH_COLUMNS;
+    /** Numbers each read of the list. Only the latest one's answer is applied. */
+    private loadToken = 0;
 
     public TargetOptions: string[] = ['BusinessCentral', 'QuickBooks', 'NetSuite', 'Sage', 'Xero', 'Other'];
+    /** The same systems by display name, for the Build dialog's dropdown. */
+    public readonly TargetChoices = this.TargetOptions.map((target) => ({ Label: TargetSystemName(target), Value: target }));
 
     public Stages: StageCount[] = [
         { Status: 'Pending', Count: 0, Color: '#d97706', Icon: 'fa-solid fa-clock' },
@@ -1246,12 +1334,28 @@ export class AccountingBatchesPageComponent implements OnInit {
     public IsPreviewLoading = false;
     public IsBuildingBatch = false;
     public CompanyOptions: { Label: string; Value: string }[] = [];
+    /** The Build dialog's company choices: the companies with pending entries, counted when the dialog opens. */
+    public BuildCompanyOptions: { Label: string; Value: string }[] = [];
+    /** True once the dialog's companies have been counted and none has a pending entry. */
+    public NoBuildCompanies = false;
     public BuildCompanyID = '';
     public BuildTarget = 'BusinessCentral';
+    /** The oldest effective date to include (`YYYY-MM-DD`), or blank for no start. */
+    public BuildStartDate = '';
+    /** The newest effective date to include (`YYYY-MM-DD`), or blank to run through the posting date. */
     public BuildCutoffDate = '';
     /** The batch's posting date (`YYYY-MM-DD`) — the journal date the ERP receives (golive #315). */
     public BuildPostingDate = '';
-    public ExcludeRevRec = true;
+    /** One choice per entry type; a type not ticked is left out of the pool. Revenue recognition and opening balances start unticked. */
+    public TypeOptions: EntryTypeOption[] = EntryTypeOptions([{ Code: REVENUE_RECOGNITION_TYPE }]);
+    private typeOptionsLoaded = false;
+    /** The types the dropdown offers: those with pending entries of the chosen company that this batch could take. None until a company is chosen. */
+    public OfferedTypes: EntryTypeOption[] = [];
+    /** The codes of the types the chosen company has pending entries of; null until counted, or when they cannot be. */
+    private pendingTypeCodes: ReadonlySet<string> | null = null;
+    private pendingTypesSeq = 0;
+    /** True while a new company's types are being counted: the line under the dropdown waits for them. */
+    public TypesLoading = false;
     public ModalErrorMessage: string | null = null;
 
     public ActionMessage: string | null = null;
@@ -1267,8 +1371,8 @@ export class AccountingBatchesPageComponent implements OnInit {
     public PreviewCoveredStartDate: string | null = null;
     public PreviewCoveredEndDate: string | null = null;
     /**
-     * How many unticked entries are older than the newest ticked one — the entries newer ones
-     * would batch ahead of. Computed SERVER-side by the same code the build runs, so the warning cannot drift.
+     * How many unticked entries are older than the newest ticked one, as the server counts them.
+     * Leaving an older entry for a later batch is allowed and no longer warned about; the count is kept with the preview.
      */
     public PreviewOutOfOrderSkipCount = 0;
     /** Entries dated before their company's posting start date: held back, and left Pending, by every build. */
@@ -1346,7 +1450,7 @@ export class AccountingBatchesPageComponent implements OnInit {
             const res = await this.dispatchClient.RecordDecision(batch.ID, 'Approved');
             this.ActionMessageIsError = !res.Success;
             this.ActionMessage = res.Success
-                ? `Approved batch ${batch.JournalEntryBatchNumber}. It can now be dispatched to ${batch.TargetSystem}.`
+                ? `Approved batch ${batch.JournalEntryBatchNumber}. It can now be dispatched to ${this.ErpName(batch)}.`
                 : (res.ErrorMessage ?? `Your approval of batch ${batch.JournalEntryBatchNumber} was not recorded. Try again.`);
             await this.LoadBatches();
         } finally {
@@ -1399,9 +1503,9 @@ export class AccountingBatchesPageComponent implements OnInit {
             this.ActionMessageIsError = !(res.Success && res.Status === 'Posted');
             if (res.Success && res.Status === 'Posted') {
                 const ref = res.ExternalJournalEntryBatchRef ? ` (ref ${res.ExternalJournalEntryBatchRef})` : '';
-                this.ActionMessage = `Dispatched batch ${batch.JournalEntryBatchNumber} to ${batch.TargetSystem}: Posted${ref}.`;
+                this.ActionMessage = `Dispatched batch ${batch.JournalEntryBatchNumber} to ${this.ErpName(batch)}. Posted${ref}.`;
             } else if (res.Success) {
-                this.ActionMessage = `Batch ${batch.JournalEntryBatchNumber} did not post; it is ${res.Status ?? 'unknown'}. Open the batch for the ERP's error, then retry it.`;
+                this.ActionMessage = `Batch ${batch.JournalEntryBatchNumber} did not post. Status: ${res.Status ?? 'unknown'}. Open the batch for the ERP's message, then retry.`;
             } else {
                 this.ActionMessage = res.ErrorMessage ?? `Batch ${batch.JournalEntryBatchNumber} was not sent to the ERP. Try again.`;
             }
@@ -1533,7 +1637,7 @@ export class AccountingBatchesPageComponent implements OnInit {
         const res = await this.dispatchClient.RecordDecision(batch.ID, 'Rejected', reason);
         this.ActionMessageIsError = !res.Success;
         this.ActionMessage = res.Success
-            ? `Rejected batch ${batch.JournalEntryBatchNumber}. It is cancelled, and its journal entries return to the next build.`
+            ? `Rejected batch ${batch.JournalEntryBatchNumber}. Its entries are available for a new batch.`
             : (res.ErrorMessage ?? `Your rejection of batch ${batch.JournalEntryBatchNumber} was not recorded. Try again.`);
         return false;
     }
@@ -1543,7 +1647,7 @@ export class AccountingBatchesPageComponent implements OnInit {
         const res = await this.dispatchClient.ArchiveBatch(batch.ID, reason);
         this.ActionMessageIsError = !res.Success;
         this.ActionMessage = res.Success
-            ? `Archived batch ${batch.JournalEntryBatchNumber} — no ERP call; its journal entries stay locked to it.`
+            ? `Archived batch ${batch.JournalEntryBatchNumber}. Nothing was sent to the ERP; its entries stay locked to it.`
             : (res.ErrorMessage ?? `Batch ${batch.JournalEntryBatchNumber} was not archived. Try again.`);
         return false;
     }
@@ -1557,7 +1661,7 @@ export class AccountingBatchesPageComponent implements OnInit {
         }
         this.ActionMessageIsError = !res.Success;
         this.ActionMessage = res.Success
-            ? `Cancelled batch ${batch.JournalEntryBatchNumber} — its journal entries return to the next build.`
+            ? `Cancelled batch ${batch.JournalEntryBatchNumber}. Its entries are available for a new batch.`
             : (res.ErrorMessage ?? `Batch ${batch.JournalEntryBatchNumber} was not cancelled. Try again.`);
         return false;
     }
@@ -1567,64 +1671,82 @@ export class AccountingBatchesPageComponent implements OnInit {
     }
 
     ngOnInit(): void {
-        this.LoadBatches();
+        this.Range = DefaultBatchRange(this.businessToday());
+        void this.LoadBatches();
     }
 
+    /** Today's business day, or blank when the business zone cannot be read: the list then has no default range. */
+    private businessToday(): string {
+        try {
+            return BusinessTimeZoneEngine.Instance.Today();
+        } catch {
+            return '';
+        }
+    }
+
+    /**
+     * Reads the list for the posting-date range, with the companies and entry types the screen
+     * offers. A failed read keeps the batches already listed and says so above them.
+     */
     public async LoadBatches(): Promise<void> {
+        const token = ++this.loadToken;
         this.IsLoading = true;
         this.cdr.markForCheck();
-
         try {
             const provider = Metadata.Provider;
-            const user = provider?.CurrentUser;
-            const rv = RunView.FromMetadataProvider(provider);
-            const [[batchRes, jeRes], profiles] = await Promise.all([
-                rv.RunViews(
-                    [
-                        {
-                            EntityName: BATCH_ENTITY,
-                            OrderBy: 'PostingDate DESC, JournalEntryBatchNumber DESC',
-                            ResultType: 'simple',
-                            MaxRows: 500,
-                        },
-                        {
-                            EntityName: JE_ENTITY,
-                            ExtraFilter: "Status = 'Pending'",
-                            Fields: ['ID'],
-                            ResultType: 'simple',
-                            MaxRows: 1,
-                        },
-                    ],
-                    user,
-                ),
-                AccountingEngineBase.Instance.Config(false, user, provider)
-                    .then(() =>
-                        [...AccountingEngineBase.Instance.CompanyProfiles]
-                            .sort((a, b) => (a.Name ?? '').localeCompare(b.Name ?? ''))
-                            .map((p): CompanyProfileRow => ({
-                                ID: p.ID,
-                                Name: p.Name,
-                                ApprovalCFOUserID: p.ApprovalCFOUserID,
-                            })),
-                    )
-                    .catch((): CompanyProfileRow[] => []),
-            ]);
+            const [read, profiles] = await Promise.all([this.readBatches(provider), this.readCompanyProfiles(provider)]);
+            if (token !== this.loadToken) return;
             this.applyCompanyProfiles(profiles);
-
-            if (batchRes?.Success && batchRes.Results) {
-                this.Batches = batchRes.Results as BatchItem[];
-                this.computeStageCounts();
-                this.applyFilters();
+            this.loadTypeOptions();
+            this.LoadError = read.Error;
+            if (!read.Error) {
+                this.Batches = read.Rows;
+                this.PendingJECount = read.PendingEntries;
             }
-
-            if (jeRes?.Success) {
-                this.PendingJECount = jeRes.TotalRowCount ?? 0;
-            }
-        } catch {
-            // ignore
+            this.applyFilters();
+        } catch (e) {
+            if (token === this.loadToken) this.LoadError = e instanceof Error ? e.message : String(e);
         } finally {
-            this.IsLoading = false;
-            this.cdr.markForCheck();
+            if (token === this.loadToken) {
+                this.IsLoading = false;
+                this.cdr.markForCheck();
+            }
+        }
+    }
+
+    /**
+     * Every batch the range asks for, with the count of pending entries, in one batched call. A
+     * range holding more batches than one call returns is continued by offset in a second call,
+     * so the list is never cut short.
+     */
+    private async readBatches(provider: IMetadataProvider): Promise<{ Rows: BatchItem[]; PendingEntries: number; Error: string | null }> {
+        const user = provider?.CurrentUser;
+        const rv = RunView.FromMetadataProvider(provider);
+        const batchRead: RunViewParams = {
+            EntityName: BATCH_ENTITY,
+            ExtraFilter: BatchListFilter(this.Range),
+            Fields: BATCH_FIELDS,
+            OrderBy: 'PostingDate DESC, JournalEntryBatchNumber DESC, ID DESC',
+            ResultType: 'simple',
+            MaxRows: BATCH_FORM_READ_LIMIT,
+        };
+        const pendingRead: RunViewParams = { EntityName: JE_ENTITY, ExtraFilter: "Status = 'Pending'", Fields: ['ID'], ResultType: 'simple', MaxRows: 1 };
+        const [first, pending] = await rv.RunViews<BatchItem>([batchRead, pendingRead], user);
+        if (!first) return { Rows: [], PendingEntries: 0, Error: 'The batch list did not answer. Try again.' };
+        const pages = first.Success ? RemainingPages([first]) : [];
+        const rest = pages.length > 0 ? await rv.RunViews<BatchItem>(pages.map((page) => ({ ...batchRead, StartRow: page.StartRow })), user) : [];
+        return { ...CollectPages([first], rest, 'batches'), PendingEntries: pending?.Success ? (pending.TotalRowCount ?? 0) : 0 };
+    }
+
+    /** The company profiles from the accounting engine's cache, by name; none when they cannot be read. */
+    private async readCompanyProfiles(provider: IMetadataProvider): Promise<CompanyProfileRow[]> {
+        try {
+            await AccountingEngineBase.Instance.Config(false, provider?.CurrentUser, provider);
+            return [...AccountingEngineBase.Instance.CompanyProfiles]
+                .sort((a, b) => (a.Name ?? '').localeCompare(b.Name ?? ''))
+                .map((p): CompanyProfileRow => ({ ID: p.ID, Name: p.Name, ApprovalCFOUserID: p.ApprovalCFOUserID }));
+        } catch {
+            return [];
         }
     }
 
@@ -1636,19 +1758,52 @@ export class AccountingBatchesPageComponent implements OnInit {
         }
         this.companyApprovers = approvers;
         this.CompanyOptions = profiles.map(p => ({ Label: p.Name?.trim() || p.ID, Value: p.ID }));
-        if (this.CompanyOptions.length === 1 && !this.BuildCompanyID) {
-            this.BuildCompanyID = this.CompanyOptions[0].Value;
-        }
     }
 
-    private computeStageCounts(): void {
-        const counts: Record<string, number> = {};
-        for (const b of this.Batches) {
-            counts[b.Status] = (counts[b.Status] || 0) + 1;
-        }
+    /**
+     * The Build dialog's companies: those with a pending entry, one count per company in one batched
+     * call. A company chosen earlier that has none left is dropped, and a lone company is chosen.
+     * When the entries cannot be counted, every company is offered.
+     */
+    private async loadBuildCompanies(): Promise<void> {
+        // The dialog can open before the list's first read has brought the companies.
+        if (this.CompanyOptions.length === 0) this.applyCompanyProfiles(await this.readCompanyProfiles(Metadata.Provider));
+        const withEntries = await this.companiesWithPendingEntries().catch(() => null);
+        this.BuildCompanyOptions = withEntries ?? this.CompanyOptions;
+        this.NoBuildCompanies = withEntries !== null && withEntries.length === 0;
+        if (!this.BuildCompanyOptions.some((company) => company.Value === this.BuildCompanyID)) this.BuildCompanyID = '';
+        if (!this.BuildCompanyID && this.BuildCompanyOptions.length === 1) this.BuildCompanyID = this.BuildCompanyOptions[0].Value;
+        this.offerTypes();
+    }
 
-        for (const s of this.Stages) {
-            s.Count = counts[s.Status] || 0;
+    /** The companies on file that have a pending entry, or null when that cannot be counted. */
+    private async companiesWithPendingEntries(): Promise<{ Label: string; Value: string }[] | null> {
+        const companies = this.CompanyOptions;
+        if (companies.length === 0 || !AllUuids(companies.map((company) => company.Value))) return null;
+        const provider = Metadata.Provider;
+        const reads: RunViewParams[] = companies.map((company) => ({
+            EntityName: JE_ENTITY, ExtraFilter: `Status='Pending' AND CompanyID='${company.Value}'`, Fields: ['ID'], ResultType: 'simple', MaxRows: 1,
+        }));
+        const counts = await RunView.FromMetadataProvider(provider).RunViews(reads, provider?.CurrentUser);
+        if (counts.length !== companies.length || counts.some((count) => !count.Success)) return null;
+        return companies.filter((_, index) => (counts[index].TotalRowCount ?? 0) > 0);
+    }
+
+    /**
+     * The Build dialog's entry types, from the engine's cache: every active type but the batch's own
+     * summary type. Set once, so a reload of the list keeps what the operator ticked. A user who may
+     * not read the types keeps the one choice the dialog starts with, revenue recognition.
+     */
+    private loadTypeOptions(): void {
+        if (this.typeOptionsLoaded) return;
+        try {
+            const types = AccountingEngineBase.Instance.JournalEntryTypes.filter((type) => type.IsActive && !type.IsJournalEntryBatchSummary);
+            if (types.length === 0) return;
+            this.TypeOptions = EntryTypeOptions(types);
+            this.typeOptionsLoaded = true;
+            this.offerTypes();
+        } catch {
+            // The engine has not loaded the types: the starting choice stands.
         }
     }
 
@@ -1661,31 +1816,92 @@ export class AccountingBatchesPageComponent implements OnInit {
         this.applyFilters();
     }
 
+    /** A new posting-date range is a new read: the list holds only the range it was asked for. */
+    public OnRangeChange(): void {
+        void this.LoadBatches();
+    }
+
+    public get HasDateRange(): boolean {
+        return IsCalendarDay(this.Range.From) || IsCalendarDay(this.Range.To);
+    }
+
+    /** Back to the screen's opening state: every status, company and ERP, the last 90 days, the order read. */
     public ResetFilters(): void {
+        const opening = DefaultBatchRange(this.businessToday());
+        const rangeChanged = opening.From !== this.Range.From || opening.To !== this.Range.To;
         this.SelectedStage = 'All';
         this.SearchTerm = '';
         this.SelectedTarget = '';
+        this.SelectedCompanyID = '';
+        this.Sort = null;
+        this.Range = opening;
+        if (rangeChanged) void this.LoadBatches();
+        else this.applyFilters();
+    }
+
+    /** The batches on screen: those the company, ERP and search leave, then the status tab, in the chosen order. */
+    private applyFilters(): void {
+        const matching = BatchesMatching(this.Batches, { CompanyID: this.SelectedCompanyID, TargetSystem: this.SelectedTarget, Search: this.SearchTerm });
+        const counts = CountByStatus(matching);
+        for (const stage of this.Stages) stage.Count = counts.get(stage.Status) ?? 0;
+        this.MatchingCount = matching.length;
+        const staged = this.SelectedStage === 'All' ? matching : matching.filter((batch) => batch.Status === this.SelectedStage);
+        this.FilteredBatches = SortBatches(staged, this.Sort);
+        this.cdr.markForCheck();
+    }
+
+    public SortBy(key: BatchSortKey): void {
+        this.Sort = NextSort(this.Sort, key);
         this.applyFilters();
     }
 
-    private applyFilters(): void {
-        const term = this.SearchTerm.trim().toLowerCase();
-        this.FilteredBatches = this.Batches.filter((b) => {
-            if (this.SelectedStage !== 'All' && b.Status !== this.SelectedStage) {
-                return false;
-            }
-            if (this.SelectedTarget && b.TargetSystem !== this.SelectedTarget) {
-                return false;
-            }
-            if (term) {
-                const matchNum = b.JournalEntryBatchNumber?.toLowerCase().includes(term);
-                const matchRef = b.ExternalJournalEntryBatchRef?.toLowerCase().includes(term);
-                const matchCo = b.Company?.toLowerCase().includes(term);
-                if (!matchNum && !matchRef && !matchCo) return false;
-            }
-            return true;
-        });
-        this.cdr.markForCheck();
+    public SortState(key: BatchSortKey): 'ascending' | 'descending' | 'none' {
+        return AriaSort(this.Sort, key);
+    }
+
+    public SortIcon(key: BatchSortKey): string {
+        return SortIconClass(AriaSort(this.Sort, key));
+    }
+
+    /** The batches listed, in the order on screen, as a CSV file. */
+    public ExportBatches(): void {
+        DownloadCsvFile('journal-entry-batches.csv', BatchesCsv(this.FilteredBatches));
+    }
+
+    /** The company filter's choices: the companies on file, or those of the batches listed when they cannot be read. */
+    public get ListCompanyOptions(): { Label: string; Value: string }[] {
+        if (this.CompanyOptions.length > 0) return this.CompanyOptions;
+        const byId = new Map<string, string>();
+        for (const batch of this.Batches) {
+            if (batch.CompanyID) byId.set(batch.CompanyID, batch.Company || batch.CompanyID);
+        }
+        return [...byId].map(([Value, Label]) => ({ Label, Value })).sort((a, b) => a.Label.localeCompare(b.Label));
+    }
+
+    public get EmptyTitle(): string {
+        if (this.Batches.length > 0) return 'No batches match these filters';
+        return this.HasDateRange ? 'No batches in this date range' : 'No batches yet';
+    }
+
+    public get EmptyText(): string {
+        if (this.Batches.length > 0) return 'Change the date range, company, status or search.';
+        const ready = `${countOf(this.PendingJECount, 'pending journal entry is', 'pending journal entries are')} ready to batch.`;
+        return this.HasDateRange ? `Change the posting dates to see older batches. ${ready}` : ready;
+    }
+
+    /** A calendar day as mm/dd/yyyy: the stored day, never the browser's. */
+    public FormatDay(value: Date | string | null | undefined): string {
+        return formatJournalDate(value, BATCH_DAY_FORMAT);
+    }
+
+    /** An ERP's display name for a column or a choice: "Business Central". */
+    public TargetName(targetSystem: string | null | undefined): string {
+        return TargetSystemName(targetSystem);
+    }
+
+    /** A batch's ERP inside a sentence: its name, or "the ERP" for a system with none. */
+    public ErpName(batch: Pick<BatchItem, 'TargetSystem'>): string {
+        return TargetSystemLabel(batch.TargetSystem);
     }
 
     public OpenBatchRecord(id: string): void {
@@ -1746,10 +1962,6 @@ export class AccountingBatchesPageComponent implements OnInit {
         return this.PreviewGrossDebits - this.PreviewTotalDebits > 0.005;
     }
 
-    public get HasOutOfOrder(): boolean {
-        return this.PreviewOutOfOrderSkipCount > 0;
-    }
-
     /** Today's business day. */
     public get Today(): string {
         return BusinessTimeZoneEngine.Instance.Today();
@@ -1794,15 +2006,22 @@ export class AccountingBatchesPageComponent implements OnInit {
     public get BuildBlockedReason(): string | null {
         // The preview re-queries on every change and its pool ends at the posting date, so no ticked
         // entry can postdate it; the server refuses that case regardless.
-        if (!this.MayOperateBatches) return 'Building a journal entry batch requires the Finance role.';
-        if (!this.BuildCompanyID.trim()) return 'Choose a company.';
+        if (!this.MayOperateBatches) return 'Building a batch requires the Finance role.';
+        if (!this.BuildCompanyID.trim()) return this.NoBuildCompanies ? 'No company has pending entries.' : 'Choose a company.';
         if (!IsCalendarDay(this.BuildPostingDate)) return 'Choose a posting date.';
         if (this.ClosedBooksProblem) return this.ClosedBooksProblem;
         if (this.PostingDateWarning && !this.PostingDateConfirmed) return `Confirm posting this batch in ${this.PostingMonth}.`;
-        if (this.PreviewCandidateCount === 0) return 'Nothing matches these criteria.';
-        if (this.IncludedCount === 0) return 'Every entry is excluded — nothing to build.';
-        if (!this.IsBalanced) return 'The selected entries do not balance: total debits must equal total credits. Include or exclude entries until they match.';
+        if (this.EffectiveRangeProblem) return this.EffectiveRangeProblem;
+        if (this.PreviewCandidateCount === 0) return 'No pending entries match these filters.';
+        if (this.IncludedCount === 0) return 'Select at least one entry.';
+        if (!this.IsBalanced) return 'The selected entries do not balance. Select or clear entries until debits equal credits.';
         return null;
+    }
+
+    /** Why the effective dates cannot match anything: the range ends before it starts. Otherwise null. */
+    public get EffectiveRangeProblem(): string | null {
+        const reversed = IsCalendarDay(this.BuildStartDate) && IsCalendarDay(this.BuildCutoffDate) && this.BuildStartDate > this.BuildCutoffDate;
+        return reversed ? 'The effective date range ends before it starts.' : null;
     }
 
     public get CanBuild(): boolean {
@@ -1816,16 +2035,16 @@ export class AccountingBatchesPageComponent implements OnInit {
         this.Selection = ALL_ENTRIES;
         this.ModalErrorMessage = null;
         this.confirmedPostingDate = null;
-        if (!this.BuildCompanyID && this.CompanyOptions.length === 1) {
-            this.BuildCompanyID = this.CompanyOptions[0].Value;
-        }
         if (!this.BuildCutoffDate) {
             this.BuildCutoffDate = BusinessTimeZoneEngine.Instance.Today();
         }
         if (!this.BuildPostingDate) {
             this.BuildPostingDate = BusinessTimeZoneEngine.Instance.Today();
         }
-        await this.LoadBuildPreview();
+        this.clearPreview();
+        this.cdr.markForCheck();
+        await this.loadBuildCompanies();
+        await Promise.all([this.LoadBuildPreview(), this.loadPendingTypes(true)]);
     }
 
     public CloseBuildBatchModal(): void {
@@ -1836,8 +2055,9 @@ export class AccountingBatchesPageComponent implements OnInit {
         this.ModalErrorMessage = null;
     }
 
+    /** A date changed: the pool is previewed again, and so are the types that have entries in it. */
     public async OnBuildPreviewFilterChange(): Promise<void> {
-        await this.LoadBuildPreview();
+        await Promise.all([this.LoadBuildPreview(), this.loadPendingTypes(false)]);
     }
 
     /**
@@ -1846,11 +2066,98 @@ export class AccountingBatchesPageComponent implements OnInit {
      */
     public async OnBuildCompanyChange(): Promise<void> {
         this.Selection = ALL_ENTRIES;
+        // The entries on screen belong to the company just left.
+        this.clearPreview();
+        await Promise.all([this.LoadBuildPreview(), this.loadPendingTypes(true)]);
+    }
+
+    /** Ticks or unticks an entry type and previews the pool again. */
+    public async OnTypeToggle(option: EntryTypeOption, included: boolean): Promise<void> {
+        option.Included = included;
+        this.offerTypes();
         await this.LoadBuildPreview();
     }
 
+    /** Ticks or unticks every type offered. */
+    public async SetAllTypes(included: boolean): Promise<void> {
+        for (const option of this.OfferedTypes) option.Included = included;
+        this.offerTypes();
+        await this.LoadBuildPreview();
+    }
+
+    /** The offered types a build will leave out, by name. */
+    public get LeftOutTypes(): string {
+        return LeftOutTypesText(this.OfferedTypes);
+    }
+
+    /** A fresh list each time, so the dropdown sees a tick change. */
+    private offerTypes(): void {
+        // No company, no types to choose between: the dropdown reads "All types" and holds nothing.
+        this.OfferedTypes = this.BuildCompanyID ? OfferedTypeOptions(this.TypeOptions, this.pendingTypeCodes) : [];
+        this.cdr.markForCheck();
+    }
+
+    /**
+     * Which types have pending entries this batch could take, for the chosen company and dates: one
+     * count per type, all in one batched call. A new company starts from every type until its count
+     * lands; a change of dates keeps the types on screen until then. A failure, or types with no
+     * record ID, leaves every type offered.
+     */
+    private async loadPendingTypes(newCompany: boolean): Promise<void> {
+        const seq = ++this.pendingTypesSeq;
+        if (newCompany) this.pendingTypeCodes = null;
+        this.TypesLoading = newCompany;
+        this.offerTypes();
+        try {
+            const counted = await this.countPendingTypes();
+            if (seq !== this.pendingTypesSeq) return;
+            this.pendingTypeCodes = counted;
+        } catch {
+            if (seq !== this.pendingTypesSeq) return;
+            this.pendingTypeCodes = null;
+        }
+        this.TypesLoading = false;
+        this.offerTypes();
+    }
+
+    /** The codes of the types with a pending entry in reach, or null when they cannot be counted. */
+    private async countPendingTypes(): Promise<ReadonlySet<string> | null> {
+        const types = this.TypeOptions.filter((option) => option.ID);
+        if (!this.BuildCompanyID || types.length === 0 || types.length !== this.TypeOptions.length) return null;
+        if (!AllUuids([this.BuildCompanyID, ...types.map((option) => option.ID ?? '')])) return null;
+        const limits = { StartDate: this.BuildStartDate, Cutoff: this.BuildCutoffDate, PostingDate: this.BuildPostingDate };
+        const provider = Metadata.Provider;
+        const reads: RunViewParams[] = types.map((option) => ({
+            EntityName: JE_ENTITY, ExtraFilter: PendingTypeFilter(this.BuildCompanyID, option.ID ?? '', limits),
+            Fields: ['ID'], ResultType: 'simple', MaxRows: 1,
+        }));
+        const counts = await RunView.FromMetadataProvider(provider).RunViews(reads, provider?.CurrentUser);
+        if (counts.length !== types.length || counts.some((count) => !count.Success)) return null;
+        return new Set(types.filter((_, index) => (counts[index].TotalRowCount ?? 0) > 0).map((option) => option.Code));
+    }
+
+    public async ClearBuildStartDate(): Promise<void> {
+        this.BuildStartDate = '';
+        await this.OnBuildPreviewFilterChange();
+    }
+
+    public async ClearBuildCutoffDate(): Promise<void> {
+        this.BuildCutoffDate = '';
+        await this.OnBuildPreviewFilterChange();
+    }
+
+    /**
+     * The entries are listed once a company is chosen: a batch belongs to one company, and listing
+     * every company's pending entries first is a long read of rows nobody can build together.
+     */
     public async LoadBuildPreview(): Promise<void> {
         const seq = ++this.previewRequestSeq;
+        if (!this.BuildCompanyID) {
+            this.IsPreviewLoading = false;
+            this.clearPreview();
+            this.cdr.markForCheck();
+            return;
+        }
         this.IsPreviewLoading = true;
         this.ModalErrorMessage = null;
         this.cdr.markForCheck();
@@ -1861,10 +2168,11 @@ export class AccountingBatchesPageComponent implements OnInit {
             // candidates: after a filter change those are the old pool (golive #284). The server
             // still returns every candidate, so an unticked entry stays visible and re-tickable.
             const previewRes = await this.dispatchClient.PreviewJournalEntryBatch({
-                CompanyIDs: this.BuildCompanyID ? [this.BuildCompanyID] : null,
+                CompanyIDs: [this.BuildCompanyID],
+                StartDate: this.BuildStartDate || null,
                 Cutoff: this.BuildCutoffDate || null,
                 PostingDate: this.BuildPostingDate || null,
-                ExcludeEntryTypeCodes: this.ExcludeRevRec ? ['RevenueRecognition'] : null,
+                ExcludeEntryTypeCodes: ExcludedTypeCodes(this.TypeOptions),
                 IncludedJournalEntryIDs: SelectionRequestIds(this.Selection),
             });
             if (seq !== this.previewRequestSeq) return; // superseded by a newer request
@@ -1882,7 +2190,7 @@ export class AccountingBatchesPageComponent implements OnInit {
                 this.PreviewAfterPostingDateEntries = previewRes.AfterPostingDateEntries;
                 this.setCoveredDateRange(this.PreviewEntries);
             } else {
-                this.ModalErrorMessage = previewRes.ErrorMessage ?? 'Could not load the entries that match these criteria. Try again.';
+                this.ModalErrorMessage = previewRes.ErrorMessage ?? 'The pending entries could not be loaded. Try again.';
                 this.clearPreview();
             }
         } catch (e) {
@@ -1903,9 +2211,24 @@ export class AccountingBatchesPageComponent implements OnInit {
         this.PreviewCoveredEndDate = span?.Last ?? null;
     }
 
-    /** A covered-range end (a calendar day) for display — UTC-anchored, never the browser's day. */
-    public FormatCoveredDay(day: string | null): string {
-        return formatJournalDate(day);
+    /** The selected entries' effective dates, first to last, as stored days. */
+    public get CoveredDatesLabel(): string {
+        if (!this.PreviewCoveredStartDate || !this.PreviewCoveredEndDate) return '—';
+        const from = this.FormatDay(this.PreviewCoveredStartDate);
+        const to = this.FormatDay(this.PreviewCoveredEndDate);
+        return from === to ? from : `${from} to ${to}`;
+    }
+
+    public get BeforePostingStartNotice(): string {
+        const one = this.PreviewBeforePostingStartCount === 1;
+        return `${countOf(this.PreviewBeforePostingStartCount, 'entry is', 'entries are')} dated before the company's posting start date. `
+            + `${one ? 'It stays pending and is' : 'They stay pending and are'} not in this batch.`;
+    }
+
+    public get AfterPostingDateNotice(): string {
+        const one = this.PreviewAfterPostingDateCount === 1;
+        return `${countOf(this.PreviewAfterPostingDateCount, 'entry is', 'entries are')} dated after the posting date. `
+            + `${one ? 'It stays' : 'They stay'} pending for a batch posted on or after ${one ? 'its' : 'their'} own date.`;
     }
 
     private clearPreview(): void {
@@ -1937,9 +2260,10 @@ export class AccountingBatchesPageComponent implements OnInit {
             // preview already limited them to the chosen one.
             const buildRes = await this.dispatchClient.BuildJournalEntryBatch({
                 TargetSystem: this.BuildTarget,
+                StartDate: this.BuildStartDate || null,
                 Cutoff: this.BuildCutoffDate || null,
                 PostingDate: this.BuildPostingDate || null,
-                ExcludeEntryTypeCodes: this.ExcludeRevRec ? ['RevenueRecognition'] : null,
+                ExcludeEntryTypeCodes: ExcludedTypeCodes(this.TypeOptions),
                 Source: 'Explicit',
                 JournalEntryIDs: this.IncludedEntryIDs,
             });
@@ -1949,7 +2273,8 @@ export class AccountingBatchesPageComponent implements OnInit {
                     this.ActionMessage = 'There are no pending journal entries to batch.';
                     this.ActionMessageIsError = false;
                 } else {
-                    this.ActionMessage = `Successfully built ${buildRes.CompanyCount} batch(es) for ${buildRes.JECount} journal entr${buildRes.JECount === 1 ? 'y' : 'ies'} (${buildRes.SummaryLineCount} consolidated GL lines, Dr ${buildRes.TotalDebits.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}).`;
+                    const debits = buildRes.TotalDebits.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+                    this.ActionMessage = `Built ${countOf(buildRes.CompanyCount, 'batch', 'batches')} from ${countOf(buildRes.JECount, 'journal entry', 'journal entries')}: ${countOf(buildRes.SummaryLineCount, 'summary line', 'summary lines')}, debits ${debits}.`;
                     this.ActionMessageIsError = false;
                 }
                 this.BuildModalVisible = false;

@@ -82,14 +82,14 @@ function buttonFor(action: BatchFormAction, target: string): ActionButton {
         case 'Approve':
             return { Action: action, Label: 'Approve', Icon: 'fa-solid fa-thumbs-up', Primary: true, Hint: 'Approve this batch so it can be dispatched to the ERP.' };
         case 'Reject':
-            return { Action: action, Label: 'Reject', Icon: 'fa-solid fa-thumbs-down', Primary: false, Hint: 'Reject this batch. It is cancelled and its journal entries return to the next build.' };
+            return { Action: action, Label: 'Reject', Icon: 'fa-solid fa-thumbs-down', Primary: false, Hint: 'Reject and cancel this batch. Its entries become available for a new batch.' };
         case 'Archive':
             return {
                 Action: action, Label: 'Archive', Icon: 'fa-solid fa-box-archive', Primary: false,
-                Hint: 'Close this batch permanently without sending it to the ERP. Its journal entries stay locked to it.',
+                Hint: 'Close this batch permanently without sending it. Its entries stay locked to it.',
             };
         default:
-            return { Action: action, Label: 'Cancel', Icon: 'fa-solid fa-ban', Primary: false, Hint: 'Cancel this batch and return its journal entries to the next build.' };
+            return { Action: action, Label: 'Cancel', Icon: 'fa-solid fa-ban', Primary: false, Hint: 'Cancel this batch. Its entries become available for a new batch.' };
     }
 }
 
@@ -250,7 +250,7 @@ export class JournalEntryBatchActionsComponent implements OnInit {
         const target = TargetSystemLabel(this.Batch.TargetSystem);
         if (res.Success && res.Status === 'Posted') {
             const ref = res.ExternalJournalEntryBatchRef ? ` (ref ${res.ExternalJournalEntryBatchRef})` : '';
-            return { IsError: false, Message: `Dispatched batch ${this.number} to ${target}: Posted${ref}.` };
+            return { IsError: false, Message: `Dispatched batch ${this.number} to ${target}. Posted${ref}.` };
         }
         return {
             IsError: true,
@@ -263,14 +263,14 @@ export class JournalEntryBatchActionsComponent implements OnInit {
     private async reject(reason: string): Promise<BatchFormActionOutcome> {
         const res = await this.client.RecordDecision(this.Batch.ID, 'Rejected', reason);
         return res.Success
-            ? { IsError: false, Message: `Rejected batch ${this.number}. It is cancelled, and its journal entries return to the next build.` }
+            ? { IsError: false, Message: `Rejected batch ${this.number}. Its entries are available for a new batch.` }
             : { IsError: true, Message: res.ErrorMessage ?? `Your rejection of batch ${this.number} was not recorded. Try again.` };
     }
 
     private async archive(reason: string): Promise<BatchFormActionOutcome> {
         const res = await this.client.ArchiveBatch(this.Batch.ID, reason);
         return res.Success
-            ? { IsError: false, Message: `Archived batch ${this.number}. Nothing was sent to the ERP; its journal entries stay locked to it.` }
+            ? { IsError: false, Message: `Archived batch ${this.number}. Nothing was sent to the ERP; its entries stay locked to it.` }
             : { IsError: true, Message: res.ErrorMessage ?? `Batch ${this.number} was not archived. Try again.` };
     }
 
@@ -283,7 +283,7 @@ export class JournalEntryBatchActionsComponent implements OnInit {
             return null;
         }
         return res.Success
-            ? { IsError: false, Message: `Cancelled batch ${this.number}. Its journal entries return to the next build.` }
+            ? { IsError: false, Message: `Cancelled batch ${this.number}. Its entries are available for a new batch.` }
             : { IsError: true, Message: res.ErrorMessage ?? `Batch ${this.number} was not cancelled. Try again.` };
     }
 }
