@@ -41,8 +41,8 @@ describe('AccountingOverviewPageComponent — DATE columns read as the stored da
     vi.spyOn(RunView.prototype, 'RunViews').mockImplementation(async (ps: RunViewParams[]) =>
       ps.map((p) => {
         if (p.EntityName === BATCH_ENTITY) return viewResult([BATCH]);
-        if (p.EntityName === JE_ENTITY && p.ExtraFilter) return viewResult([], 0); // the Pending count
-        if (p.EntityName === JE_ENTITY) return viewResult(ENTRY_SAMPLES);
+        if (p.EntityName === JE_ENTITY && p.Fields?.includes('EffectiveDate')) return viewResult(ENTRY_SAMPLES); // the chart
+        if (p.EntityName === JE_ENTITY) return viewResult([], 0); // the Pending count
         return viewResult([], 0);
       }),
     );
@@ -75,6 +75,43 @@ describe('AccountingOverviewPageComponent — DATE columns read as the stored da
     const row = fixture.nativeElement.querySelector('.mja-batch-num')?.closest('tr') as HTMLTableRowElement | null;
     expect(row, 'the recent-batches row rendered').not.toBeNull();
     expect(row!.cells[2].textContent?.trim()).toBe('Oct 1, 2026');
+  });
+});
+
+/**
+ * The volume chart covers the 14 months up to the current business month. Unfiltered and unordered,
+ * `MaxRows: 1500` handed back an ARBITRARY 1,500 entries once a ledger held more, so months went
+ * missing or under-counted and rows from outside the chart were fetched for nothing.
+ */
+describe('AccountingOverviewPageComponent — the volume chart loads its own window (DOM)', () => {
+  useBusinessClock(AUGUST_CLOSE_IN_CHICAGO);
+
+  async function requests(): Promise<RunViewParams[]> {
+    const spy = vi.spyOn(RunView.prototype, 'RunViews').mockImplementation(async (ps: RunViewParams[]) =>
+      ps.map(() => viewResult([], 0)),
+    );
+    const fixture = TestBed.createComponent(AccountingOverviewPageComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.IsLoading).toBe(false));
+    expect(spy).toHaveBeenCalledTimes(1);
+    return spy.mock.calls[0][0];
+  }
+
+  it('filters the entry sample to the 14 business months ending this month, newest first', async () => {
+    // Business today is 31 August 2026 in Chicago (1 September in UTC and in Tokyo, the machine
+    // zone), so the window is August 2026 back to July 2025.
+    const sample = (await requests()).find(p => p.EntityName === JE_ENTITY && p.Fields?.includes('EffectiveDate'));
+    expect(sample?.ExtraFilter).toBe("EffectiveDate >= '2025-07-01'");
+    // A cap that still bites must drop the oldest entries, never an arbitrary set.
+    expect(sample?.OrderBy).toBe('EffectiveDate DESC');
+  });
+
+  it('asks only for the batch columns the page shows or tallies', async () => {
+    const batches = (await requests()).find(p => p.EntityName === BATCH_ENTITY);
+    expect([...(batches?.Fields ?? [])].sort()).toEqual(
+      ['Company', 'ID', 'JournalEntryBatchNumber', 'PostingDate', 'Status', 'TargetSystem', 'TotalDebits', 'TotalEntries'],
+    );
   });
 });
 

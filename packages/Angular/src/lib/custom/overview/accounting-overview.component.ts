@@ -6,6 +6,7 @@ import { UserCanOperateJournalEntryBatches } from '@mj-biz-apps/accounting-engin
 import { NavigationService } from '@memberjunction/ng-shared';
 import { MJButtonDirective } from '@memberjunction/ng-ui-components';
 import { mjBizAppsAccountingJournalEntryBatchEntity } from '@mj-biz-apps/accounting-entities';
+import { BusinessTimeZoneEngine, FirstDayOfMonth, type CalendarDay } from '@mj-biz-apps/common-entities';
 import { calendarMonthOf } from '../form-panels/journal-entry-panel.helpers';
 
 interface BatchStageMetric {
@@ -16,11 +17,16 @@ interface BatchStageMetric {
     Color: string;
 }
 
+/**
+ * The batch columns the recent-batches table shows and computeBatchMetrics tallies. The query asks
+ * for exactly these and the row type is picked from them, so the two cannot drift apart.
+ */
+const RECENT_BATCH_FIELDS = [
+    'ID', 'JournalEntryBatchNumber', 'Status', 'TargetSystem', 'PostingDate', 'TotalEntries', 'TotalDebits', 'Company',
+] as const;
+
 /** Picked from the generated schema type, not re-declared — see BatchItem in accounting-batches. */
-type RecentBatchRow = Pick<
-    mjBizAppsAccountingJournalEntryBatchEntity,
-    'ID' | 'JournalEntryBatchNumber' | 'Status' | 'TargetSystem' | 'PostingDate' | 'TotalEntries' | 'TotalDebits' | 'TotalCredits' | 'Company'
->;
+type RecentBatchRow = Pick<mjBizAppsAccountingJournalEntryBatchEntity, (typeof RECENT_BATCH_FIELDS)[number]>;
 
 interface MonthlyVolumeBar {
     Period: string; // e.g. '2025-03'
@@ -40,6 +46,24 @@ interface AccountingOverviewKPIs {
 
 const BATCH_ENTITY = 'MJ_BizApps_Accounting: Journal Entry Batches';
 const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
+
+/** Months the volume chart shows, the current business month included. */
+const CHART_MONTHS = 14;
+
+/**
+ * Upper bound on the entries fetched for the chart. The query is ordered newest first, so when a
+ * ledger posts more than this in the window the cap drops the OLDEST months, never a random set.
+ */
+const CHART_MAX_ENTRIES = 1500;
+
+/** The first day of the chart's earliest month: `CHART_MONTHS - 1` months before `today`'s month. */
+function chartWindowStart(today: CalendarDay): CalendarDay {
+    const [year, month] = FirstDayOfMonth(today).split('-').map(Number);
+    const monthIndex = year * 12 + (month - 1) - (CHART_MONTHS - 1);
+    const startYear = Math.floor(monthIndex / 12);
+    const startMonth = (monthIndex % 12) + 1;
+    return `${startYear}-${String(startMonth).padStart(2, '0')}-01`;
+}
 
 /**
  * World-Class Financial & Accounting Overview Dashboard.
@@ -734,6 +758,7 @@ export class AccountingOverviewPageComponent implements OnInit {
                 [
                     {
                         EntityName: BATCH_ENTITY,
+                        Fields: [...RECENT_BATCH_FIELDS],
                         OrderBy: 'PostingDate DESC, JournalEntryBatchNumber DESC',
                         ResultType: 'simple',
                         MaxRows: 50,
@@ -747,9 +772,12 @@ export class AccountingOverviewPageComponent implements OnInit {
                     },
                     {
                         EntityName: JE_ENTITY,
+                        // EffectiveDate is a DATE column, compared as a calendar-day literal.
+                        ExtraFilter: `EffectiveDate >= '${chartWindowStart(BusinessTimeZoneEngine.Instance.Today())}'`,
                         Fields: ['EffectiveDate'],
+                        OrderBy: 'EffectiveDate DESC',
                         ResultType: 'simple',
-                        MaxRows: 1500,
+                        MaxRows: CHART_MAX_ENTRIES,
                     },
                 ],
                 provider?.CurrentUser,
@@ -799,8 +827,8 @@ export class AccountingOverviewPageComponent implements OnInit {
             return;
         }
 
-        // Take up to the last 14 active periods
-        const selectedKeys = sortedKeys.slice(-14);
+        // Up to the last CHART_MONTHS active periods (future-dated entries can add months past today)
+        const selectedKeys = sortedKeys.slice(-CHART_MONTHS);
         let maxCount = 1;
         for (const k of selectedKeys) {
             if (monthCounts[k] > maxCount) maxCount = monthCounts[k];
