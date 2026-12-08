@@ -7,8 +7,9 @@ import { NavigationService } from '@memberjunction/ng-shared';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import { MJAlertComponent } from '@memberjunction/ng-ui-components';
 import { openBizDetail } from '../shared/biz-detail-form';
-import { LoadJournalEntrySources, SourceLabel, type JournalEntrySource } from '../shared/je-source';
+import { LoadJournalEntrySources, SourceLabel, SourceNumber, type JournalEntrySource } from '../shared/je-source';
 import { formatJournalDate, formatJournalMoney, JOURNAL_ENTRY_ENTITY, JOURNAL_ENTRY_LINE_ENTITY } from './journal-entry-panel.helpers';
+import { JournalEntryLinesTableComponent } from './journal-entry-lines-table.component';
 import { DownloadCsvFile, LoadLineDimensionTags, ReadEveryRow } from './journal-entry-batch-form.data';
 import {
     AggregateText,
@@ -19,7 +20,6 @@ import {
     BatchExportFileName,
     BuildDimensionColumns,
     BuildJournalLineRows,
-    DimensionSortKey,
     EntriesNettedIntoLine,
     EntryOrderBy,
     EntrySearchFilter,
@@ -30,7 +30,6 @@ import {
     LineNet,
     NextSort,
     SortEntries,
-    SortJournalLines,
     ToCsv,
     type BatchEntryRow,
     type DimensionColumn,
@@ -87,7 +86,7 @@ const NO_LOOKUP: JournalReferenceLookup = { Account: () => undefined, Dimension:
 @Component({
     standalone: true,
     selector: 'mja-journal-entry-batch-entries',
-    imports: [CommonModule, FormsModule, SharedGenericModule, MJAlertComponent],
+    imports: [CommonModule, FormsModule, SharedGenericModule, MJAlertComponent, JournalEntryLinesTableComponent],
     styleUrls: ['./journal-entry-batch-form.css'],
     template: `
         <div class="mja-bf-h">
@@ -180,45 +179,8 @@ const NO_LOOKUP: JournalReferenceLookup = { Account: () => undefined, Dimension:
                                         } @else if (LinesOf(row).length === 0) {
                                             <div class="mja-bf-empty">This entry has no lines.</div>
                                         } @else {
-                                            <table class="mja-bf-table mja-bf-table--inner" [attr.aria-label]="'Lines of ' + row.EntryNumber">
-                                                <thead>
-                                                    <tr>
-                                                        <th [attr.aria-sort]="LineSortState('account')">
-                                                            <button type="button" class="mja-bf-sort" (click)="SortLinesBy('account')">Account <i [class]="LineSortIcon('account')" aria-hidden="true"></i></button>
-                                                        </th>
-                                                        @for (column of DetailColumns; track column.DimensionID) {
-                                                            <th [title]="column.Name" [attr.aria-sort]="LineSortState(DimensionKey(column))">
-                                                                <button type="button" class="mja-bf-sort" (click)="SortLinesBy(DimensionKey(column))">{{ column.Code }} <i [class]="LineSortIcon(DimensionKey(column))" aria-hidden="true"></i></button>
-                                                            </th>
-                                                        }
-                                                        <th class="mja-bf-num" [attr.aria-sort]="LineSortState('debit')">
-                                                            <button type="button" class="mja-bf-sort" (click)="SortLinesBy('debit')">Debit <i [class]="LineSortIcon('debit')" aria-hidden="true"></i></button>
-                                                        </th>
-                                                        <th class="mja-bf-num" [attr.aria-sort]="LineSortState('credit')">
-                                                            <button type="button" class="mja-bf-sort" (click)="SortLinesBy('credit')">Credit <i [class]="LineSortIcon('credit')" aria-hidden="true"></i></button>
-                                                        </th>
-                                                        <th class="mja-bf-num" [attr.aria-sort]="LineSortState('net')">
-                                                            <button type="button" class="mja-bf-sort" (click)="SortLinesBy('net')">Net <i [class]="LineSortIcon('net')" aria-hidden="true"></i></button>
-                                                        </th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    @for (line of LinesOf(row); track line.ID) {
-                                                        <tr>
-                                                            <td>
-                                                                @if (line.AccountCode) { <span class="mja-bf-code">{{ line.AccountCode }}</span> }
-                                                                {{ line.AccountName }}
-                                                            </td>
-                                                            @for (cell of line.Cells; track $index) {
-                                                                <td class="mja-bf-code mja-bf-dim" [title]="cell?.Name || 'No value'">{{ cell?.Code || '' }}</td>
-                                                            }
-                                                            <td class="mja-bf-num">{{ FormatAmount(line.Debit) }}</td>
-                                                            <td class="mja-bf-num">{{ FormatAmount(line.Credit) }}</td>
-                                                            <td class="mja-bf-num">{{ FormatNet(line) }}</td>
-                                                        </tr>
-                                                    }
-                                                </tbody>
-                                            </table>
+                                            <mja-journal-entry-lines-table [Lines]="LinesOf(row)" [Columns]="DetailColumns" [Label]="'Lines of ' + row.EntryNumber"
+                                                [Sort]="LineSort" (SortChange)="LineSort = $event" />
                                         }
                                     </td>
                                 </tr>
@@ -402,23 +364,6 @@ export class JournalEntryBatchEntriesComponent implements OnDestroy {
         return SortIconClass(AriaSort(this.Sort, key));
     }
 
-    /** One sort for every open entry's lines, so two open entries read the same way. */
-    public SortLinesBy(key: JournalLineSortKey): void {
-        this.LineSort = NextSort(this.LineSort, key);
-    }
-
-    public LineSortState(key: JournalLineSortKey): 'ascending' | 'descending' | 'none' {
-        return AriaSort(this.LineSort, key);
-    }
-
-    public LineSortIcon(key: JournalLineSortKey): string {
-        return SortIconClass(AriaSort(this.LineSort, key));
-    }
-
-    public DimensionKey(column: DimensionColumn): JournalLineSortKey {
-        return DimensionSortKey(column);
-    }
-
     public ToggleLines(row: BatchEntryRow): void {
         const key = row.ID.toLowerCase();
         if (!this.expanded.delete(key)) this.expanded.add(key);
@@ -428,16 +373,18 @@ export class JournalEntryBatchEntriesComponent implements OnDestroy {
         return this.expanded.has(row.ID.toLowerCase());
     }
 
+    /** An entry's lines in line order; the lines table sorts them. */
     public LinesOf(row: BatchEntryRow): JournalLineRow[] {
-        return SortJournalLines(this.lines.get(row.ID.toLowerCase()) ?? [], this.LineSort, this.DetailColumns);
+        return this.lines.get(row.ID.toLowerCase()) ?? [];
     }
 
     public SourceOf(entryId: string): JournalEntrySource | undefined {
         return this.Sources.get(entryId);
     }
 
+    /** The Type column says what kind of record it is, so the number stands alone. */
     public SourceText(source: JournalEntrySource): string {
-        return SourceLabel(source);
+        return SourceNumber(source);
     }
 
     public FormatDay(value: Date | string | null): string {
@@ -446,11 +393,6 @@ export class JournalEntryBatchEntriesComponent implements OnDestroy {
 
     public FormatAmount(amount: number | null): string {
         return formatJournalMoney(amount);
-    }
-
-    /** A line's debit less its credit; a credit shows as a negative number. */
-    public FormatNet(line: JournalLineRow): string {
-        return LineNet(line).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
     public FormatMoney(amount: number | null | undefined): string {
@@ -510,7 +452,7 @@ export class JournalEntryBatchEntriesComponent implements OnDestroy {
     /** What the Source column says for an entry, on screen and in a file: its source record's label when it is known. */
     private sourceText(row: BatchEntryRow, sources: Map<string, JournalEntrySource>): string {
         const source = sources.get(row.ID);
-        return source ? SourceLabel(source) : UnlabelledSourceText(row);
+        return source ? SourceNumber(source) : UnlabelledSourceText(row);
     }
 
     /** The Source cell of an entry whose source record has no label to link. */

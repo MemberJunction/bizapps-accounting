@@ -538,3 +538,32 @@
     color: var(--mj-status-warning-text);
     background: var(--mj-status-warning-bg);
 }
+
+/* The Build Batch dialog's pending entries: a tall list that scrolls under its own header. */
+.mja-bf-scroll--tall {
+    max-height: min(52vh, 560px);
+    overflow-y: auto;
+}
+.mja-bf-scroll--tall > .mja-bf-table > thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--mj-bg-surface-sunken);
+}
+.mja-bf-table th.mja-bf-check,
+.mja-bf-table td.mja-bf-check {
+    width: 32px;
+    padding-right: 0;
+    text-align: center;
+}
+.mja-bf-check input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--mj-brand-primary);
+    cursor: pointer;
+}
+/* An entry left out of the batch stays readable and can be selected again. */
+.mja-bf-table tr.mja-bf-row--off > td:not(.mja-bf-check):not(.mja-bf-expand) {
+    opacity: 0.55;
+}
+

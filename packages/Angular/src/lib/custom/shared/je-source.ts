@@ -27,11 +27,21 @@ export interface JournalEntrySource {
   RecordName: string | null;
   /** The entity's display name (e.g. "Payment Lines"), the fallback label. */
   EntityLabel: string;
+  /** The record's number alone, its own or its parent's, with no entity before it; null when none was found. */
+  RecordNumber: string | null;
 }
 
 /** The link text: the record's name, else the entity it lives in. */
 export function SourceLabel(source: JournalEntrySource): string {
   return source.RecordName || source.EntityLabel;
+}
+
+/**
+ * The link text where the row already says what kind of record it is (a grid with a Type column):
+ * the record's number alone, else the entity it lives in.
+ */
+export function SourceNumber(source: JournalEntrySource): string {
+  return source.RecordNumber || source.EntityLabel;
 }
 
 /** Record IDs per name query: an ID list this long reads back whole and keeps the filter short. */
@@ -89,8 +99,14 @@ function groupByEntity(rows: readonly JournalEntrySourceRow[]): Map<string, stri
   return byEntity;
 }
 
+/** A record's label, and the number in it alone. */
+interface RecordLabel {
+  Name: string;
+  Number: string;
+}
+
 /** Record labels per entity (lower-cased id → label), from one batched round trip. */
-async function loadNames(provider: IMetadataProvider, byEntity: Map<string, string[]>): Promise<Map<string, Map<string, string>>> {
+async function loadNames(provider: IMetadataProvider, byEntity: Map<string, string[]>): Promise<Map<string, Map<string, RecordLabel>>> {
   const queries: Array<{ Entity: string; Params: RunViewParams; Label: LabelField; EntityLabel: string }> = [];
   for (const [entity, ids] of byEntity) {
     const info = provider.EntityByName(entity);
@@ -100,19 +116,19 @@ async function loadNames(provider: IMetadataProvider, byEntity: Map<string, stri
       queries.push({ Entity: entity, Params: params, Label: label, EntityLabel: info.DisplayNameOrName });
     }
   }
-  const names = new Map<string, Map<string, string>>();
+  const names = new Map<string, Map<string, RecordLabel>>();
   if (queries.length === 0) return names;
   const results = await RunView.FromMetadataProvider(provider).RunViews(queries.map((q) => q.Params), provider.CurrentUser);
   queries.forEach((q, i) => {
     const res = results[i];
     if (!res?.Success) return; // a missing name falls back to the entity label; the link still works
     const rows = (res.Results ?? []) as Array<Record<string, string | null>>;
-    const byId = names.get(q.Entity) ?? new Map<string, string>();
+    const byId = names.get(q.Entity) ?? new Map<string, RecordLabel>();
     for (const row of rows) {
       const value = row[q.Label.Field];
       if (!value) continue;
       // A parent's name alone would read as the parent, so the record's own kind goes first.
-      byId.set(String(row[q.Label.Key]).toLowerCase(), q.Label.FromParent ? `${q.EntityLabel} · ${value}` : value);
+      byId.set(String(row[q.Label.Key]).toLowerCase(), { Name: q.Label.FromParent ? `${q.EntityLabel} · ${value}` : value, Number: value });
     }
     names.set(q.Entity, byId);
   });
@@ -128,10 +144,12 @@ export async function LoadJournalEntrySources(
   const sources = new Map<string, JournalEntrySource>();
   for (const r of rows) {
     if (!r.LinkedEntity || !r.LinkedRecordID) continue;
+    const label = names.get(r.LinkedEntity)?.get(r.LinkedRecordID.toLowerCase());
     sources.set(r.ID, {
       EntityName: r.LinkedEntity,
       RecordID: r.LinkedRecordID,
-      RecordName: names.get(r.LinkedEntity)?.get(r.LinkedRecordID.toLowerCase()) || null,
+      RecordName: label?.Name || null,
+      RecordNumber: label?.Number || null,
       EntityLabel: provider.EntityByName(r.LinkedEntity)?.DisplayNameOrName ?? r.LinkedEntity,
     });
   }
