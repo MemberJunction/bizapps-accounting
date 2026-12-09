@@ -3130,3 +3130,182 @@ $$ LANGUAGE plpgsql;
 DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+
+
+-- ============================================================
+-- Restore/create CRUD functions for PostgreSQL catalog parity
+-- ============================================================
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spCreateFinanceException'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceException"(
+    p_id uuid DEFAULT NULL,
+    p_financeexceptiontypeid uuid DEFAULT NULL,
+    p_sourceentityid uuid DEFAULT NULL,
+    p_sourcerecordid character varying(450) DEFAULT NULL,
+    p_companyid uuid DEFAULT NULL,
+    p_amount_clear BOOLEAN DEFAULT FALSE,
+    p_amount numeric(19,4) DEFAULT NULL,
+    p_exceptiondate date DEFAULT NULL,
+    p_detectedat timestamp with time zone DEFAULT NULL,
+    p_summary character varying(1000) DEFAULT NULL,
+    p_dedupekey character varying(400) DEFAULT NULL,
+    p_sourcecreatedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_sourcecreatedbyuserid uuid DEFAULT NULL,
+    p_creatorunresolved boolean DEFAULT NULL,
+    p_status character varying(20) DEFAULT NULL,
+    p_reviewedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_reviewedbyuserid uuid DEFAULT NULL,
+    p_reviewedat_clear BOOLEAN DEFAULT FALSE,
+    p_reviewedat timestamp with time zone DEFAULT NULL,
+    p_reviewnote_clear BOOLEAN DEFAULT FALSE,
+    p_reviewnote text DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwFinanceExceptions" AS $$
+DECLARE
+    v_new_id UUID := COALESCE(p_id, gen_random_uuid());
+BEGIN
+    INSERT INTO "__mj_BizAppsAccounting"."FinanceException" (
+        "ID", "FinanceExceptionTypeID", "SourceEntityID", "SourceRecordID", "CompanyID", "Amount", "ExceptionDate", "DetectedAt", "Summary", "DedupeKey", "SourceCreatedByUserID", "CreatorUnresolved", "Status", "ReviewedByUserID", "ReviewedAt", "ReviewNote"
+    ) VALUES (
+        v_new_id,
+        p_financeexceptiontypeid,
+        p_sourceentityid,
+        p_sourcerecordid,
+        p_companyid,
+        CASE WHEN p_amount_clear THEN NULL ELSE p_amount END,
+        p_exceptiondate,
+        COALESCE(p_detectedat, now()),
+        p_summary,
+        p_dedupekey,
+        CASE WHEN p_sourcecreatedbyuserid_clear THEN NULL ELSE p_sourcecreatedbyuserid END,
+        COALESCE(p_creatorunresolved, false),
+        COALESCE(p_status, 'Open'::character varying),
+        CASE WHEN p_reviewedbyuserid_clear THEN NULL ELSE p_reviewedbyuserid END,
+        CASE WHEN p_reviewedat_clear THEN NULL ELSE p_reviewedat END,
+        CASE WHEN p_reviewnote_clear THEN NULL ELSE p_reviewnote END
+    );
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwFinanceExceptions"
+    WHERE "ID" = v_new_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceException" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spUpdateFinanceException'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceException"(
+    p_id uuid,
+    p_financeexceptiontypeid uuid DEFAULT NULL,
+    p_sourceentityid uuid DEFAULT NULL,
+    p_sourcerecordid character varying(450) DEFAULT NULL,
+    p_companyid uuid DEFAULT NULL,
+    p_amount_clear BOOLEAN DEFAULT FALSE,
+    p_amount numeric(19,4) DEFAULT NULL,
+    p_exceptiondate date DEFAULT NULL,
+    p_detectedat timestamp with time zone DEFAULT NULL,
+    p_summary character varying(1000) DEFAULT NULL,
+    p_dedupekey character varying(400) DEFAULT NULL,
+    p_sourcecreatedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_sourcecreatedbyuserid uuid DEFAULT NULL,
+    p_creatorunresolved boolean DEFAULT NULL,
+    p_status character varying(20) DEFAULT NULL,
+    p_reviewedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_reviewedbyuserid uuid DEFAULT NULL,
+    p_reviewedat_clear BOOLEAN DEFAULT FALSE,
+    p_reviewedat timestamp with time zone DEFAULT NULL,
+    p_reviewnote_clear BOOLEAN DEFAULT FALSE,
+    p_reviewnote text DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwFinanceExceptions" AS $$
+DECLARE
+    v_updated_count INTEGER;
+BEGIN
+    UPDATE "__mj_BizAppsAccounting"."FinanceException"
+    SET
+        "FinanceExceptionTypeID" = COALESCE(p_financeexceptiontypeid, "FinanceExceptionTypeID"),
+        "SourceEntityID" = COALESCE(p_sourceentityid, "SourceEntityID"),
+        "SourceRecordID" = COALESCE(p_sourcerecordid, "SourceRecordID"),
+        "CompanyID" = COALESCE(p_companyid, "CompanyID"),
+        "Amount" = CASE WHEN p_amount_clear THEN NULL ELSE COALESCE(p_amount, "Amount") END,
+        "ExceptionDate" = COALESCE(p_exceptiondate, "ExceptionDate"),
+        "DetectedAt" = COALESCE(p_detectedat, "DetectedAt"),
+        "Summary" = COALESCE(p_summary, "Summary"),
+        "DedupeKey" = COALESCE(p_dedupekey, "DedupeKey"),
+        "SourceCreatedByUserID" = CASE WHEN p_sourcecreatedbyuserid_clear THEN NULL ELSE COALESCE(p_sourcecreatedbyuserid, "SourceCreatedByUserID") END,
+        "CreatorUnresolved" = COALESCE(p_creatorunresolved, "CreatorUnresolved"),
+        "Status" = COALESCE(p_status, "Status"),
+        "ReviewedByUserID" = CASE WHEN p_reviewedbyuserid_clear THEN NULL ELSE COALESCE(p_reviewedbyuserid, "ReviewedByUserID") END,
+        "ReviewedAt" = CASE WHEN p_reviewedat_clear THEN NULL ELSE COALESCE(p_reviewedat, "ReviewedAt") END,
+        "ReviewNote" = CASE WHEN p_reviewnote_clear THEN NULL ELSE COALESCE(p_reviewnote, "ReviewNote") END
+    WHERE "ID" = p_id;
+
+    GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+    IF v_updated_count = 0 THEN
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwFinanceExceptions"
+    WHERE "ID" = p_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceException" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spDeleteFinanceException'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteFinanceException"(
+    p_id uuid
+) RETURNS TABLE("ID" uuid) AS $$
+#variable_conflict use_column
+DECLARE
+    v_affected_count INTEGER;
+BEGIN
+    DELETE FROM "__mj_BizAppsAccounting"."FinanceException"
+    WHERE "ID" = p_id;
+
+    GET DIAGNOSTICS v_affected_count = ROW_COUNT;
+    IF v_affected_count = 0 THEN
+        RETURN QUERY SELECT NULL::uuid AS "ID";
+    ELSE
+        RETURN QUERY SELECT p_id AS "ID";
+    END IF;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteFinanceException" TO "cdp_Developer", "cdp_Integration";
+

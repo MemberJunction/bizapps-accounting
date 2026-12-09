@@ -293,3 +293,248 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalE
 /* SQL text to update existing entities from schema */
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
+
+
+-- ============================================================
+-- Restore CRUD functions dropped by CASCADE view rebuild above
+-- ============================================================
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spCreateJournalEntryBatch'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch"(
+    p_id uuid DEFAULT NULL,
+    p_journalentrybatchnumber character varying(40) DEFAULT NULL,
+    p_companyid uuid DEFAULT NULL,
+    p_postingdate date DEFAULT NULL,
+    p_summaryjournalentryid_clear BOOLEAN DEFAULT FALSE,
+    p_summaryjournalentryid uuid DEFAULT NULL,
+    p_targetsystem character varying(50) DEFAULT NULL,
+    p_batchedat timestamp with time zone DEFAULT NULL,
+    p_batchedbyuserid uuid DEFAULT NULL,
+    p_status character varying(20) DEFAULT NULL,
+    p_totalentries integer DEFAULT NULL,
+    p_totaldebits numeric(18,2) DEFAULT NULL,
+    p_totalcredits numeric(18,2) DEFAULT NULL,
+    p_externaljournalentrybatchref_clear BOOLEAN DEFAULT FALSE,
+    p_externaljournalentrybatchref character varying(100) DEFAULT NULL,
+    p_approvedat_clear BOOLEAN DEFAULT FALSE,
+    p_approvedat timestamp with time zone DEFAULT NULL,
+    p_approvedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvedbyuserid uuid DEFAULT NULL,
+    p_sentat_clear BOOLEAN DEFAULT FALSE,
+    p_sentat timestamp with time zone DEFAULT NULL,
+    p_postedat_clear BOOLEAN DEFAULT FALSE,
+    p_postedat timestamp with time zone DEFAULT NULL,
+    p_errormessage_clear BOOLEAN DEFAULT FALSE,
+    p_errormessage text DEFAULT NULL,
+    p_approvaltaskid_clear BOOLEAN DEFAULT FALSE,
+    p_approvaltaskid uuid DEFAULT NULL,
+    p_approvaltaskraisedat_clear BOOLEAN DEFAULT FALSE,
+    p_approvaltaskraisedat timestamp with time zone DEFAULT NULL,
+    p_archivereason_clear BOOLEAN DEFAULT FALSE,
+    p_archivereason character varying(500) DEFAULT NULL,
+    p_archivedat_clear BOOLEAN DEFAULT FALSE,
+    p_archivedat timestamp with time zone DEFAULT NULL,
+    p_archivedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_archivedbyuserid uuid DEFAULT NULL,
+    p_cancelreason_clear BOOLEAN DEFAULT FALSE,
+    p_cancelreason character varying(1000) DEFAULT NULL,
+    p_cancelledat_clear BOOLEAN DEFAULT FALSE,
+    p_cancelledat timestamp with time zone DEFAULT NULL,
+    p_cancelledbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_cancelledbyuserid uuid DEFAULT NULL,
+    p_erpnotpostedconfirmedat_clear BOOLEAN DEFAULT FALSE,
+    p_erpnotpostedconfirmedat timestamp with time zone DEFAULT NULL,
+    p_erpnotpostedconfirmedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_erpnotpostedconfirmedbyuserid uuid DEFAULT NULL,
+    p_erpnotpostedbasis_clear BOOLEAN DEFAULT FALSE,
+    p_erpnotpostedbasis character varying(20) DEFAULT NULL,
+    p_approvedcontenthash_clear BOOLEAN DEFAULT FALSE,
+    p_approvedcontenthash character varying(64) DEFAULT NULL,
+    p_sentbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_sentbyuserid uuid DEFAULT NULL,
+    p_sendattemptcount integer DEFAULT NULL,
+    p_sealmismatchdetectedat_clear BOOLEAN DEFAULT FALSE,
+    p_sealmismatchdetectedat timestamp with time zone DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryBatches" AS $$
+DECLARE
+    v_new_id UUID := COALESCE(p_id, gen_random_uuid());
+BEGIN
+    INSERT INTO "__mj_BizAppsAccounting"."JournalEntryBatch" (
+        "ID", "JournalEntryBatchNumber", "CompanyID", "PostingDate", "SummaryJournalEntryID", "TargetSystem", "BatchedAt", "BatchedByUserID", "Status", "TotalEntries", "TotalDebits", "TotalCredits", "ExternalJournalEntryBatchRef", "ApprovedAt", "ApprovedByUserID", "SentAt", "PostedAt", "ErrorMessage", "ApprovalTaskID", "ApprovalTaskRaisedAt", "ArchiveReason", "ArchivedAt", "ArchivedByUserID", "CancelReason", "CancelledAt", "CancelledByUserID", "ERPNotPostedConfirmedAt", "ERPNotPostedConfirmedByUserID", "ERPNotPostedBasis", "ApprovedContentHash", "SentByUserID", "SendAttemptCount", "SealMismatchDetectedAt"
+    ) VALUES (
+        v_new_id,
+        p_journalentrybatchnumber,
+        p_companyid,
+        p_postingdate,
+        CASE WHEN p_summaryjournalentryid_clear THEN NULL ELSE p_summaryjournalentryid END,
+        p_targetsystem,
+        COALESCE(p_batchedat, now()),
+        p_batchedbyuserid,
+        COALESCE(p_status, 'Pending'::character varying),
+        COALESCE(p_totalentries, 0),
+        COALESCE(p_totaldebits, 0),
+        COALESCE(p_totalcredits, 0),
+        CASE WHEN p_externaljournalentrybatchref_clear THEN NULL ELSE p_externaljournalentrybatchref END,
+        CASE WHEN p_approvedat_clear THEN NULL ELSE p_approvedat END,
+        CASE WHEN p_approvedbyuserid_clear THEN NULL ELSE p_approvedbyuserid END,
+        CASE WHEN p_sentat_clear THEN NULL ELSE p_sentat END,
+        CASE WHEN p_postedat_clear THEN NULL ELSE p_postedat END,
+        CASE WHEN p_errormessage_clear THEN NULL ELSE p_errormessage END,
+        CASE WHEN p_approvaltaskid_clear THEN NULL ELSE p_approvaltaskid END,
+        CASE WHEN p_approvaltaskraisedat_clear THEN NULL ELSE p_approvaltaskraisedat END,
+        CASE WHEN p_archivereason_clear THEN NULL ELSE p_archivereason END,
+        CASE WHEN p_archivedat_clear THEN NULL ELSE p_archivedat END,
+        CASE WHEN p_archivedbyuserid_clear THEN NULL ELSE p_archivedbyuserid END,
+        CASE WHEN p_cancelreason_clear THEN NULL ELSE p_cancelreason END,
+        CASE WHEN p_cancelledat_clear THEN NULL ELSE p_cancelledat END,
+        CASE WHEN p_cancelledbyuserid_clear THEN NULL ELSE p_cancelledbyuserid END,
+        CASE WHEN p_erpnotpostedconfirmedat_clear THEN NULL ELSE p_erpnotpostedconfirmedat END,
+        CASE WHEN p_erpnotpostedconfirmedbyuserid_clear THEN NULL ELSE p_erpnotpostedconfirmedbyuserid END,
+        CASE WHEN p_erpnotpostedbasis_clear THEN NULL ELSE p_erpnotpostedbasis END,
+        CASE WHEN p_approvedcontenthash_clear THEN NULL ELSE p_approvedcontenthash END,
+        CASE WHEN p_sentbyuserid_clear THEN NULL ELSE p_sentbyuserid END,
+        COALESCE(p_sendattemptcount, 0),
+        CASE WHEN p_sealmismatchdetectedat_clear THEN NULL ELSE p_sealmismatchdetectedat END
+    );
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+    WHERE "ID" = v_new_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spUpdateJournalEntryBatch'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch"(
+    p_id uuid,
+    p_journalentrybatchnumber character varying(40) DEFAULT NULL,
+    p_companyid uuid DEFAULT NULL,
+    p_postingdate date DEFAULT NULL,
+    p_summaryjournalentryid_clear BOOLEAN DEFAULT FALSE,
+    p_summaryjournalentryid uuid DEFAULT NULL,
+    p_targetsystem character varying(50) DEFAULT NULL,
+    p_batchedat timestamp with time zone DEFAULT NULL,
+    p_batchedbyuserid uuid DEFAULT NULL,
+    p_status character varying(20) DEFAULT NULL,
+    p_totalentries integer DEFAULT NULL,
+    p_totaldebits numeric(18,2) DEFAULT NULL,
+    p_totalcredits numeric(18,2) DEFAULT NULL,
+    p_externaljournalentrybatchref_clear BOOLEAN DEFAULT FALSE,
+    p_externaljournalentrybatchref character varying(100) DEFAULT NULL,
+    p_approvedat_clear BOOLEAN DEFAULT FALSE,
+    p_approvedat timestamp with time zone DEFAULT NULL,
+    p_approvedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvedbyuserid uuid DEFAULT NULL,
+    p_sentat_clear BOOLEAN DEFAULT FALSE,
+    p_sentat timestamp with time zone DEFAULT NULL,
+    p_postedat_clear BOOLEAN DEFAULT FALSE,
+    p_postedat timestamp with time zone DEFAULT NULL,
+    p_errormessage_clear BOOLEAN DEFAULT FALSE,
+    p_errormessage text DEFAULT NULL,
+    p_approvaltaskid_clear BOOLEAN DEFAULT FALSE,
+    p_approvaltaskid uuid DEFAULT NULL,
+    p_approvaltaskraisedat_clear BOOLEAN DEFAULT FALSE,
+    p_approvaltaskraisedat timestamp with time zone DEFAULT NULL,
+    p_archivereason_clear BOOLEAN DEFAULT FALSE,
+    p_archivereason character varying(500) DEFAULT NULL,
+    p_archivedat_clear BOOLEAN DEFAULT FALSE,
+    p_archivedat timestamp with time zone DEFAULT NULL,
+    p_archivedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_archivedbyuserid uuid DEFAULT NULL,
+    p_cancelreason_clear BOOLEAN DEFAULT FALSE,
+    p_cancelreason character varying(1000) DEFAULT NULL,
+    p_cancelledat_clear BOOLEAN DEFAULT FALSE,
+    p_cancelledat timestamp with time zone DEFAULT NULL,
+    p_cancelledbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_cancelledbyuserid uuid DEFAULT NULL,
+    p_erpnotpostedconfirmedat_clear BOOLEAN DEFAULT FALSE,
+    p_erpnotpostedconfirmedat timestamp with time zone DEFAULT NULL,
+    p_erpnotpostedconfirmedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_erpnotpostedconfirmedbyuserid uuid DEFAULT NULL,
+    p_erpnotpostedbasis_clear BOOLEAN DEFAULT FALSE,
+    p_erpnotpostedbasis character varying(20) DEFAULT NULL,
+    p_approvedcontenthash_clear BOOLEAN DEFAULT FALSE,
+    p_approvedcontenthash character varying(64) DEFAULT NULL,
+    p_sentbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_sentbyuserid uuid DEFAULT NULL,
+    p_sendattemptcount integer DEFAULT NULL,
+    p_sealmismatchdetectedat_clear BOOLEAN DEFAULT FALSE,
+    p_sealmismatchdetectedat timestamp with time zone DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryBatches" AS $$
+DECLARE
+    v_updated_count INTEGER;
+BEGIN
+    UPDATE "__mj_BizAppsAccounting"."JournalEntryBatch"
+    SET
+        "JournalEntryBatchNumber" = COALESCE(p_journalentrybatchnumber, "JournalEntryBatchNumber"),
+        "CompanyID" = COALESCE(p_companyid, "CompanyID"),
+        "PostingDate" = COALESCE(p_postingdate, "PostingDate"),
+        "SummaryJournalEntryID" = CASE WHEN p_summaryjournalentryid_clear THEN NULL ELSE COALESCE(p_summaryjournalentryid, "SummaryJournalEntryID") END,
+        "TargetSystem" = COALESCE(p_targetsystem, "TargetSystem"),
+        "BatchedAt" = COALESCE(p_batchedat, "BatchedAt"),
+        "BatchedByUserID" = COALESCE(p_batchedbyuserid, "BatchedByUserID"),
+        "Status" = COALESCE(p_status, "Status"),
+        "TotalEntries" = COALESCE(p_totalentries, "TotalEntries"),
+        "TotalDebits" = COALESCE(p_totaldebits, "TotalDebits"),
+        "TotalCredits" = COALESCE(p_totalcredits, "TotalCredits"),
+        "ExternalJournalEntryBatchRef" = CASE WHEN p_externaljournalentrybatchref_clear THEN NULL ELSE COALESCE(p_externaljournalentrybatchref, "ExternalJournalEntryBatchRef") END,
+        "ApprovedAt" = CASE WHEN p_approvedat_clear THEN NULL ELSE COALESCE(p_approvedat, "ApprovedAt") END,
+        "ApprovedByUserID" = CASE WHEN p_approvedbyuserid_clear THEN NULL ELSE COALESCE(p_approvedbyuserid, "ApprovedByUserID") END,
+        "SentAt" = CASE WHEN p_sentat_clear THEN NULL ELSE COALESCE(p_sentat, "SentAt") END,
+        "PostedAt" = CASE WHEN p_postedat_clear THEN NULL ELSE COALESCE(p_postedat, "PostedAt") END,
+        "ErrorMessage" = CASE WHEN p_errormessage_clear THEN NULL ELSE COALESCE(p_errormessage, "ErrorMessage") END,
+        "ApprovalTaskID" = CASE WHEN p_approvaltaskid_clear THEN NULL ELSE COALESCE(p_approvaltaskid, "ApprovalTaskID") END,
+        "ApprovalTaskRaisedAt" = CASE WHEN p_approvaltaskraisedat_clear THEN NULL ELSE COALESCE(p_approvaltaskraisedat, "ApprovalTaskRaisedAt") END,
+        "ArchiveReason" = CASE WHEN p_archivereason_clear THEN NULL ELSE COALESCE(p_archivereason, "ArchiveReason") END,
+        "ArchivedAt" = CASE WHEN p_archivedat_clear THEN NULL ELSE COALESCE(p_archivedat, "ArchivedAt") END,
+        "ArchivedByUserID" = CASE WHEN p_archivedbyuserid_clear THEN NULL ELSE COALESCE(p_archivedbyuserid, "ArchivedByUserID") END,
+        "CancelReason" = CASE WHEN p_cancelreason_clear THEN NULL ELSE COALESCE(p_cancelreason, "CancelReason") END,
+        "CancelledAt" = CASE WHEN p_cancelledat_clear THEN NULL ELSE COALESCE(p_cancelledat, "CancelledAt") END,
+        "CancelledByUserID" = CASE WHEN p_cancelledbyuserid_clear THEN NULL ELSE COALESCE(p_cancelledbyuserid, "CancelledByUserID") END,
+        "ERPNotPostedConfirmedAt" = CASE WHEN p_erpnotpostedconfirmedat_clear THEN NULL ELSE COALESCE(p_erpnotpostedconfirmedat, "ERPNotPostedConfirmedAt") END,
+        "ERPNotPostedConfirmedByUserID" = CASE WHEN p_erpnotpostedconfirmedbyuserid_clear THEN NULL ELSE COALESCE(p_erpnotpostedconfirmedbyuserid, "ERPNotPostedConfirmedByUserID") END,
+        "ERPNotPostedBasis" = CASE WHEN p_erpnotpostedbasis_clear THEN NULL ELSE COALESCE(p_erpnotpostedbasis, "ERPNotPostedBasis") END,
+        "ApprovedContentHash" = CASE WHEN p_approvedcontenthash_clear THEN NULL ELSE COALESCE(p_approvedcontenthash, "ApprovedContentHash") END,
+        "SentByUserID" = CASE WHEN p_sentbyuserid_clear THEN NULL ELSE COALESCE(p_sentbyuserid, "SentByUserID") END,
+        "SendAttemptCount" = COALESCE(p_sendattemptcount, "SendAttemptCount"),
+        "SealMismatchDetectedAt" = CASE WHEN p_sealmismatchdetectedat_clear THEN NULL ELSE COALESCE(p_sealmismatchdetectedat, "SealMismatchDetectedAt") END
+    WHERE "ID" = p_id;
+
+    GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+    IF v_updated_count = 0 THEN
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+    WHERE "ID" = p_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration";
+

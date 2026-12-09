@@ -570,3 +570,162 @@ COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."PostingSt
 /* SQL text to update existing entities from schema */
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Accounting Company Profiles */
+
+
+-- ============================================================
+-- Restore/create CRUD functions for PostgreSQL catalog parity
+-- ============================================================
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spCreateAccountingCompanyProfile'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile"(
+    p_id uuid DEFAULT NULL,
+    p_entitytype character varying(30) DEFAULT NULL,
+    p_legalstructuretype_clear BOOLEAN DEFAULT FALSE,
+    p_legalstructuretype character varying(30) DEFAULT NULL,
+    p_incorporationdate_clear BOOLEAN DEFAULT FALSE,
+    p_incorporationdate date DEFAULT NULL,
+    p_jurisdictioncountry_clear BOOLEAN DEFAULT FALSE,
+    p_jurisdictioncountry character(2) DEFAULT NULL,
+    p_jurisdictionregion_clear BOOLEAN DEFAULT FALSE,
+    p_jurisdictionregion character varying(50) DEFAULT NULL,
+    p_federaltaxid_clear BOOLEAN DEFAULT FALSE,
+    p_federaltaxid character varying(40) DEFAULT NULL,
+    p_operatingtimezone_clear BOOLEAN DEFAULT FALSE,
+    p_operatingtimezone character varying(60) DEFAULT NULL,
+    p_companycode character varying(20) DEFAULT NULL,
+    p_functionalcurrencycode character(3) DEFAULT NULL,
+    p_reportingcurrencycode_clear BOOLEAN DEFAULT FALSE,
+    p_reportingcurrencycode character(3) DEFAULT NULL,
+    p_fiscalyearstartmonth smallint DEFAULT NULL,
+    p_fiscalyearstartday smallint DEFAULT NULL,
+    p_parentaccountingcompanyid_clear BOOLEAN DEFAULT FALSE,
+    p_parentaccountingcompanyid uuid DEFAULT NULL,
+    p_approvalcfouserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvalcfouserid uuid DEFAULT NULL,
+    p_isactive boolean DEFAULT NULL,
+    p_postingstartdate_clear BOOLEAN DEFAULT FALSE,
+    p_postingstartdate date DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" AS $$
+DECLARE
+    v_new_id UUID := COALESCE(p_id, gen_random_uuid());
+BEGIN
+    INSERT INTO "__mj_BizAppsAccounting"."AccountingCompanyProfile" (
+        "ID", "EntityType", "LegalStructureType", "IncorporationDate", "JurisdictionCountry", "JurisdictionRegion", "FederalTaxID", "OperatingTimeZone", "CompanyCode", "FunctionalCurrencyCode", "ReportingCurrencyCode", "FiscalYearStartMonth", "FiscalYearStartDay", "ParentAccountingCompanyID", "ApprovalCFOUserID", "IsActive", "PostingStartDate"
+    ) VALUES (
+        v_new_id,
+        COALESCE(p_entitytype, 'Subsidiary'::character varying),
+        CASE WHEN p_legalstructuretype_clear THEN NULL ELSE p_legalstructuretype END,
+        CASE WHEN p_incorporationdate_clear THEN NULL ELSE p_incorporationdate END,
+        CASE WHEN p_jurisdictioncountry_clear THEN NULL ELSE p_jurisdictioncountry END,
+        CASE WHEN p_jurisdictionregion_clear THEN NULL ELSE p_jurisdictionregion END,
+        CASE WHEN p_federaltaxid_clear THEN NULL ELSE p_federaltaxid END,
+        CASE WHEN p_operatingtimezone_clear THEN NULL ELSE p_operatingtimezone END,
+        p_companycode,
+        p_functionalcurrencycode,
+        CASE WHEN p_reportingcurrencycode_clear THEN NULL ELSE p_reportingcurrencycode END,
+        COALESCE(p_fiscalyearstartmonth, 1),
+        COALESCE(p_fiscalyearstartday, 1),
+        CASE WHEN p_parentaccountingcompanyid_clear THEN NULL ELSE p_parentaccountingcompanyid END,
+        CASE WHEN p_approvalcfouserid_clear THEN NULL ELSE p_approvalcfouserid END,
+        COALESCE(p_isactive, true),
+        CASE WHEN p_postingstartdate_clear THEN NULL ELSE p_postingstartdate END
+    );
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles"
+    WHERE "ID" = v_new_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spUpdateAccountingCompanyProfile'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile"(
+    p_id uuid,
+    p_entitytype character varying(30) DEFAULT NULL,
+    p_legalstructuretype_clear BOOLEAN DEFAULT FALSE,
+    p_legalstructuretype character varying(30) DEFAULT NULL,
+    p_incorporationdate_clear BOOLEAN DEFAULT FALSE,
+    p_incorporationdate date DEFAULT NULL,
+    p_jurisdictioncountry_clear BOOLEAN DEFAULT FALSE,
+    p_jurisdictioncountry character(2) DEFAULT NULL,
+    p_jurisdictionregion_clear BOOLEAN DEFAULT FALSE,
+    p_jurisdictionregion character varying(50) DEFAULT NULL,
+    p_federaltaxid_clear BOOLEAN DEFAULT FALSE,
+    p_federaltaxid character varying(40) DEFAULT NULL,
+    p_operatingtimezone_clear BOOLEAN DEFAULT FALSE,
+    p_operatingtimezone character varying(60) DEFAULT NULL,
+    p_companycode character varying(20) DEFAULT NULL,
+    p_functionalcurrencycode character(3) DEFAULT NULL,
+    p_reportingcurrencycode_clear BOOLEAN DEFAULT FALSE,
+    p_reportingcurrencycode character(3) DEFAULT NULL,
+    p_fiscalyearstartmonth smallint DEFAULT NULL,
+    p_fiscalyearstartday smallint DEFAULT NULL,
+    p_parentaccountingcompanyid_clear BOOLEAN DEFAULT FALSE,
+    p_parentaccountingcompanyid uuid DEFAULT NULL,
+    p_approvalcfouserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvalcfouserid uuid DEFAULT NULL,
+    p_isactive boolean DEFAULT NULL,
+    p_postingstartdate_clear BOOLEAN DEFAULT FALSE,
+    p_postingstartdate date DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" AS $$
+DECLARE
+    v_updated_count INTEGER;
+BEGIN
+    UPDATE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+    SET
+        "EntityType" = COALESCE(p_entitytype, "EntityType"),
+        "LegalStructureType" = CASE WHEN p_legalstructuretype_clear THEN NULL ELSE COALESCE(p_legalstructuretype, "LegalStructureType") END,
+        "IncorporationDate" = CASE WHEN p_incorporationdate_clear THEN NULL ELSE COALESCE(p_incorporationdate, "IncorporationDate") END,
+        "JurisdictionCountry" = CASE WHEN p_jurisdictioncountry_clear THEN NULL ELSE COALESCE(p_jurisdictioncountry, "JurisdictionCountry") END,
+        "JurisdictionRegion" = CASE WHEN p_jurisdictionregion_clear THEN NULL ELSE COALESCE(p_jurisdictionregion, "JurisdictionRegion") END,
+        "FederalTaxID" = CASE WHEN p_federaltaxid_clear THEN NULL ELSE COALESCE(p_federaltaxid, "FederalTaxID") END,
+        "OperatingTimeZone" = CASE WHEN p_operatingtimezone_clear THEN NULL ELSE COALESCE(p_operatingtimezone, "OperatingTimeZone") END,
+        "CompanyCode" = COALESCE(p_companycode, "CompanyCode"),
+        "FunctionalCurrencyCode" = COALESCE(p_functionalcurrencycode, "FunctionalCurrencyCode"),
+        "ReportingCurrencyCode" = CASE WHEN p_reportingcurrencycode_clear THEN NULL ELSE COALESCE(p_reportingcurrencycode, "ReportingCurrencyCode") END,
+        "FiscalYearStartMonth" = COALESCE(p_fiscalyearstartmonth, "FiscalYearStartMonth"),
+        "FiscalYearStartDay" = COALESCE(p_fiscalyearstartday, "FiscalYearStartDay"),
+        "ParentAccountingCompanyID" = CASE WHEN p_parentaccountingcompanyid_clear THEN NULL ELSE COALESCE(p_parentaccountingcompanyid, "ParentAccountingCompanyID") END,
+        "ApprovalCFOUserID" = CASE WHEN p_approvalcfouserid_clear THEN NULL ELSE COALESCE(p_approvalcfouserid, "ApprovalCFOUserID") END,
+        "IsActive" = COALESCE(p_isactive, "IsActive"),
+        "PostingStartDate" = CASE WHEN p_postingstartdate_clear THEN NULL ELSE COALESCE(p_postingstartdate, "PostingStartDate") END
+    WHERE "ID" = p_id;
+
+    GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+    IF v_updated_count = 0 THEN
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles"
+    WHERE "ID" = p_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration";
+

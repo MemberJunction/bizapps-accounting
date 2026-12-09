@@ -577,3 +577,142 @@ COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."ExternalBankAccountNumbe
 /* SQL text to update existing entities from schema */
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: GL Accounts */
+
+
+-- ============================================================
+-- Restore CRUD functions dropped by CASCADE view rebuild above
+-- ============================================================
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spCreateGLAccount'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount"(
+    p_id uuid DEFAULT NULL,
+    p_companyid uuid DEFAULT NULL,
+    p_code character varying(40) DEFAULT NULL,
+    p_name character varying(200) DEFAULT NULL,
+    p_accounttype character varying(15) DEFAULT NULL,
+    p_parentglaccountid_clear BOOLEAN DEFAULT FALSE,
+    p_parentglaccountid uuid DEFAULT NULL,
+    p_currencycode_clear BOOLEAN DEFAULT FALSE,
+    p_currencycode character(3) DEFAULT NULL,
+    p_externalsystem_clear BOOLEAN DEFAULT FALSE,
+    p_externalsystem character varying(50) DEFAULT NULL,
+    p_externalaccountid_clear BOOLEAN DEFAULT FALSE,
+    p_externalaccountid character varying(100) DEFAULT NULL,
+    p_isactive boolean DEFAULT NULL,
+    p_issystemseeded boolean DEFAULT NULL,
+    p_description_clear BOOLEAN DEFAULT FALSE,
+    p_description text DEFAULT NULL,
+    p_iscontrolaccount boolean DEFAULT NULL,
+    p_externalbankaccountnumber_clear BOOLEAN DEFAULT FALSE,
+    p_externalbankaccountnumber character varying(20) DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccounts" AS $$
+DECLARE
+    v_new_id UUID := COALESCE(p_id, gen_random_uuid());
+BEGIN
+    INSERT INTO "__mj_BizAppsAccounting"."GLAccount" (
+        "ID", "CompanyID", "Code", "Name", "AccountType", "ParentGLAccountID", "CurrencyCode", "ExternalSystem", "ExternalAccountID", "IsActive", "IsSystemSeeded", "Description", "IsControlAccount", "ExternalBankAccountNumber"
+    ) VALUES (
+        v_new_id,
+        p_companyid,
+        p_code,
+        p_name,
+        p_accounttype,
+        CASE WHEN p_parentglaccountid_clear THEN NULL ELSE p_parentglaccountid END,
+        CASE WHEN p_currencycode_clear THEN NULL ELSE p_currencycode END,
+        CASE WHEN p_externalsystem_clear THEN NULL ELSE p_externalsystem END,
+        CASE WHEN p_externalaccountid_clear THEN NULL ELSE p_externalaccountid END,
+        COALESCE(p_isactive, true),
+        COALESCE(p_issystemseeded, false),
+        CASE WHEN p_description_clear THEN NULL ELSE p_description END,
+        COALESCE(p_iscontrolaccount, false),
+        CASE WHEN p_externalbankaccountnumber_clear THEN NULL ELSE p_externalbankaccountnumber END
+    );
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccounts"
+    WHERE "ID" = v_new_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spUpdateGLAccount'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount"(
+    p_id uuid,
+    p_companyid uuid DEFAULT NULL,
+    p_code character varying(40) DEFAULT NULL,
+    p_name character varying(200) DEFAULT NULL,
+    p_accounttype character varying(15) DEFAULT NULL,
+    p_parentglaccountid_clear BOOLEAN DEFAULT FALSE,
+    p_parentglaccountid uuid DEFAULT NULL,
+    p_currencycode_clear BOOLEAN DEFAULT FALSE,
+    p_currencycode character(3) DEFAULT NULL,
+    p_externalsystem_clear BOOLEAN DEFAULT FALSE,
+    p_externalsystem character varying(50) DEFAULT NULL,
+    p_externalaccountid_clear BOOLEAN DEFAULT FALSE,
+    p_externalaccountid character varying(100) DEFAULT NULL,
+    p_isactive boolean DEFAULT NULL,
+    p_issystemseeded boolean DEFAULT NULL,
+    p_description_clear BOOLEAN DEFAULT FALSE,
+    p_description text DEFAULT NULL,
+    p_iscontrolaccount boolean DEFAULT NULL,
+    p_externalbankaccountnumber_clear BOOLEAN DEFAULT FALSE,
+    p_externalbankaccountnumber character varying(20) DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccounts" AS $$
+DECLARE
+    v_updated_count INTEGER;
+BEGIN
+    UPDATE "__mj_BizAppsAccounting"."GLAccount"
+    SET
+        "CompanyID" = COALESCE(p_companyid, "CompanyID"),
+        "Code" = COALESCE(p_code, "Code"),
+        "Name" = COALESCE(p_name, "Name"),
+        "AccountType" = COALESCE(p_accounttype, "AccountType"),
+        "ParentGLAccountID" = CASE WHEN p_parentglaccountid_clear THEN NULL ELSE COALESCE(p_parentglaccountid, "ParentGLAccountID") END,
+        "CurrencyCode" = CASE WHEN p_currencycode_clear THEN NULL ELSE COALESCE(p_currencycode, "CurrencyCode") END,
+        "ExternalSystem" = CASE WHEN p_externalsystem_clear THEN NULL ELSE COALESCE(p_externalsystem, "ExternalSystem") END,
+        "ExternalAccountID" = CASE WHEN p_externalaccountid_clear THEN NULL ELSE COALESCE(p_externalaccountid, "ExternalAccountID") END,
+        "IsActive" = COALESCE(p_isactive, "IsActive"),
+        "IsSystemSeeded" = COALESCE(p_issystemseeded, "IsSystemSeeded"),
+        "Description" = CASE WHEN p_description_clear THEN NULL ELSE COALESCE(p_description, "Description") END,
+        "IsControlAccount" = COALESCE(p_iscontrolaccount, "IsControlAccount"),
+        "ExternalBankAccountNumber" = CASE WHEN p_externalbankaccountnumber_clear THEN NULL ELSE COALESCE(p_externalbankaccountnumber, "ExternalBankAccountNumber") END
+    WHERE "ID" = p_id;
+
+    GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+    IF v_updated_count = 0 THEN
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccounts"
+    WHERE "ID" = p_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" TO "cdp_Developer", "cdp_Integration";
+

@@ -2334,3 +2334,492 @@ COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."ApprovedByUserID" IS 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Journal Entries */
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Journal Entries */
+
+
+-- ============================================================
+-- Restore/create CRUD functions for PostgreSQL catalog parity
+-- ============================================================
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spCreateGLAccount'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount"(
+    p_id uuid DEFAULT NULL,
+    p_companyid uuid DEFAULT NULL,
+    p_code character varying(40) DEFAULT NULL,
+    p_name character varying(200) DEFAULT NULL,
+    p_accounttype character varying(15) DEFAULT NULL,
+    p_parentglaccountid_clear BOOLEAN DEFAULT FALSE,
+    p_parentglaccountid uuid DEFAULT NULL,
+    p_currencycode_clear BOOLEAN DEFAULT FALSE,
+    p_currencycode character(3) DEFAULT NULL,
+    p_externalsystem_clear BOOLEAN DEFAULT FALSE,
+    p_externalsystem character varying(50) DEFAULT NULL,
+    p_externalaccountid_clear BOOLEAN DEFAULT FALSE,
+    p_externalaccountid character varying(100) DEFAULT NULL,
+    p_isactive boolean DEFAULT NULL,
+    p_issystemseeded boolean DEFAULT NULL,
+    p_description_clear BOOLEAN DEFAULT FALSE,
+    p_description text DEFAULT NULL,
+    p_iscontrolaccount boolean DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccounts" AS $$
+DECLARE
+    v_new_id UUID := COALESCE(p_id, gen_random_uuid());
+BEGIN
+    INSERT INTO "__mj_BizAppsAccounting"."GLAccount" (
+        "ID", "CompanyID", "Code", "Name", "AccountType", "ParentGLAccountID", "CurrencyCode", "ExternalSystem", "ExternalAccountID", "IsActive", "IsSystemSeeded", "Description", "IsControlAccount"
+    ) VALUES (
+        v_new_id,
+        p_companyid,
+        p_code,
+        p_name,
+        p_accounttype,
+        CASE WHEN p_parentglaccountid_clear THEN NULL ELSE p_parentglaccountid END,
+        CASE WHEN p_currencycode_clear THEN NULL ELSE p_currencycode END,
+        CASE WHEN p_externalsystem_clear THEN NULL ELSE p_externalsystem END,
+        CASE WHEN p_externalaccountid_clear THEN NULL ELSE p_externalaccountid END,
+        COALESCE(p_isactive, true),
+        COALESCE(p_issystemseeded, false),
+        CASE WHEN p_description_clear THEN NULL ELSE p_description END,
+        COALESCE(p_iscontrolaccount, false)
+    );
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccounts"
+    WHERE "ID" = v_new_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spUpdateGLAccount'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount"(
+    p_id uuid,
+    p_companyid uuid DEFAULT NULL,
+    p_code character varying(40) DEFAULT NULL,
+    p_name character varying(200) DEFAULT NULL,
+    p_accounttype character varying(15) DEFAULT NULL,
+    p_parentglaccountid_clear BOOLEAN DEFAULT FALSE,
+    p_parentglaccountid uuid DEFAULT NULL,
+    p_currencycode_clear BOOLEAN DEFAULT FALSE,
+    p_currencycode character(3) DEFAULT NULL,
+    p_externalsystem_clear BOOLEAN DEFAULT FALSE,
+    p_externalsystem character varying(50) DEFAULT NULL,
+    p_externalaccountid_clear BOOLEAN DEFAULT FALSE,
+    p_externalaccountid character varying(100) DEFAULT NULL,
+    p_isactive boolean DEFAULT NULL,
+    p_issystemseeded boolean DEFAULT NULL,
+    p_description_clear BOOLEAN DEFAULT FALSE,
+    p_description text DEFAULT NULL,
+    p_iscontrolaccount boolean DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccounts" AS $$
+DECLARE
+    v_updated_count INTEGER;
+BEGIN
+    UPDATE "__mj_BizAppsAccounting"."GLAccount"
+    SET
+        "CompanyID" = COALESCE(p_companyid, "CompanyID"),
+        "Code" = COALESCE(p_code, "Code"),
+        "Name" = COALESCE(p_name, "Name"),
+        "AccountType" = COALESCE(p_accounttype, "AccountType"),
+        "ParentGLAccountID" = CASE WHEN p_parentglaccountid_clear THEN NULL ELSE COALESCE(p_parentglaccountid, "ParentGLAccountID") END,
+        "CurrencyCode" = CASE WHEN p_currencycode_clear THEN NULL ELSE COALESCE(p_currencycode, "CurrencyCode") END,
+        "ExternalSystem" = CASE WHEN p_externalsystem_clear THEN NULL ELSE COALESCE(p_externalsystem, "ExternalSystem") END,
+        "ExternalAccountID" = CASE WHEN p_externalaccountid_clear THEN NULL ELSE COALESCE(p_externalaccountid, "ExternalAccountID") END,
+        "IsActive" = COALESCE(p_isactive, "IsActive"),
+        "IsSystemSeeded" = COALESCE(p_issystemseeded, "IsSystemSeeded"),
+        "Description" = CASE WHEN p_description_clear THEN NULL ELSE COALESCE(p_description, "Description") END,
+        "IsControlAccount" = COALESCE(p_iscontrolaccount, "IsControlAccount")
+    WHERE "ID" = p_id;
+
+    GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+    IF v_updated_count = 0 THEN
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccounts"
+    WHERE "ID" = p_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spCreateAccountingCompanyProfile'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile"(
+    p_id uuid DEFAULT NULL,
+    p_entitytype character varying(30) DEFAULT NULL,
+    p_legalstructuretype_clear BOOLEAN DEFAULT FALSE,
+    p_legalstructuretype character varying(30) DEFAULT NULL,
+    p_incorporationdate_clear BOOLEAN DEFAULT FALSE,
+    p_incorporationdate date DEFAULT NULL,
+    p_jurisdictioncountry_clear BOOLEAN DEFAULT FALSE,
+    p_jurisdictioncountry character(2) DEFAULT NULL,
+    p_jurisdictionregion_clear BOOLEAN DEFAULT FALSE,
+    p_jurisdictionregion character varying(50) DEFAULT NULL,
+    p_federaltaxid_clear BOOLEAN DEFAULT FALSE,
+    p_federaltaxid character varying(40) DEFAULT NULL,
+    p_operatingtimezone_clear BOOLEAN DEFAULT FALSE,
+    p_operatingtimezone character varying(60) DEFAULT NULL,
+    p_companycode character varying(20) DEFAULT NULL,
+    p_functionalcurrencycode character(3) DEFAULT NULL,
+    p_reportingcurrencycode_clear BOOLEAN DEFAULT FALSE,
+    p_reportingcurrencycode character(3) DEFAULT NULL,
+    p_fiscalyearstartmonth smallint DEFAULT NULL,
+    p_fiscalyearstartday smallint DEFAULT NULL,
+    p_parentaccountingcompanyid_clear BOOLEAN DEFAULT FALSE,
+    p_parentaccountingcompanyid uuid DEFAULT NULL,
+    p_approvalcfouserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvalcfouserid uuid DEFAULT NULL,
+    p_isactive boolean DEFAULT NULL,
+    p_postingstartdate_clear BOOLEAN DEFAULT FALSE,
+    p_postingstartdate date DEFAULT NULL,
+    p_manualjournalentryapprovalthreshold_clear BOOLEAN DEFAULT FALSE,
+    p_manualjournalentryapprovalthreshold numeric(19,4) DEFAULT NULL,
+    p_manualjournalentryapproverroleid_clear BOOLEAN DEFAULT FALSE,
+    p_manualjournalentryapproverroleid uuid DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" AS $$
+DECLARE
+    v_new_id UUID := COALESCE(p_id, gen_random_uuid());
+BEGIN
+    INSERT INTO "__mj_BizAppsAccounting"."AccountingCompanyProfile" (
+        "ID", "EntityType", "LegalStructureType", "IncorporationDate", "JurisdictionCountry", "JurisdictionRegion", "FederalTaxID", "OperatingTimeZone", "CompanyCode", "FunctionalCurrencyCode", "ReportingCurrencyCode", "FiscalYearStartMonth", "FiscalYearStartDay", "ParentAccountingCompanyID", "ApprovalCFOUserID", "IsActive", "PostingStartDate", "ManualJournalEntryApprovalThreshold", "ManualJournalEntryApproverRoleID"
+    ) VALUES (
+        v_new_id,
+        COALESCE(p_entitytype, 'Subsidiary'::character varying),
+        CASE WHEN p_legalstructuretype_clear THEN NULL ELSE p_legalstructuretype END,
+        CASE WHEN p_incorporationdate_clear THEN NULL ELSE p_incorporationdate END,
+        CASE WHEN p_jurisdictioncountry_clear THEN NULL ELSE p_jurisdictioncountry END,
+        CASE WHEN p_jurisdictionregion_clear THEN NULL ELSE p_jurisdictionregion END,
+        CASE WHEN p_federaltaxid_clear THEN NULL ELSE p_federaltaxid END,
+        CASE WHEN p_operatingtimezone_clear THEN NULL ELSE p_operatingtimezone END,
+        p_companycode,
+        p_functionalcurrencycode,
+        CASE WHEN p_reportingcurrencycode_clear THEN NULL ELSE p_reportingcurrencycode END,
+        COALESCE(p_fiscalyearstartmonth, 1),
+        COALESCE(p_fiscalyearstartday, 1),
+        CASE WHEN p_parentaccountingcompanyid_clear THEN NULL ELSE p_parentaccountingcompanyid END,
+        CASE WHEN p_approvalcfouserid_clear THEN NULL ELSE p_approvalcfouserid END,
+        COALESCE(p_isactive, true),
+        CASE WHEN p_postingstartdate_clear THEN NULL ELSE p_postingstartdate END,
+        CASE WHEN p_manualjournalentryapprovalthreshold_clear THEN NULL ELSE p_manualjournalentryapprovalthreshold END,
+        CASE WHEN p_manualjournalentryapproverroleid_clear THEN NULL ELSE p_manualjournalentryapproverroleid END
+    );
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles"
+    WHERE "ID" = v_new_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spUpdateAccountingCompanyProfile'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile"(
+    p_id uuid,
+    p_entitytype character varying(30) DEFAULT NULL,
+    p_legalstructuretype_clear BOOLEAN DEFAULT FALSE,
+    p_legalstructuretype character varying(30) DEFAULT NULL,
+    p_incorporationdate_clear BOOLEAN DEFAULT FALSE,
+    p_incorporationdate date DEFAULT NULL,
+    p_jurisdictioncountry_clear BOOLEAN DEFAULT FALSE,
+    p_jurisdictioncountry character(2) DEFAULT NULL,
+    p_jurisdictionregion_clear BOOLEAN DEFAULT FALSE,
+    p_jurisdictionregion character varying(50) DEFAULT NULL,
+    p_federaltaxid_clear BOOLEAN DEFAULT FALSE,
+    p_federaltaxid character varying(40) DEFAULT NULL,
+    p_operatingtimezone_clear BOOLEAN DEFAULT FALSE,
+    p_operatingtimezone character varying(60) DEFAULT NULL,
+    p_companycode character varying(20) DEFAULT NULL,
+    p_functionalcurrencycode character(3) DEFAULT NULL,
+    p_reportingcurrencycode_clear BOOLEAN DEFAULT FALSE,
+    p_reportingcurrencycode character(3) DEFAULT NULL,
+    p_fiscalyearstartmonth smallint DEFAULT NULL,
+    p_fiscalyearstartday smallint DEFAULT NULL,
+    p_parentaccountingcompanyid_clear BOOLEAN DEFAULT FALSE,
+    p_parentaccountingcompanyid uuid DEFAULT NULL,
+    p_approvalcfouserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvalcfouserid uuid DEFAULT NULL,
+    p_isactive boolean DEFAULT NULL,
+    p_postingstartdate_clear BOOLEAN DEFAULT FALSE,
+    p_postingstartdate date DEFAULT NULL,
+    p_manualjournalentryapprovalthreshold_clear BOOLEAN DEFAULT FALSE,
+    p_manualjournalentryapprovalthreshold numeric(19,4) DEFAULT NULL,
+    p_manualjournalentryapproverroleid_clear BOOLEAN DEFAULT FALSE,
+    p_manualjournalentryapproverroleid uuid DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" AS $$
+DECLARE
+    v_updated_count INTEGER;
+BEGIN
+    UPDATE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+    SET
+        "EntityType" = COALESCE(p_entitytype, "EntityType"),
+        "LegalStructureType" = CASE WHEN p_legalstructuretype_clear THEN NULL ELSE COALESCE(p_legalstructuretype, "LegalStructureType") END,
+        "IncorporationDate" = CASE WHEN p_incorporationdate_clear THEN NULL ELSE COALESCE(p_incorporationdate, "IncorporationDate") END,
+        "JurisdictionCountry" = CASE WHEN p_jurisdictioncountry_clear THEN NULL ELSE COALESCE(p_jurisdictioncountry, "JurisdictionCountry") END,
+        "JurisdictionRegion" = CASE WHEN p_jurisdictionregion_clear THEN NULL ELSE COALESCE(p_jurisdictionregion, "JurisdictionRegion") END,
+        "FederalTaxID" = CASE WHEN p_federaltaxid_clear THEN NULL ELSE COALESCE(p_federaltaxid, "FederalTaxID") END,
+        "OperatingTimeZone" = CASE WHEN p_operatingtimezone_clear THEN NULL ELSE COALESCE(p_operatingtimezone, "OperatingTimeZone") END,
+        "CompanyCode" = COALESCE(p_companycode, "CompanyCode"),
+        "FunctionalCurrencyCode" = COALESCE(p_functionalcurrencycode, "FunctionalCurrencyCode"),
+        "ReportingCurrencyCode" = CASE WHEN p_reportingcurrencycode_clear THEN NULL ELSE COALESCE(p_reportingcurrencycode, "ReportingCurrencyCode") END,
+        "FiscalYearStartMonth" = COALESCE(p_fiscalyearstartmonth, "FiscalYearStartMonth"),
+        "FiscalYearStartDay" = COALESCE(p_fiscalyearstartday, "FiscalYearStartDay"),
+        "ParentAccountingCompanyID" = CASE WHEN p_parentaccountingcompanyid_clear THEN NULL ELSE COALESCE(p_parentaccountingcompanyid, "ParentAccountingCompanyID") END,
+        "ApprovalCFOUserID" = CASE WHEN p_approvalcfouserid_clear THEN NULL ELSE COALESCE(p_approvalcfouserid, "ApprovalCFOUserID") END,
+        "IsActive" = COALESCE(p_isactive, "IsActive"),
+        "PostingStartDate" = CASE WHEN p_postingstartdate_clear THEN NULL ELSE COALESCE(p_postingstartdate, "PostingStartDate") END,
+        "ManualJournalEntryApprovalThreshold" = CASE WHEN p_manualjournalentryapprovalthreshold_clear THEN NULL ELSE COALESCE(p_manualjournalentryapprovalthreshold, "ManualJournalEntryApprovalThreshold") END,
+        "ManualJournalEntryApproverRoleID" = CASE WHEN p_manualjournalentryapproverroleid_clear THEN NULL ELSE COALESCE(p_manualjournalentryapproverroleid, "ManualJournalEntryApproverRoleID") END
+    WHERE "ID" = p_id;
+
+    GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+    IF v_updated_count = 0 THEN
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles"
+    WHERE "ID" = p_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spCreateJournalEntry'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry"(
+    p_id uuid DEFAULT NULL,
+    p_entrynumber character varying(40) DEFAULT NULL,
+    p_companyid uuid DEFAULT NULL,
+    p_effectivedate date DEFAULT NULL,
+    p_entrytypeid uuid DEFAULT NULL,
+    p_status character varying(20) DEFAULT NULL,
+    p_description_clear BOOLEAN DEFAULT FALSE,
+    p_description text DEFAULT NULL,
+    p_linkedentityid_clear BOOLEAN DEFAULT FALSE,
+    p_linkedentityid uuid DEFAULT NULL,
+    p_linkedrecordid_clear BOOLEAN DEFAULT FALSE,
+    p_linkedrecordid character varying(400) DEFAULT NULL,
+    p_reversesjournalentryid_clear BOOLEAN DEFAULT FALSE,
+    p_reversesjournalentryid uuid DEFAULT NULL,
+    p_reversedbyjournalentryid_clear BOOLEAN DEFAULT FALSE,
+    p_reversedbyjournalentryid uuid DEFAULT NULL,
+    p_journalentrybatchid_clear BOOLEAN DEFAULT FALSE,
+    p_journalentrybatchid uuid DEFAULT NULL,
+    p_glpostedat_clear BOOLEAN DEFAULT FALSE,
+    p_glpostedat timestamp with time zone DEFAULT NULL,
+    p_glreferenceid_clear BOOLEAN DEFAULT FALSE,
+    p_glreferenceid character varying(100) DEFAULT NULL,
+    p_fileid_clear BOOLEAN DEFAULT FALSE,
+    p_fileid uuid DEFAULT NULL,
+    p_predictedanomalyprobability_clear BOOLEAN DEFAULT FALSE,
+    p_predictedanomalyprobability numeric(5,4) DEFAULT NULL,
+    p_predictedanomalyriskband_clear BOOLEAN DEFAULT FALSE,
+    p_predictedanomalyriskband character varying(20) DEFAULT NULL,
+    p_predictedanomalyscoredat_clear BOOLEAN DEFAULT FALSE,
+    p_predictedanomalyscoredat timestamp with time zone DEFAULT NULL,
+    p_approvallevel_clear BOOLEAN DEFAULT FALSE,
+    p_approvallevel character varying(20) DEFAULT NULL,
+    p_approvalrequestedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvalrequestedbyuserid uuid DEFAULT NULL,
+    p_approvaltaskid_clear BOOLEAN DEFAULT FALSE,
+    p_approvaltaskid uuid DEFAULT NULL,
+    p_approvedat_clear BOOLEAN DEFAULT FALSE,
+    p_approvedat timestamp with time zone DEFAULT NULL,
+    p_approvedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvedbyuserid uuid DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntries" AS $$
+DECLARE
+    v_new_id UUID := COALESCE(p_id, gen_random_uuid());
+BEGIN
+    INSERT INTO "__mj_BizAppsAccounting"."JournalEntry" (
+        "ID", "EntryNumber", "CompanyID", "EffectiveDate", "EntryTypeID", "Status", "Description", "LinkedEntityID", "LinkedRecordID", "ReversesJournalEntryID", "ReversedByJournalEntryID", "JournalEntryBatchID", "GLPostedAt", "GLReferenceID", "FileID", "PredictedAnomalyProbability", "PredictedAnomalyRiskBand", "PredictedAnomalyScoredAt", "ApprovalLevel", "ApprovalRequestedByUserID", "ApprovalTaskID", "ApprovedAt", "ApprovedByUserID"
+    ) VALUES (
+        v_new_id,
+        p_entrynumber,
+        p_companyid,
+        p_effectivedate,
+        p_entrytypeid,
+        COALESCE(p_status, 'Pending'::character varying),
+        CASE WHEN p_description_clear THEN NULL ELSE p_description END,
+        CASE WHEN p_linkedentityid_clear THEN NULL ELSE p_linkedentityid END,
+        CASE WHEN p_linkedrecordid_clear THEN NULL ELSE p_linkedrecordid END,
+        CASE WHEN p_reversesjournalentryid_clear THEN NULL ELSE p_reversesjournalentryid END,
+        CASE WHEN p_reversedbyjournalentryid_clear THEN NULL ELSE p_reversedbyjournalentryid END,
+        CASE WHEN p_journalentrybatchid_clear THEN NULL ELSE p_journalentrybatchid END,
+        CASE WHEN p_glpostedat_clear THEN NULL ELSE p_glpostedat END,
+        CASE WHEN p_glreferenceid_clear THEN NULL ELSE p_glreferenceid END,
+        CASE WHEN p_fileid_clear THEN NULL ELSE p_fileid END,
+        CASE WHEN p_predictedanomalyprobability_clear THEN NULL ELSE p_predictedanomalyprobability END,
+        CASE WHEN p_predictedanomalyriskband_clear THEN NULL ELSE p_predictedanomalyriskband END,
+        CASE WHEN p_predictedanomalyscoredat_clear THEN NULL ELSE p_predictedanomalyscoredat END,
+        CASE WHEN p_approvallevel_clear THEN NULL ELSE p_approvallevel END,
+        CASE WHEN p_approvalrequestedbyuserid_clear THEN NULL ELSE p_approvalrequestedbyuserid END,
+        CASE WHEN p_approvaltaskid_clear THEN NULL ELSE p_approvaltaskid END,
+        CASE WHEN p_approvedat_clear THEN NULL ELSE p_approvedat END,
+        CASE WHEN p_approvedbyuserid_clear THEN NULL ELSE p_approvedbyuserid END
+    );
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntries"
+    WHERE "ID" = v_new_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spUpdateJournalEntry'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry"(
+    p_id uuid,
+    p_entrynumber character varying(40) DEFAULT NULL,
+    p_companyid uuid DEFAULT NULL,
+    p_effectivedate date DEFAULT NULL,
+    p_entrytypeid uuid DEFAULT NULL,
+    p_status character varying(20) DEFAULT NULL,
+    p_description_clear BOOLEAN DEFAULT FALSE,
+    p_description text DEFAULT NULL,
+    p_linkedentityid_clear BOOLEAN DEFAULT FALSE,
+    p_linkedentityid uuid DEFAULT NULL,
+    p_linkedrecordid_clear BOOLEAN DEFAULT FALSE,
+    p_linkedrecordid character varying(400) DEFAULT NULL,
+    p_reversesjournalentryid_clear BOOLEAN DEFAULT FALSE,
+    p_reversesjournalentryid uuid DEFAULT NULL,
+    p_reversedbyjournalentryid_clear BOOLEAN DEFAULT FALSE,
+    p_reversedbyjournalentryid uuid DEFAULT NULL,
+    p_journalentrybatchid_clear BOOLEAN DEFAULT FALSE,
+    p_journalentrybatchid uuid DEFAULT NULL,
+    p_glpostedat_clear BOOLEAN DEFAULT FALSE,
+    p_glpostedat timestamp with time zone DEFAULT NULL,
+    p_glreferenceid_clear BOOLEAN DEFAULT FALSE,
+    p_glreferenceid character varying(100) DEFAULT NULL,
+    p_fileid_clear BOOLEAN DEFAULT FALSE,
+    p_fileid uuid DEFAULT NULL,
+    p_predictedanomalyprobability_clear BOOLEAN DEFAULT FALSE,
+    p_predictedanomalyprobability numeric(5,4) DEFAULT NULL,
+    p_predictedanomalyriskband_clear BOOLEAN DEFAULT FALSE,
+    p_predictedanomalyriskband character varying(20) DEFAULT NULL,
+    p_predictedanomalyscoredat_clear BOOLEAN DEFAULT FALSE,
+    p_predictedanomalyscoredat timestamp with time zone DEFAULT NULL,
+    p_approvallevel_clear BOOLEAN DEFAULT FALSE,
+    p_approvallevel character varying(20) DEFAULT NULL,
+    p_approvalrequestedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvalrequestedbyuserid uuid DEFAULT NULL,
+    p_approvaltaskid_clear BOOLEAN DEFAULT FALSE,
+    p_approvaltaskid uuid DEFAULT NULL,
+    p_approvedat_clear BOOLEAN DEFAULT FALSE,
+    p_approvedat timestamp with time zone DEFAULT NULL,
+    p_approvedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvedbyuserid uuid DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntries" AS $$
+DECLARE
+    v_updated_count INTEGER;
+BEGIN
+    UPDATE "__mj_BizAppsAccounting"."JournalEntry"
+    SET
+        "EntryNumber" = COALESCE(p_entrynumber, "EntryNumber"),
+        "CompanyID" = COALESCE(p_companyid, "CompanyID"),
+        "EffectiveDate" = COALESCE(p_effectivedate, "EffectiveDate"),
+        "EntryTypeID" = COALESCE(p_entrytypeid, "EntryTypeID"),
+        "Status" = COALESCE(p_status, "Status"),
+        "Description" = CASE WHEN p_description_clear THEN NULL ELSE COALESCE(p_description, "Description") END,
+        "LinkedEntityID" = CASE WHEN p_linkedentityid_clear THEN NULL ELSE COALESCE(p_linkedentityid, "LinkedEntityID") END,
+        "LinkedRecordID" = CASE WHEN p_linkedrecordid_clear THEN NULL ELSE COALESCE(p_linkedrecordid, "LinkedRecordID") END,
+        "ReversesJournalEntryID" = CASE WHEN p_reversesjournalentryid_clear THEN NULL ELSE COALESCE(p_reversesjournalentryid, "ReversesJournalEntryID") END,
+        "ReversedByJournalEntryID" = CASE WHEN p_reversedbyjournalentryid_clear THEN NULL ELSE COALESCE(p_reversedbyjournalentryid, "ReversedByJournalEntryID") END,
+        "JournalEntryBatchID" = CASE WHEN p_journalentrybatchid_clear THEN NULL ELSE COALESCE(p_journalentrybatchid, "JournalEntryBatchID") END,
+        "GLPostedAt" = CASE WHEN p_glpostedat_clear THEN NULL ELSE COALESCE(p_glpostedat, "GLPostedAt") END,
+        "GLReferenceID" = CASE WHEN p_glreferenceid_clear THEN NULL ELSE COALESCE(p_glreferenceid, "GLReferenceID") END,
+        "FileID" = CASE WHEN p_fileid_clear THEN NULL ELSE COALESCE(p_fileid, "FileID") END,
+        "PredictedAnomalyProbability" = CASE WHEN p_predictedanomalyprobability_clear THEN NULL ELSE COALESCE(p_predictedanomalyprobability, "PredictedAnomalyProbability") END,
+        "PredictedAnomalyRiskBand" = CASE WHEN p_predictedanomalyriskband_clear THEN NULL ELSE COALESCE(p_predictedanomalyriskband, "PredictedAnomalyRiskBand") END,
+        "PredictedAnomalyScoredAt" = CASE WHEN p_predictedanomalyscoredat_clear THEN NULL ELSE COALESCE(p_predictedanomalyscoredat, "PredictedAnomalyScoredAt") END,
+        "ApprovalLevel" = CASE WHEN p_approvallevel_clear THEN NULL ELSE COALESCE(p_approvallevel, "ApprovalLevel") END,
+        "ApprovalRequestedByUserID" = CASE WHEN p_approvalrequestedbyuserid_clear THEN NULL ELSE COALESCE(p_approvalrequestedbyuserid, "ApprovalRequestedByUserID") END,
+        "ApprovalTaskID" = CASE WHEN p_approvaltaskid_clear THEN NULL ELSE COALESCE(p_approvaltaskid, "ApprovalTaskID") END,
+        "ApprovedAt" = CASE WHEN p_approvedat_clear THEN NULL ELSE COALESCE(p_approvedat, "ApprovedAt") END,
+        "ApprovedByUserID" = CASE WHEN p_approvedbyuserid_clear THEN NULL ELSE COALESCE(p_approvedbyuserid, "ApprovedByUserID") END
+    WHERE "ID" = p_id;
+
+    GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+    IF v_updated_count = 0 THEN
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntries"
+    WHERE "ID" = p_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration";
+

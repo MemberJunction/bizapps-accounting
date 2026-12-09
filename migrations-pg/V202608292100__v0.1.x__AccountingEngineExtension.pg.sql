@@ -1680,3 +1680,150 @@ COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingEngineExtension"."Configur
 /* spUpdate Permissions for MJ_BizApps_Accounting: Accounting Engine Extensions */
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Journal Entries */
+
+
+-- ============================================================
+-- Restore/create CRUD functions for PostgreSQL catalog parity
+-- ============================================================
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spCreateAccountingEngineExtension'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingEngineExtension"(
+    p_id uuid DEFAULT NULL,
+    p_code character varying(80) DEFAULT NULL,
+    p_name character varying(200) DEFAULT NULL,
+    p_description_clear BOOLEAN DEFAULT FALSE,
+    p_description text DEFAULT NULL,
+    p_driverclass character varying(255) DEFAULT NULL,
+    p_status character varying(20) DEFAULT NULL,
+    p_sequence integer DEFAULT NULL,
+    p_companyid_clear BOOLEAN DEFAULT FALSE,
+    p_companyid uuid DEFAULT NULL,
+    p_configuration_clear BOOLEAN DEFAULT FALSE,
+    p_configuration text DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwAccountingEngineExtensions" AS $$
+DECLARE
+    v_new_id UUID := COALESCE(p_id, gen_random_uuid());
+BEGIN
+    INSERT INTO "__mj_BizAppsAccounting"."AccountingEngineExtension" (
+        "ID", "Code", "Name", "Description", "DriverClass", "Status", "Sequence", "CompanyID", "Configuration"
+    ) VALUES (
+        v_new_id,
+        p_code,
+        p_name,
+        CASE WHEN p_description_clear THEN NULL ELSE p_description END,
+        p_driverclass,
+        COALESCE(p_status, 'Active'::character varying),
+        COALESCE(p_sequence, 0),
+        CASE WHEN p_companyid_clear THEN NULL ELSE p_companyid END,
+        CASE WHEN p_configuration_clear THEN NULL ELSE p_configuration END
+    );
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwAccountingEngineExtensions"
+    WHERE "ID" = v_new_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingEngineExtension" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spUpdateAccountingEngineExtension'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingEngineExtension"(
+    p_id uuid,
+    p_code character varying(80) DEFAULT NULL,
+    p_name character varying(200) DEFAULT NULL,
+    p_description_clear BOOLEAN DEFAULT FALSE,
+    p_description text DEFAULT NULL,
+    p_driverclass character varying(255) DEFAULT NULL,
+    p_status character varying(20) DEFAULT NULL,
+    p_sequence integer DEFAULT NULL,
+    p_companyid_clear BOOLEAN DEFAULT FALSE,
+    p_companyid uuid DEFAULT NULL,
+    p_configuration_clear BOOLEAN DEFAULT FALSE,
+    p_configuration text DEFAULT NULL
+) RETURNS SETOF "__mj_BizAppsAccounting"."vwAccountingEngineExtensions" AS $$
+DECLARE
+    v_updated_count INTEGER;
+BEGIN
+    UPDATE "__mj_BizAppsAccounting"."AccountingEngineExtension"
+    SET
+        "Code" = COALESCE(p_code, "Code"),
+        "Name" = COALESCE(p_name, "Name"),
+        "Description" = CASE WHEN p_description_clear THEN NULL ELSE COALESCE(p_description, "Description") END,
+        "DriverClass" = COALESCE(p_driverclass, "DriverClass"),
+        "Status" = COALESCE(p_status, "Status"),
+        "Sequence" = COALESCE(p_sequence, "Sequence"),
+        "CompanyID" = CASE WHEN p_companyid_clear THEN NULL ELSE COALESCE(p_companyid, "CompanyID") END,
+        "Configuration" = CASE WHEN p_configuration_clear THEN NULL ELSE COALESCE(p_configuration, "Configuration") END
+    WHERE "ID" = p_id;
+
+    GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+    IF v_updated_count = 0 THEN
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT * FROM "__mj_BizAppsAccounting"."vwAccountingEngineExtensions"
+    WHERE "ID" = p_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingEngineExtension" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spDeleteAccountingEngineExtension'
+               AND n.nspname = '__mj_BizAppsAccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingEngineExtension"(
+    p_id uuid
+) RETURNS TABLE("ID" uuid) AS $$
+#variable_conflict use_column
+DECLARE
+    v_affected_count INTEGER;
+BEGIN
+    DELETE FROM "__mj_BizAppsAccounting"."AccountingEngineExtension"
+    WHERE "ID" = p_id;
+
+    GET DIAGNOSTICS v_affected_count = ROW_COUNT;
+    IF v_affected_count = 0 THEN
+        RETURN QUERY SELECT NULL::uuid AS "ID";
+    ELSE
+        RETURN QUERY SELECT p_id AS "ID";
+    END IF;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingEngineExtension" TO "cdp_Developer", "cdp_Integration";
+
