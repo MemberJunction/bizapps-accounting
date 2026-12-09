@@ -437,14 +437,13 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
    * latest StatusChange→Open activity ensures a later close or block can never apply a stale decision.
    * Outcomes whose code tasks-core does not know are skipped.
    */
-  async 
   private async runViewsBatch(queries: RunViewParams[], contextUser: UserInfo): Promise<RunViewResult[]> {
     const vp = this.viewProvider;
     if (typeof vp.RunViews === 'function') return vp.RunViews(queries, contextUser);
     return Promise.all(queries.map((q) => vp.RunView(q, contextUser)));
   }
 
-latestTerminalDecision(taskId: string, contextUser: UserInfo): Promise<RecordedTaskDecision | null> {
+  async latestTerminalDecision(taskId: string, contextUser: UserInfo): Promise<RecordedTaskDecision | null> {
     requireSqlGuid(taskId, 'TasksAppApprovalGate.latestTerminalDecision');
     const [decRes, outRes, actRes] = await this.runViewsBatch([
       { EntityName: TASK_DECISION_ENTITY, ExtraFilter: `TaskID='${taskId}'`, OrderBy: '__mj_CreatedAt DESC', ResultType: 'simple', BypassCache: true },
