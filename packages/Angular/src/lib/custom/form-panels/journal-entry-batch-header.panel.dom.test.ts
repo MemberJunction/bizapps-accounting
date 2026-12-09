@@ -115,6 +115,12 @@ describe('JournalEntryBatchHeaderPanel (DOM + ClassFactory + ui-primitives-core)
         expect(el.querySelector('.mja-bf-head__note')?.textContent).toContain('Posted in Business Central');
     });
 
+    it('shows a dash for a batch with no target system, not "Other"', async () => {
+        const el = await render(await batchWith({ TargetSystem: undefined }));
+        expect(metric(el, 'Target system')).toBe('—');
+        expect(metric(await render(await batchWith({ TargetSystem: 'Other' })), 'Target system')).toBe('Other');
+    });
+
     it('says a batch is not posted rather than leaving the date out, and shows no reference it does not have', async () => {
         const el = await render(await batchWith({ ApprovalTaskID: BATCH_ID, ApprovalTaskRaisedAt: new Date('2026-03-02T15:00:05Z') }));
         expect(metric(el, 'Posted on')).toBe('Not posted');

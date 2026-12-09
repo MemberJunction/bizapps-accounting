@@ -110,7 +110,7 @@ const NO_LOOKUP: JournalReferenceLookup = { Account: () => undefined, Dimension:
 
         <div class="mja-bf-tools">
             @if (Focus; as focus) {
-                <span class="mja-bf-chip mja-bf-chip--info">Netted into {{ focus.Label }}</span>
+                <span class="mja-bf-chip">Netted into {{ focus.Label }}</span>
                 <button type="button" class="mja-bf-btn" (click)="ClearFocus()">Show all entries</button>
             } @else {
                 <input class="mja-bf-search" type="search" placeholder="Search entry number or memo"
@@ -267,7 +267,15 @@ export class JournalEntryBatchEntriesComponent implements OnDestroy {
     @Input() BatchNumber: string | null = null;
 
     /** The batch's summary entry, left out of the list: it is the batch's own entry, not a source. */
-    @Input() SummaryJournalEntryID: string | null = null;
+    @Input()
+    set SummaryJournalEntryID(value: string | null) {
+        const previous = this._summaryJournalEntryID;
+        this._summaryJournalEntryID = value;
+        // A cancelled or rejected batch loses its summary entry and its entries: read them again.
+        if (value !== previous) this.scheduleRestart();
+    }
+    get SummaryJournalEntryID(): string | null { return this._summaryJournalEntryID; }
+    private _summaryJournalEntryID: string | null = null;
 
     /** The summary line to narrow the list to, or null for every entry. */
     @Input()
@@ -634,7 +642,7 @@ export class JournalEntryBatchEntriesComponent implements OnDestroy {
         const aggregate = (alias: string) => AggregateText(result.AggregateResults?.find((a) => a.alias === alias && !a.error)?.value);
         const counted = aggregate('Entries');
         const amount = aggregate('Amount');
-        this.TotalCount = counted !== null ? Number(counted) : (result.TotalRowCount ?? this.Rows.length);
+        this.TotalCount = counted !== null && Number.isFinite(Number(counted)) ? Number(counted) : (result.TotalRowCount ?? this.Rows.length);
         this.Totals = {
             Amount: amount !== null && Number.isFinite(Number(amount)) ? Number(amount) : null,
             FirstDate: aggregate('FirstDate'),
