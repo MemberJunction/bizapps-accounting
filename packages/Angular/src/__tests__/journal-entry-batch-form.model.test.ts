@@ -214,8 +214,14 @@ describe('ID list filters', () => {
   });
 
   it('splits a long ID list into several IN filters', () => {
-    expect(IdInFilters('JournalEntryID', ['a', 'b', 'c'], 2)).toEqual(["JournalEntryID IN ('a','b')", "JournalEntryID IN ('c')"]);
+    expect(IdInFilters('JournalEntryID', [VAL_ALPHA, VAL_NEW, VAL_RENEWAL], 2)).toEqual([
+      `JournalEntryID IN ('${VAL_ALPHA}','${VAL_NEW}')`, `JournalEntryID IN ('${VAL_RENEWAL}')`,
+    ]);
     expect(IdInFilters('JournalEntryID', [])).toEqual([]);
+  });
+
+  it('refuses to write anything but a UUID into a filter, whoever the caller is', () => {
+    expect(() => IdInFilters('JournalEntryID', [VAL_ALPHA, "x' OR 1=1 --"])).toThrow('is not a UUID');
   });
 });
 
@@ -232,6 +238,12 @@ describe('reads that must come back whole', () => {
     expect(RemainingPages(first)).toEqual([
       { Index: 1, StartRow: BATCH_FORM_READ_LIMIT },
       { Index: 1, StartRow: BATCH_FORM_READ_LIMIT * 2 },
+    ]);
+  });
+
+  it('steps by what the first read returned, so a server that caps a page lower leaves no gap', () => {
+    expect(RemainingPages([read(500, 1600)])).toEqual([
+      { Index: 0, StartRow: 500 }, { Index: 0, StartRow: 1000 }, { Index: 0, StartRow: 1500 },
     ]);
   });
 

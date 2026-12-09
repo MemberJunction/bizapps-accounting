@@ -207,6 +207,7 @@ export class JournalEntryBatchHeaderPanel extends BaseFormPanel<mjBizAppsAccount
     }
 
     public get TargetLabel(): string {
+        if (!this.Record.TargetSystem) return '—';
         const label = TargetSystemLabel(this.Record.TargetSystem);
         return label === 'the ERP' ? 'Other' : label;
     }

@@ -352,6 +352,21 @@ describe('JournalEntryBatchJournalPanel (DOM + ClassFactory + ui-primitives-core
         expect(filters.filter((f) => f.startsWith(LINE_ENTITY) && f.includes("JournalEntryID='"))).toEqual([]);
     });
 
+    it('reads the source entries again when a cancel or reject clears the batch summary entry', async () => {
+        const batch = await batchWith({});
+        const fixture = await render(batch);
+        const el = fixture.nativeElement as HTMLElement;
+        expect(entryNumbers(el)).toEqual(['JE-2026-000001', 'JE-2026-000002']);
+
+        // The server cancelled the batch: no summary entry, and its entries are detached.
+        members = [];
+        assignPanelRecordFields(batch, { Status: 'Cancelled', SummaryJournalEntryID: null });
+        await fixture.componentInstance.Load();
+        await settle(fixture);
+
+        expect(entryNumbers(el)).toEqual([]);
+    });
+
     it('shows a read that failed instead of an empty journal', async () => {
         vi.spyOn(RunView.prototype, 'RunViews').mockResolvedValue([
             { ...viewResult<Row>([]), Success: false, ErrorMessage: 'Permission denied loading the entry' },
