@@ -3121,6 +3121,7 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteFinanceExceptionType"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
+#variable_conflict use_column
 BEGIN
     DELETE FROM "__mj_BizAppsAccounting"."FinanceExceptionType" WHERE "ID" = p_id;
     RETURN QUERY SELECT p_id;
@@ -3260,7 +3261,8 @@ BEGIN
         "Status" = COALESCE(p_status, "Status"),
         "ReviewedByUserID" = CASE WHEN p_reviewedbyuserid_clear THEN NULL ELSE COALESCE(p_reviewedbyuserid, "ReviewedByUserID") END,
         "ReviewedAt" = CASE WHEN p_reviewedat_clear THEN NULL ELSE COALESCE(p_reviewedat, "ReviewedAt") END,
-        "ReviewNote" = CASE WHEN p_reviewnote_clear THEN NULL ELSE COALESCE(p_reviewnote, "ReviewNote") END
+        "ReviewNote" = CASE WHEN p_reviewnote_clear THEN NULL ELSE COALESCE(p_reviewnote, "ReviewNote") END,
+        "__mj_UpdatedAt" = NOW()
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_updated_count = ROW_COUNT;
