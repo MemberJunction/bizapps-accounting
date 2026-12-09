@@ -1,23 +1,35 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { IMetadataProvider, Metadata, RunView, RunViewParams, RunViewResult, UserInfo } from '@memberjunction/core';
+import { NavigationService } from '@memberjunction/ng-shared';
+import { DashboardFilterBarComponent } from '@mj-biz-apps/common-ng';
 import { AccountingOverviewPageComponent } from './accounting-overview.component';
-import { AUGUST_CLOSE_IN_CHICAGO, useBusinessClock, viewResult } from '../../../__tests__/support/business-clock';
+import { CompanyScopeService } from '../shared/company-scope.service';
+import { useBusinessClock, viewResult, type BusinessClock } from '../../../__tests__/support/business-clock';
+import { ACME, BIRCH, stubDashboardFilterSources } from '../../../__tests__/support/dashboard-filters';
 import { BatchOperatorCatalog } from '../../../__tests__/support/batch-operator';
 import { ComponentCss, RuleBody } from '../../../__tests__/support/component-styles';
 
 /**
- * The overview reads two DATE columns — `PostingDate` (recent batches) and `EffectiveDate` (the
- * monthly volume chart) — and must show the STORED day for a viewer west of UTC (golive #168).
+ * The Overview reads its figures for the filter bar's companies and period, on the server: the
+ * period's batches (every one, not a sample), journal-entry counts, and one count per chart month.
+ * A failed read shows dashes and the reason, never invented numbers.
  *
- * The driver delivers a DATE as UTC midnight, so in Chicago `2026-10-01T00:00:00Z` is 30 September,
- * 7 PM. Local getters and a zone-less `date` pipe both read it as 30 September. The machine zone is
- * pinned to Chicago here so a regression to either fails on any laptop and on CI.
+ * The machine zone is Chicago, so a batch PostingDate delivered as UTC midnight on 1 October must
+ * still read as 1 October (golive #168). "Today" is 20 October in the business zone: this quarter
+ * is October to December.
  */
-const WEST_OF_UTC = { ...AUGUST_CLOSE_IN_CHICAGO, MachineZone: 'America/Chicago' };
+const OCTOBER_IN_CHICAGO: BusinessClock = {
+  BusinessZone: 'America/Chicago',
+  BusinessSqlZone: 'Central Standard Time',
+  MachineZone: 'America/Chicago',
+  Instant: new Date('2026-10-20T15:00:00.000Z'),
+};
 const BATCH_ENTITY = 'MJ_BizApps_Accounting: Journal Entry Batches';
 const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
 const FIRST_OF_OCTOBER = '2026-10-01T00:00:00.000Z';
+const Q4 = "PostingDate >= '2026-10-01' AND PostingDate <= '2026-12-31'";
 
 const BATCH = {
   ID: '00000000-0000-0000-0000-000000000001',
@@ -28,230 +40,237 @@ const BATCH = {
   TotalEntries: 3,
   TotalDebits: 100,
   TotalCredits: 100,
-  Company: 'Test Company',
+  Company: 'Acme Test Co',
+  CompanyID: ACME.ID,
+};
+const POSTED_BATCH = { ...BATCH, ID: '00000000-0000-0000-0000-000000000002', JournalEntryBatchNumber: 'JEB-TEST-0002', Status: 'Posted', TotalDebits: 250 };
+const APPROVED_BATCH = { ...BATCH, ID: '00000000-0000-0000-0000-000000000003', JournalEntryBatchNumber: 'JEB-TEST-0003', Status: 'Approved', TotalDebits: 400 };
+const FAILED_BATCH = { ...BATCH, ID: '00000000-0000-0000-0000-000000000004', JournalEntryBatchNumber: 'JEB-TEST-0004', Status: 'Failed', TotalDebits: 150, Company: 'Birch Test Co', CompanyID: BIRCH.ID };
+const UNBATCHED_JE = {
+  ID: '00000000-0000-0000-0000-000000000099',
+  EntryNumber: 'JE-ACME-2026-0001',
+  EffectiveDate: FIRST_OF_OCTOBER,
+  EntryType: 'OrderBooking',
+  Description: 'Booking entry waiting for batch',
+  Company: 'Acme Test Co',
+  CompanyID: ACME.ID,
+  Status: 'Pending',
 };
 
-/** A journal-entry ledger as the database holds it: one `YYYY-MM-DD` EffectiveDate per entry. */
-type Ledger = string[];
+/** Monthly counts by the month a filter names: October 2, November 0, December 1. */
+const MONTH_COUNTS: Record<string, number> = { '2026-10': 2, '2026-11': 0, '2026-12': 1 };
 
-/** `perMonth[i]` entries in each month from `firstMonth` (`YYYY-MM`) on, spread over days 1–28. */
-function ledgerOf(firstMonth: string, perMonth: number[]): Ledger {
-  const [year, month] = firstMonth.split('-').map(Number);
-  return perMonth.flatMap((n, i) => {
-    const index = year * 12 + (month - 1) + i;
-    const ym = `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
-    return Array.from({ length: n }, (_, k) => `${ym}-${String((k % 28) + 1).padStart(2, '0')}`);
+const filterOf = (p: RunViewParams): string => (typeof p.ExtraFilter === 'string' ? p.ExtraFilter : '');
+
+describe('AccountingOverviewPageComponent (DOM)', () => {
+  useBusinessClock(OCTOBER_IN_CHICAGO);
+  let reads: RunViewParams[];
+  let failBatches: boolean;
+
+  /** Answers each read by what it asks for, and records it. */
+  function answer(p: RunViewParams): RunViewResult {
+    reads.push(p);
+    const filter = filterOf(p);
+    if (p.EntityName === BATCH_ENTITY) {
+      if (failBatches) return { ...viewResult([]), Success: false, ErrorMessage: 'batches unavailable' };
+      if (filter.includes("Status IN ('Pending', 'Approved', 'Failed')")) {
+        return viewResult([BATCH, APPROVED_BATCH, FAILED_BATCH]);
+      }
+      return viewResult([BATCH, POSTED_BATCH]);
+    }
+    if (filter.includes("Status='Pending'") && p.MaxRows !== 1) return viewResult([UNBATCHED_JE], 1);
+    if (filter.includes("Status='Pending'")) return viewResult([{ ID: 'je' }], 7);
+    if (p.OrderBy === 'EffectiveDate ASC') return viewResult([{ ID: 'je1', EffectiveDate: FIRST_OF_OCTOBER }], 3);
+    if (p.OrderBy === 'EffectiveDate DESC') return viewResult([{ ID: 'je3', EffectiveDate: '2026-12-02T00:00:00.000Z' }], 3);
+    const month = /EffectiveDate >= '(\d{4}-\d{2})-/.exec(filter)?.[1] ?? '';
+    return viewResult([], MONTH_COUNTS[month] ?? 0);
+  }
+
+  beforeEach(() => {
+    reads = [];
+    failBatches = false;
+    stubDashboardFilterSources([ACME, BIRCH]);
+    vi.spyOn(RunView.prototype, 'RunViews').mockImplementation(async (ps: RunViewParams[]) => ps.map(answer));
+    vi.spyOn(RunView.prototype, 'RunView').mockImplementation(async (p: RunViewParams) => answer(p));
   });
-}
 
-/** The page writes every filter as plain T-SQL text, never a per-platform `PlatformSQL`. */
-function filterText(p: RunViewParams): string {
-  return typeof p.ExtraFilter === 'string' ? p.ExtraFilter : '';
-}
+  async function settle(fixture: ComponentFixture<AccountingOverviewPageComponent>): Promise<void> {
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.IsLoading).toBe(false));
+    fixture.detectChanges();
+  }
 
-/** The days in `ledger` inside the first `EffectiveDate >= '…' AND EffectiveDate < '…'` range of `sql`. */
-function inRange(ledger: Ledger, sql: string): Ledger {
-  const from = /EffectiveDate >= '([\d-]+)'/.exec(sql)?.[1];
-  const before = /EffectiveDate < '([\d-]+)'/.exec(sql)?.[1];
-  return from ? ledger.filter(day => day >= from && (!before || day < before)) : [];
-}
+  async function render(): Promise<ComponentFixture<AccountingOverviewPageComponent>> {
+    const fixture = TestBed.createComponent(AccountingOverviewPageComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    await settle(fixture);
+    return fixture;
+  }
 
-/**
- * Answers a journal-entry read the way SQL Server would over `ledger`: the EffectiveDate range in
- * `ExtraFilter` selects rows, each aggregate's CASE range counts within them, `count_only` returns
- * no rows, and `MaxRows` caps any rows sent. Aggregate values come back as text, as they do over
- * GraphQL. Anything else this page asks (the Pending count) gets zero.
- */
-function answerFromLedger(ledger: Ledger, p: RunViewParams): RunViewResult {
-  if (!filterText(p).includes('EffectiveDate')) return viewResult([], 0);
-  const matched = inRange(ledger, filterText(p));
-  const AggregateResults = p.Aggregates?.map(a => ({
-    expression: a.expression,
-    alias: a.alias ?? a.expression,
-    value: String(inRange(matched, a.expression).length),
-  }));
-  if (p.ResultType === 'count_only') return { ...viewResult([], matched.length), AggregateResults };
-  const rows = matched.map(day => ({ EffectiveDate: `${day}T00:00:00.000Z` }));
-  return { ...viewResult(p.MaxRows ? rows.slice(0, p.MaxRows) : rows, matched.length), AggregateResults };
-}
+  const text = (fixture: ComponentFixture<AccountingOverviewPageComponent>, testid: string): string =>
+    (fixture.nativeElement.querySelector(`[data-testid="${testid}"]`) as HTMLElement | null)?.textContent?.trim() ?? '';
 
-/** The page's one journal-entry read for the volume chart. */
-function chartRead(spy: ReturnType<typeof stubReads>): RunViewParams {
-  const reads = spy.mock.calls[0][0].filter(p => p.EntityName === JE_ENTITY && filterText(p).includes('EffectiveDate'));
-  expect(reads).toHaveLength(1);
-  return reads[0];
-}
+  it('reads every batch posting in the period on the server, with no row cap', async () => {
+    const fixture = await render();
 
-/** A RunViews stub over `ledger` whose chart read comes back changed by `change`. */
-function stubChartRead(ledger: Ledger, change: (r: RunViewResult) => RunViewResult): void {
-  vi.spyOn(RunView.prototype, 'RunViews').mockImplementation(async (ps: RunViewParams[]) =>
-    ps.map(p => {
-      if (p.EntityName === BATCH_ENTITY) return viewResult([BATCH]);
-      const answer = answerFromLedger(ledger, p);
-      return p.Aggregates ? change(answer) : answer;
-    }),
-  );
-}
+    const batchRead = reads.find((p) => p.EntityName === BATCH_ENTITY);
+    // The company scope composes the period clause into one parenthesised filter.
+    expect(filterOf(batchRead!)).toBe(`(${Q4})`);
+    expect(batchRead!.MaxRows).toBeUndefined();
+    expect(text(fixture, 'overview-kpi-batches')).toBe('2');
+    expect(text(fixture, 'overview-kpi-volume')).toBe('$350.00');
+    expect(text(fixture, 'dashboard-period-window')).toBe('Oct 1, 2026 – Dec 31, 2026');
+  });
 
-async function renderOverview(): Promise<ComponentFixture<AccountingOverviewPageComponent>> {
-  const fixture = TestBed.createComponent(AccountingOverviewPageComponent);
-  fixture.detectChanges();
-  await fixture.whenStable();
-  await vi.waitFor(() => expect(fixture.componentInstance.IsLoading).toBe(false));
-  fixture.detectChanges();
-  return fixture;
-}
+  it('counts pending entries for every date, and the period\'s entries on the server', async () => {
+    const fixture = await render();
 
-function stubReads(ledger: Ledger) {
-  return vi.spyOn(RunView.prototype, 'RunViews').mockImplementation(async (ps: RunViewParams[]) =>
-    ps.map(p => (p.EntityName === BATCH_ENTITY ? viewResult([BATCH]) : answerFromLedger(ledger, p))),
-  );
-}
+    const pending = reads.find((p) => filterOf(p).includes("Status='Pending'"));
+    expect(filterOf(pending!)).not.toContain('EffectiveDate');
+    expect(pending!.MaxRows).toBe(1);
+    expect(text(fixture, 'overview-kpi-pending-entries')).toBe('7');
+    expect(text(fixture, 'overview-entries-in-period')).toBe('3');
+  });
 
-describe('AccountingOverviewPageComponent — DATE columns read as the stored day west of UTC (DOM)', () => {
-  useBusinessClock(WEST_OF_UTC);
+  it('draws one bar per month of the period from server counts, each bounded to its month', async () => {
+    const fixture = await render();
 
-  it('counts an entry dated the 1st in its own month in the volume chart', async () => {
-    // Two entries on 1 August and one mid-July; west of UTC a local reading would file the
-    // 1 August pair under July.
-    stubReads(['2026-07-15', '2026-08-01', '2026-08-01']);
-    const fixture = await renderOverview();
-
-    const bars = fixture.componentInstance.MonthlyBars.map(b => [b.Period, b.Count]);
-    expect(bars.slice(-2)).toEqual([
-      ['2026-07', 1],
-      ['2026-08', 2],
+    expect(fixture.componentInstance.MonthlyBars.map((b) => [b.Period, b.Count])).toEqual([
+      ['2026-10', 2],
+      ['2026-11', 0],
+      ['2026-12', 1],
     ]);
+    const monthFilters = reads.map(filterOf).filter((f) => /EffectiveDate >= '\d{4}-\d{2}-01' AND EffectiveDate <= /.test(f));
+    expect(monthFilters).toContain("(EffectiveDate >= '2026-11-01' AND EffectiveDate <= '2026-11-30')");
     const labels = [...fixture.nativeElement.querySelectorAll('.mja-bar-label')].map((el: Element) => el.textContent?.trim());
-    expect(labels.slice(-2)).toEqual(["Jul '26", "Aug '26"]);
+    expect(labels).toEqual(["Oct '26", "Nov '26", "Dec '26"]);
   });
 
   it('shows a batch PostingDate of 1 October as Oct 1, not the evening before', async () => {
-    stubReads([]);
-    const fixture = await renderOverview();
+    const fixture = await render();
 
     const row = fixture.nativeElement.querySelector('.mja-batch-num')?.closest('tr') as HTMLTableRowElement | null;
     expect(row, 'the recent-batches row rendered').not.toBeNull();
     expect(row!.cells[2].textContent?.trim()).toBe('Oct 1, 2026');
   });
-});
 
-/**
- * The volume chart covers the 14 months up to the current business month, and each bar is a COUNT
- * the database computes, all 14 in one read that scans the window once. The chart used to fetch the entries themselves with `MaxRows: 1500`, so a
- * ledger posting more than ~107 entries a month lost its oldest months and the badge under-reported
- * the total (PR #556 review). Business today is 31 August 2026 in Chicago (1 September in UTC and in
- * Tokyo, the machine zone), so the window is July 2025 to August 2026.
- */
-describe('AccountingOverviewPageComponent — the volume chart counts every month in its window (DOM)', () => {
-  useBusinessClock(AUGUST_CLOSE_IN_CHICAGO);
+  it('a company picked in the bar becomes the app-wide scope, and every read is narrowed to it', async () => {
+    const fixture = await render();
+    const scope = TestBed.inject(CompanyScopeService);
+    reads = [];
 
-  it('asks one read for a count per business month, July 2025 to August 2026, and no entry rows', async () => {
-    const spy = stubReads([]);
-    await renderOverview();
+    fixture.debugElement.query(By.directive(DashboardFilterBarComponent)).componentInstance.ToggleCompany(ACME.ID);
+    await vi.waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    await settle(fixture);
 
-    expect(spy).toHaveBeenCalledTimes(1);
-    const read = chartRead(spy);
-    expect(read.ResultType).toBe('count_only');
-    expect(read.ExtraFilter).toBe("EffectiveDate >= '2025-07-01' AND EffectiveDate < '2026-09-01'");
-    const expressions = (read.Aggregates ?? []).map(a => a.expression);
-    expect(expressions).toHaveLength(14);
-    expect(expressions[0]).toBe("COUNT(CASE WHEN EffectiveDate >= '2025-07-01' AND EffectiveDate < '2025-08-01' THEN 1 END)");
-    expect(expressions[13]).toBe("COUNT(CASE WHEN EffectiveDate >= '2026-08-01' AND EffectiveDate < '2026-09-01' THEN 1 END)");
+    expect(scope.SelectedIDs).toEqual([ACME.ID]);
+    const batchRead = reads.find((p) => p.EntityName === BATCH_ENTITY);
+    expect(filterOf(batchRead!)).toBe(`(${Q4}) AND (CompanyID IN ('${ACME.ID}'))`);
+    expect(reads.filter((p) => p.EntityName === JE_ENTITY).every((p) => filterOf(p).includes(`CompanyID IN ('${ACME.ID}')`))).toBe(true);
   });
 
-  it('charts all 14 months exactly on a ledger far past the old 1,500-row cap', async () => {
-    // 150 entries a month: 2,100 in the window. The row-fetching chart showed 10 months and 1500.
-    // An entry before the window and one dated after this month are not part of the chart.
-    stubReads([...ledgerOf('2025-07', Array(14).fill(150)), '2025-06-30', '2026-10-05']);
-    const fixture = await renderOverview();
+  it('a period picked in the dropdown re-reads with its bounds', async () => {
+    const fixture = await render();
+    reads = [];
 
-    const bars = fixture.componentInstance.MonthlyBars;
-    expect(bars.map(b => b.Period)).toEqual(ledgerOf('2025-07', Array(14).fill(1)).map(day => day.slice(0, 7)));
-    expect(bars.every(b => b.Count === 150)).toBe(true);
-    expect(fixture.componentInstance.TotalChartEntries).toBe(2100);
-    expect(fixture.nativeElement.querySelector('.mja-chart-badge strong')?.textContent?.trim()).toBe('2100');
+    const select = fixture.nativeElement.querySelector('[data-testid="dashboard-period"]') as HTMLSelectElement;
+    select.value = 'lastquarter';
+    select.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    await settle(fixture);
+
+    expect(filterOf(reads.find((p) => p.EntityName === BATCH_ENTITY)!)).toBe("(PostingDate >= '2026-07-01' AND PostingDate <= '2026-09-30')");
+    expect(text(fixture, 'dashboard-period-window')).toBe('Jul 1, 2026 – Sep 30, 2026');
   });
 
-  it('shows a month with no entries as an empty bar, not a dropped one', async () => {
-    stubReads(ledgerOf('2025-07', [5, 0, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 10]));
-    const fixture = await renderOverview();
+  it('a failed read shows the reason and dashes, not invented numbers', async () => {
+    failBatches = true;
+    const fixture = await render();
 
-    const august2025 = fixture.componentInstance.MonthlyBars.find(b => b.Period === '2025-08');
-    expect(august2025).toMatchObject({ Count: 0, Percentage: 0 });
-    expect(fixture.componentInstance.MonthlyBars).toHaveLength(14);
-  });
-
-  /** Renders over a 5-a-month ledger whose chart read is changed by `change`; returns what was logged. */
-  async function renderWithBrokenChart(change: (r: RunViewResult) => RunViewResult) {
-    stubChartRead(ledgerOf('2025-07', Array(14).fill(5)), change);
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const fixture = await renderOverview();
+    expect(fixture.componentInstance.LoadError).toBe('batches unavailable');
+    expect(fixture.nativeElement.querySelector('mj-alert')).not.toBeNull();
+    expect(text(fixture, 'overview-kpi-batches')).toBe('—');
+    expect(text(fixture, 'overview-kpi-pending-entries')).toBe('—');
+    expect(text(fixture, 'overview-kpi-volume')).toBe('—');
     expect(fixture.componentInstance.MonthlyBars).toEqual([]);
-    expect(fixture.nativeElement.querySelector('.mja-chart-error')?.textContent).toContain('Could not load posting history');
-    expect(fixture.nativeElement.textContent).not.toContain('Loading posting history');
-    return error;
-  }
-
-  it('draws no chart, and says why, when the read fails', async () => {
-    const error = await renderWithBrokenChart(r => ({ ...r, Success: false, ErrorMessage: 'timeout' }));
-    expect(error).toHaveBeenCalledWith(expect.stringContaining('volume chart: timeout'));
+    expect(fixture.nativeElement.textContent).toContain('Posting history could not be loaded.');
   });
 
-  it('draws no chart, and says why, when one month cannot be counted', async () => {
-    // A value beside an error is not a count: drawing it would show a quiet month.
-    const error = await renderWithBrokenChart(r => ({
-      ...r,
-      AggregateResults: r.AggregateResults?.map((a, i) => (i === 7 ? { ...a, value: '0', error: 'refused' } : a)),
-    }));
-    expect(error).toHaveBeenCalledWith(expect.stringContaining('month 2026-02: refused'));
+  it('renders action tiles by company for the selected companies and narrows when a company is picked (#368, #369)', async () => {
+    const fixture = await render();
+
+    const rows = fixture.nativeElement.querySelectorAll('.mja-company-action-row');
+    expect(rows.length).toBe(2);
+    expect(text(fixture, `action-tile-pending-${ACME.ID}`)).toContain('1');
+    expect(text(fixture, `action-tile-approved-${ACME.ID}`)).toContain('1');
+    expect(text(fixture, `action-tile-failed-${ACME.ID}`)).toContain('0');
+    expect(text(fixture, `action-tile-unbatched-${ACME.ID}`)).toContain('7');
+    expect(text(fixture, `action-tile-failed-${BIRCH.ID}`)).toContain('1');
+
+    reads = [];
+    fixture.debugElement.query(By.directive(DashboardFilterBarComponent)).componentInstance.ToggleCompany(ACME.ID);
+    await vi.waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    await settle(fixture);
+
+    const narrowedRows = fixture.nativeElement.querySelectorAll('.mja-company-action-row');
+    expect(narrowedRows.length).toBe(1);
+    expect(narrowedRows[0].getAttribute('data-company-id')).toBe(ACME.ID);
   });
 
-  it('draws no chart when a count comes back as something other than a whole number', async () => {
-    const error = await renderWithBrokenChart(r => ({
-      ...r,
-      AggregateResults: r.AggregateResults?.map((a, i) => (i === 7 ? { ...a, value: 'n/a' } : a)),
-    }));
-    expect(error).toHaveBeenCalledWith(expect.stringContaining('month 2026-02: no count returned'));
+  it('clicking a company batch tile filters the batch table and opens the batch on row click (#368)', async () => {
+    const nav = { OpenEntityRecord: vi.fn(), OpenNewEntityRecord: vi.fn(), OpenNavItemByName: vi.fn() };
+    TestBed.overrideProvider(NavigationService, { useValue: nav });
+    const fixture = await render();
+
+    const approvedBtn = fixture.nativeElement.querySelector(`[data-testid="action-tile-approved-${ACME.ID}"]`) as HTMLButtonElement;
+    approvedBtn.click();
+    fixture.detectChanges();
+
+    expect(text(fixture, 'overview-filtered-title')).toContain('Acme Test Co — Approved Batches Not Sent');
+    const batchRows = fixture.nativeElement.querySelectorAll('[data-testid="overview-batches-table"] tbody tr');
+    expect(batchRows.length).toBe(1);
+    expect(batchRows[0].textContent).toContain('JEB-TEST-0003');
+
+    (batchRows[0] as HTMLTableRowElement).click();
+    expect(nav.OpenEntityRecord).toHaveBeenCalledWith(BATCH_ENTITY, expect.anything());
+
+    const clearBtn = fixture.nativeElement.querySelector('[data-testid="overview-clear-tile-filter"]') as HTMLButtonElement;
+    clearBtn.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.ActiveTile).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="overview-batches-table"] tbody tr').length).toBe(2);
   });
 
-  it('draws no chart when fewer counts come back than months asked', async () => {
-    const error = await renderWithBrokenChart(r => ({ ...r, AggregateResults: r.AggregateResults?.slice(0, 13) }));
-    expect(error).toHaveBeenCalledWith(expect.stringContaining('month 2026-08: no count returned'));
-  });
+  it('clicking unbatched past cutoff loads and renders unbatched entries for that company and opens the entry on row click (#368)', async () => {
+    const nav = { OpenEntityRecord: vi.fn(), OpenNewEntityRecord: vi.fn(), OpenNavItemByName: vi.fn() };
+    TestBed.overrideProvider(NavigationService, { useValue: nav });
+    const fixture = await render();
 
-  it('asks only for the batch columns the page shows or tallies', async () => {
-    const spy = stubReads([]);
-    await renderOverview();
+    const unbatchedBtn = fixture.nativeElement.querySelector(`[data-testid="action-tile-unbatched-${ACME.ID}"]`) as HTMLButtonElement;
+    unbatchedBtn.click();
+    await settle(fixture);
 
-    const batches = spy.mock.calls[0][0].find(p => p.EntityName === BATCH_ENTITY);
-    expect([...(batches?.Fields ?? [])].sort()).toEqual(
-      ['Company', 'ID', 'JournalEntryBatchNumber', 'PostingDate', 'Status', 'TargetSystem', 'TotalDebits', 'TotalEntries'],
-    );
-  });
-});
+    expect(text(fixture, 'overview-filtered-title')).toContain('Acme Test Co — Unbatched Entries Past Cutoff');
+    const entryRows = fixture.nativeElement.querySelectorAll('[data-testid="overview-unbatched-table"] tbody tr');
+    expect(entryRows.length).toBe(1);
+    expect(entryRows[0].textContent).toContain('JE-ACME-2026-0001');
 
-describe('AccountingOverviewPageComponent — the volume chart window crosses a year boundary (DOM)', () => {
-  // 15 January 2027, midday in Chicago: the window is December 2025 to January 2027.
-  useBusinessClock({ ...AUGUST_CLOSE_IN_CHICAGO, Instant: new Date('2027-01-15T18:00:00.000Z') });
-
-  it('starts in December two years back and ends with January', async () => {
-    const spy = stubReads([]);
-    await renderOverview();
-
-    const read = chartRead(spy);
-    expect(read.ExtraFilter).toBe("EffectiveDate >= '2025-12-01' AND EffectiveDate < '2027-02-01'");
-    const expressions = (read.Aggregates ?? []).map(a => a.expression);
-    expect(expressions[0]).toBe("COUNT(CASE WHEN EffectiveDate >= '2025-12-01' AND EffectiveDate < '2026-01-01' THEN 1 END)");
-    expect(expressions[13]).toBe("COUNT(CASE WHEN EffectiveDate >= '2027-01-01' AND EffectiveDate < '2027-02-01' THEN 1 END)");
+    (entryRows[0] as HTMLTableRowElement).click();
+    expect(nav.OpenEntityRecord).toHaveBeenCalledWith(JE_ENTITY, expect.anything());
   });
 });
 
 describe('AccountingOverviewPageComponent — Build Batch needs the batch-operator grant (#448, DOM)', () => {
   const USER_ID = '00000000-0000-0000-0000-0000000000a1';
 
+  useBusinessClock(OCTOBER_IN_CHICAGO);
+
   beforeEach(() => {
-    stubReads([]);
+    stubDashboardFilterSources([ACME, BIRCH]);
+    const answer = (p: RunViewParams): RunViewResult => (p.EntityName === BATCH_ENTITY ? viewResult([BATCH]) : viewResult([], 0));
+    vi.spyOn(RunView.prototype, 'RunViews').mockImplementation(async (ps: RunViewParams[]) => ps.map(answer));
+    vi.spyOn(RunView.prototype, 'RunView').mockImplementation(async (p: RunViewParams) => answer(p));
   });
 
   async function buildButtonsFor(holdsGrant: boolean): Promise<string[]> {
@@ -262,6 +281,7 @@ describe('AccountingOverviewPageComponent — Build Batch needs the batch-operat
     const fixture = TestBed.createComponent(AccountingOverviewPageComponent);
     fixture.detectChanges();
     await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.RecentBatches.length).toBeGreaterThan(0));
     await vi.waitFor(() => expect(fixture.componentInstance.IsLoading).toBe(false));
     fixture.detectChanges();
     return [...fixture.nativeElement.querySelectorAll('button')]
