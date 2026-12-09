@@ -17,7 +17,7 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
     'company-accounting-header.panel.ts',
     'company-accounting-overview.panel.ts',
     'journal-entry-batch-header.panel.ts',
-    'journal-entry-batch-overview.panel.ts',
+    'journal-entry-batch-journal.panel.ts',
     'journal-entry-header.panel.ts',
     'journal-entry-header.panel.html',
     'journal-entry-overview.panel.ts',
@@ -30,7 +30,7 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
     'company-accounting-header.panel.dom.test.ts',
     'company-accounting-overview.panel.primitives.dom.test.ts',
     'journal-entry-batch-header.panel.dom.test.ts',
-    'journal-entry-batch-overview.panel.dom.test.ts',
+    'journal-entry-batch-journal.panel.dom.test.ts',
     'journal-entry-header.panel.dom.test.ts',
     'journal-entry-overview.panel.primitives.dom.test.ts',
   ];
@@ -54,7 +54,7 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
       'company-accounting-header.panel.ts',
       'company-accounting-overview.panel.ts',
       'journal-entry-batch-header.panel.ts',
-      'journal-entry-batch-overview.panel.ts',
+      'journal-entry-batch-journal.panel.ts',
       'journal-entry-header.panel.html',
       'journal-entry-overview.panel.html',
       'journal-entry-form-panels.css',
@@ -87,7 +87,7 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
       'company-accounting-header.panel.ts',
       'company-accounting-overview.panel.ts',
       'journal-entry-batch-header.panel.ts',
-      'journal-entry-batch-overview.panel.ts',
+      'journal-entry-batch-journal.panel.ts',
       'journal-entry-header.panel.html',
       'journal-entry-overview.panel.html',
     ]) {
@@ -110,7 +110,7 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
 
     for (const overviewFile of [
       'company-accounting-overview.panel.ts',
-      'journal-entry-batch-overview.panel.ts',
+      'journal-entry-batch-journal.panel.ts',
     ]) {
       const content = readPanelFile(overviewFile);
       expect(content, `${overviewFile} must use <mj-row`).toContain('<mj-row');
@@ -126,7 +126,7 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
     expect(readme).toContain('CompanyAccountingHeaderPanel');
     expect(readme).toContain('CompanyAccountingOverviewPanel');
     expect(readme).toContain('JournalEntryBatchHeaderPanel');
-    expect(readme).toContain('JournalEntryBatchOverviewPanel');
+    expect(readme).toContain('JournalEntryBatchJournalPanel');
     expect(readme).toContain('JournalEntryHeaderPanel');
     expect(readme).toContain('JournalEntryOverviewPanel');
 

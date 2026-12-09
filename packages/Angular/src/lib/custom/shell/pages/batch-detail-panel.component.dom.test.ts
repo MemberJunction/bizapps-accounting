@@ -106,9 +106,9 @@ describe('BatchDetailPanelComponent — send audit facts (DOM)', () => {
 describe('BatchDetailPanelComponent — member source links (DOM)', () => {
   const NAMED = 'Test: Invoices';
   const UNNAMED = 'Test: Payment Lines';
-  const ENTITIES: Record<string, { Name: string; DisplayNameOrName: string; NameField: { Name: string } | null; PrimaryKeys: Array<{ Name: string }> }> = {
-    [NAMED]: { Name: NAMED, DisplayNameOrName: 'Invoices', NameField: { Name: 'InvoiceNumber' }, PrimaryKeys: [{ Name: 'ID' }] },
-    [UNNAMED]: { Name: UNNAMED, DisplayNameOrName: 'Payment Lines', NameField: null, PrimaryKeys: [{ Name: 'ID' }] },
+  const ENTITIES: Record<string, { Name: string; DisplayNameOrName: string; NameField: { Name: string } | null; PrimaryKeys: Array<{ Name: string }>; Fields: Array<{ Name: string; RelatedEntityNameFieldMap: string }> }> = {
+    [NAMED]: { Name: NAMED, DisplayNameOrName: 'Invoices', NameField: { Name: 'InvoiceNumber' }, PrimaryKeys: [{ Name: 'ID' }], Fields: [] },
+    [UNNAMED]: { Name: UNNAMED, DisplayNameOrName: 'Payment Lines', NameField: null, PrimaryKeys: [{ Name: 'ID' }], Fields: [] },
   };
   const MEMBERS = [
     { ID: 'je-1', EntryNumber: 'JE-1', EntryType: 'PaymentReceipt', Status: 'Batched', EffectiveDate: null, Description: 'Payment PAY-074 — Acme — order ORD-61', LinkedEntity: UNNAMED, LinkedRecordID: 'pl-1' },

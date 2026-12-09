@@ -71,7 +71,8 @@ export { CLASS_REGISTRATIONS } from './lib/generated/class-registrations-manifes
 export { GeneratedFormsModule } from './lib/generated/generated-forms.module';
 export { CustomFormsModule } from './lib/custom/custom-forms.module';
 export { JournalEntryBatchHeaderPanel } from './lib/custom/form-panels/journal-entry-batch-header.panel';
-export { JournalEntryBatchOverviewPanel, JournalEntryBatchOverviewComponent } from './lib/custom/form-panels/journal-entry-batch-overview.panel';
+export { JournalEntryBatchJournalPanel, JournalEntryBatchJournalComponent } from './lib/custom/form-panels/journal-entry-batch-journal.panel';
+export { JournalEntryBatchEntriesComponent } from './lib/custom/form-panels/journal-entry-batch-entries.component';
 export { CompanyAccountingHeaderPanel } from './lib/custom/form-panels/company-accounting-header.panel';
 export { CompanyAccountingOverviewPanel, CompanyAccountingOverviewComponent } from './lib/custom/form-panels/company-accounting-overview.panel';
 export { GLAccountHierarchyPanel } from './lib/custom/form-panels/gl-account-hierarchy.panel';
