@@ -18,6 +18,12 @@ const HEADER_COLLAPSED_KEY = 'mj.identityHeader.collapsed.journalEntry';
 
 export const JOURNAL_ENTRY_HEADER_SETTING_KEY = HEADER_COLLAPSED_KEY;
 
+const ACCOUNTING_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidAccountingUuid(value: string | null | undefined): value is string {
+    return typeof value === 'string' && ACCOUNTING_UUID_RE.test(value.trim());
+}
+
 export interface JournalLineTotals {
     Debits: number;
     Credits: number;
