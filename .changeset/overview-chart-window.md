@@ -2,6 +2,6 @@
 '@mj-biz-apps/accounting-ng': patch
 ---
 
-Overview: the journal entry volume chart counts every month in its 14-month window
+Overview: count the volume chart's months in one read
 
-The chart fetched up to 1,500 entries and grouped them in the browser, so a ledger posting more than about 107 entries a month lost its oldest months and the "total entries" badge under-reported. It now asks the database for one count per month in a single read, so every month is counted whatever the volume, and a failed count shows an error in place of the chart instead of a misleading one.
+The journal entry volume chart read one count per month, up to 24 reads, each scanning the journal entries. It now asks for every month's count in a single read with one aggregate per month, so the table is scanned once. A failed, refused or malformed month count shows an error instead of a quiet month.
