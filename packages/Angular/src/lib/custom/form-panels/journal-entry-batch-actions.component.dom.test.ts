@@ -140,7 +140,7 @@ describe('JournalEntryBatchActionsComponent (DOM)', () => {
         await actions.ConfirmActionDialog();
         expect(cancel).toHaveBeenCalledWith(BATCH_ID, 'Wrong posting date', false);
         expect(actions.ActionDialog.IsOpen).toBe(false);
-        expect(outcomes[0]).toEqual({ IsError: false, Message: 'Cancelled batch BATCH-000014. Its journal entries return to the next build.' });
+        expect(outcomes[0]).toEqual({ IsError: false, Message: 'Cancelled batch BATCH-000014. Its entries are available for a new batch.' });
     });
 
     it('opens the retry check when the ERP lookup cannot settle a failed batch, and retries on the operator\'s word', async () => {
@@ -157,6 +157,6 @@ describe('JournalEntryBatchActionsComponent (DOM)', () => {
         expect(outcomes).toEqual([]);
         await actions.ConfirmRetry();
         expect(dispatch).toHaveBeenLastCalledWith(BATCH_ID, true);
-        expect(outcomes).toEqual([{ IsError: false, Message: 'Dispatched batch BATCH-000014 to Business Central: Posted (ref GJ-0042).' }]);
+        expect(outcomes).toEqual([{ IsError: false, Message: 'Dispatched batch BATCH-000014 to Business Central. Posted (ref GJ-0042).' }]);
     });
 });
