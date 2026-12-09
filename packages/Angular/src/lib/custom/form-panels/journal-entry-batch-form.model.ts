@@ -309,8 +309,12 @@ export function AllUuids(ids: readonly string[]): boolean {
     return ids.every((id) => UUID_RE.test(id));
 }
 
-/** `field IN ('a','b',…)` filters over the IDs, at most `size` IDs each (performance rule 3: chunk large ID sets). */
+/**
+ * `field IN ('a','b',…)` filters over the IDs, at most `size` IDs each (performance rule 3: chunk large ID sets).
+ * Throws when an ID is not a plain UUID, so no caller can write anything else into filter text.
+ */
 export function IdInFilters(field: string, ids: readonly string[], size = 400): string[] {
+    if (!AllUuids(ids)) throw new Error(`A ${field} value is not a UUID, so it was not written into a filter.`);
     const filters: string[] = [];
     for (let i = 0; i < ids.length; i += size) {
         filters.push(`${field} IN (${ids.slice(i, i + size).map((id) => `'${id}'`).join(',')})`);
@@ -363,7 +367,9 @@ export function RemainingPages<T>(first: ReadonlyArray<PagedReadResult<T>>): Arr
     first.forEach((result, index) => {
         const returned = (result.Results ?? []).length;
         if (returned === 0) return;
-        for (let start = returned; start < matchedRows(result); start += BATCH_FORM_READ_LIMIT) pages.push({ Index: index, StartRow: start });
+        // Step by what the first read returned, not by what was asked for: a server that caps a page
+        // lower than the limit would otherwise leave a gap between pages.
+        for (let start = returned; start < matchedRows(result); start += returned) pages.push({ Index: index, StartRow: start });
     });
     return pages;
 }

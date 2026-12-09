@@ -109,7 +109,7 @@ const NO_LOOKUP: JournalReferenceLookup = { Account: () => undefined, Dimension:
 
         <div class="mja-bf-tools">
             @if (Focus; as focus) {
-                <span class="mja-bf-chip mja-bf-chip--info">Netted into {{ focus.Label }}</span>
+                <span class="mja-bf-chip">Netted into {{ focus.Label }}</span>
                 <button type="button" class="mja-bf-btn" (click)="ClearFocus()">Show all entries</button>
             } @else {
                 <input class="mja-bf-search" type="search" placeholder="Search entry number or memo"
@@ -584,7 +584,7 @@ export class JournalEntryBatchEntriesComponent implements OnDestroy {
         const aggregate = (alias: string) => AggregateText(result.AggregateResults?.find((a) => a.alias === alias && !a.error)?.value);
         const counted = aggregate('Entries');
         const amount = aggregate('Amount');
-        this.TotalCount = counted !== null ? Number(counted) : (result.TotalRowCount ?? this.Rows.length);
+        this.TotalCount = counted !== null && Number.isFinite(Number(counted)) ? Number(counted) : (result.TotalRowCount ?? this.Rows.length);
         this.Totals = {
             Amount: amount !== null && Number.isFinite(Number(amount)) ? Number(amount) : null,
             FirstDate: aggregate('FirstDate'),
