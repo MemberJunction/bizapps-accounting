@@ -21,6 +21,7 @@ import {
     JournalLinesCsv,
     NextSort,
     SortIconClass,
+    SortJournalLines,
     UnlabelledSourceText,
     type DimensionColumn,
     type DimensionTagSource,
@@ -362,12 +363,13 @@ export class BuildBatchCandidatesComponent {
         return formatJournalMoney(amount);
     }
 
-    /** Opens or closes a row. Its lines are read the first time it opens. */
+    /** Opens or closes a row. Its lines are read the first time it opens, or retried after a failure. */
     public async ToggleLines(row: CandidateRow): Promise<void> {
         const key = row.ID.toLowerCase();
         if (this.expanded.delete(key)) return;
         this.expanded.add(key);
-        if (!this.details.has(key)) await this.loadLines(row.ID, key);
+        const existing = this.details.get(key);
+        if (!existing || existing.Error) await this.loadLines(row.ID, key);
     }
 
     public OpenSource(source: JournalEntrySource): void {
@@ -394,7 +396,10 @@ export class BuildBatchCandidatesComponent {
 
     /** The summary entry on screen, in the order on screen. */
     public ExportSummary(): void {
-        DownloadCsvFile('batch-summary-preview.csv', JournalLinesCsv(this.Summary.Rows, this.Summary.Columns));
+        DownloadCsvFile(
+            'batch-summary-preview.csv',
+            JournalLinesCsv(SortJournalLines(this.Summary.Rows, this.SummarySort, this.Summary.Columns), this.Summary.Columns),
+        );
     }
 
     /** The lines of the entries listed, in the order on screen, with whether each entry is selected. */
@@ -403,9 +408,11 @@ export class BuildBatchCandidatesComponent {
         this.IsExportingLines = true;
         this.ExportError = null;
         this.cdr.markForCheck();
+        const rows = this.Rows;
+        const selection = this.Selection;
         try {
             const listed = await this.listedLines();
-            DownloadCsvFile('pending-entry-lines.csv', CandidateLinesCsv(this.Rows, (id) => this.IsIncluded(id), listed.ByEntry, listed.Columns));
+            DownloadCsvFile('pending-entry-lines.csv', CandidateLinesCsv(rows, (id) => IsEntryIncluded(selection, id), listed.ByEntry, listed.Columns));
         } catch (e) {
             this.ExportError = this.failure('ExportLines', e);
         }
