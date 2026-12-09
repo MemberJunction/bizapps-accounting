@@ -1,0 +1,493 @@
+/* Journal Entry Batch record form: header strip, summary entry, source entries and timeline.
+
+   One visual system, on MJ design tokens:
+   - one typeface (the host's), three sizes: base for titles, sm for content, xs for labels and notes;
+   - three text colours: primary for values, secondary for supporting text, muted for labels;
+   - status colour only where it carries a status: the badges, the alerts, a failed timeline step;
+   - amounts and dates in tabular figures, amounts right-aligned;
+   - every card padded and spaced on the same step. */
+
+/* ── Header strip ─────────────────────────────────────────────────────────── */
+.mja-bf-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-4);
+    padding: var(--mj-space-4);
+    margin-bottom: var(--mj-space-4);
+    background: var(--mj-bg-surface);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-lg);
+}
+.mja-bf-head__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mj-space-2) var(--mj-space-3);
+}
+.mja-bf-head__number {
+    margin: 0;
+    font-size: var(--mj-text-lg);
+    font-weight: var(--mj-font-semibold);
+    line-height: 1.3;
+    color: var(--mj-text-primary);
+    font-variant-numeric: tabular-nums;
+}
+.mja-bf-head__company {
+    font-size: var(--mj-text-sm);
+    color: var(--mj-text-secondary);
+}
+.mja-bf-head__spacer {
+    flex: 1 1 auto;
+}
+.mja-bf-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--mj-space-3) var(--mj-space-5);
+    margin: 0;
+    padding-top: var(--mj-space-4);
+    border-top: 1px solid var(--mj-border-subtle);
+}
+.mja-bf-facts mj-metric {
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+}
+.mja-bf-head__note {
+    margin: 0;
+    padding-top: var(--mj-space-3);
+    border-top: 1px solid var(--mj-border-subtle);
+    font-size: var(--mj-text-sm);
+    color: var(--mj-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+.mja-bf-head__note strong {
+    color: var(--mj-text-primary);
+    font-weight: var(--mj-font-semibold);
+}
+.mja-bf-none {
+    color: var(--mj-text-muted);
+}
+
+/* ── Body layout ──────────────────────────────────────────────────────────── */
+.mja-bf {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-4);
+}
+.mja-bf-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mj-space-2) var(--mj-space-3);
+    margin: 0 0 var(--mj-space-1);
+    min-height: 28px;
+}
+.mja-bf-h h3 {
+    margin: 0;
+    font-size: var(--mj-text-base);
+    font-weight: var(--mj-font-semibold);
+    line-height: 1.3;
+    color: var(--mj-text-primary);
+}
+.mja-bf-h__meta {
+    font-size: var(--mj-text-xs);
+    color: var(--mj-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+.mja-bf-h__spacer {
+    flex: 1 1 auto;
+}
+.mja-bf-hint {
+    margin: 0 0 var(--mj-space-3);
+    font-size: var(--mj-text-xs);
+    line-height: 1.5;
+    color: var(--mj-text-muted);
+}
+.mja-bf-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--mj-text-link);
+    cursor: pointer;
+    text-align: left;
+}
+.mja-bf-link:hover {
+    text-decoration: underline;
+}
+.mja-bf-link:focus-visible,
+.mja-bf-pick:focus-visible,
+.mja-bf-btn:focus-visible,
+.mja-bf-sort:focus-visible,
+.mja-bf-toggle:focus-visible {
+    outline: 2px solid var(--mj-border-focus);
+    outline-offset: 2px;
+}
+.mja-bf-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mj-space-2);
+    height: 28px;
+    padding: 0 var(--mj-space-3);
+    font: inherit;
+    font-size: var(--mj-text-xs);
+    font-weight: var(--mj-font-medium);
+    color: var(--mj-text-primary);
+    background: var(--mj-bg-surface);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-md);
+    cursor: pointer;
+    white-space: nowrap;
+}
+/* The batch's action buttons sit in the header row as its own items. */
+.mja-bf-actions {
+    display: contents;
+}
+.mja-bf-btn--primary,
+.mja-bf-btn--primary i {
+    color: var(--mj-text-inverse);
+}
+.mja-bf-btn--primary {
+    background: var(--mj-brand-primary);
+    border-color: var(--mj-brand-primary);
+}
+.mja-bf-btn--primary:hover:not(:disabled) {
+    background: var(--mj-brand-primary-hover);
+}
+.mja-bf-btn--primary:disabled {
+    opacity: 0.6;
+    color: var(--mj-text-inverse);
+}
+.mja-bf-btn:hover:not(:disabled):not(.mja-bf-btn--primary) {
+    background: var(--mj-bg-surface-hover);
+}
+.mja-bf-btn:disabled {
+    color: var(--mj-text-muted);
+    cursor: default;
+}
+.mja-bf-btn i {
+    color: var(--mj-text-muted);
+}
+.mja-bf-pad {
+    padding: var(--mj-space-4);
+}
+.mja-bf-empty {
+    padding: var(--mj-space-4);
+    font-size: var(--mj-text-sm);
+    color: var(--mj-text-muted);
+    border: 1px dashed var(--mj-border-default);
+    border-radius: var(--mj-radius-md);
+}
+.mja-bf-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* ── Tables (summary lines, source entries, an entry's lines) ─────────────── */
+.mja-bf-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-md);
+    background: var(--mj-bg-surface);
+}
+.mja-bf-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--mj-text-sm);
+    color: var(--mj-text-primary);
+    font-variant-numeric: tabular-nums;
+}
+.mja-bf-table th,
+.mja-bf-table td {
+    padding: var(--mj-space-2) var(--mj-space-3);
+    text-align: left;
+    vertical-align: middle;
+    line-height: 1.4;
+    border-bottom: 1px solid var(--mj-border-subtle);
+}
+.mja-bf-table thead th {
+    font-size: var(--mj-text-xs);
+    font-weight: var(--mj-font-semibold);
+    white-space: nowrap;
+    color: var(--mj-text-muted);
+    background: var(--mj-bg-surface-sunken);
+    border-bottom: 1px solid var(--mj-border-default);
+}
+.mja-bf-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+.mja-bf-table .mja-bf-num {
+    text-align: right;
+    white-space: nowrap;
+}
+.mja-bf-table .mja-bf-code {
+    white-space: nowrap;
+}
+.mja-bf-table td .mja-bf-code {
+    margin-right: var(--mj-space-2);
+    color: var(--mj-text-secondary);
+}
+/* Dimension codes are short all-caps codes; at the table's size they read louder than the amounts beside them. */
+.mja-bf-table td.mja-bf-dim {
+    font-size: var(--mj-text-xs);
+    color: var(--mj-text-secondary);
+}
+.mja-bf-table tfoot td {
+    font-weight: var(--mj-font-semibold);
+    border-top: 1px solid var(--mj-border-default);
+    border-bottom: 0;
+}
+.mja-bf-acct__name {
+    display: block;
+}
+.mja-bf-acct__memo {
+    display: block;
+    font-size: var(--mj-text-xs);
+    color: var(--mj-text-muted);
+}
+.mja-bf-table tr.mja-bf-row--pick {
+    cursor: pointer;
+}
+.mja-bf-table tr.mja-bf-row--pick:hover td {
+    background: var(--mj-bg-surface-hover);
+}
+.mja-bf-table tr.mja-bf-row--picked td,
+.mja-bf-table tr.mja-bf-row--picked:hover td {
+    background: var(--mj-bg-surface-active);
+}
+/* The account in a pickable row: a button that reads as the cell's text. */
+.mja-bf-pick {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+}
+.mja-bf-memo {
+    display: block;
+    max-width: 420px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--mj-text-secondary);
+}
+
+/* Sortable headers: the header text is the button, so it keeps the header's type. */
+.mja-bf-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mj-space-1);
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.mja-bf-sort:hover,
+.mja-bf-table th[aria-sort='ascending'] .mja-bf-sort,
+.mja-bf-table th[aria-sort='descending'] .mja-bf-sort {
+    color: var(--mj-text-primary);
+}
+.mja-bf-sort i {
+    font-size: 10px;
+}
+.mja-bf-sort__idle {
+    opacity: 0.35;
+}
+
+/* Rows that open: the toggle column, and the entry's own lines underneath. */
+.mja-bf-table .mja-bf-expand {
+    width: 28px;
+    padding-right: 0;
+}
+.mja-bf-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--mj-radius-sm);
+    background: none;
+    font-size: 10px;
+    color: var(--mj-text-muted);
+    cursor: pointer;
+}
+.mja-bf-toggle:hover {
+    background: var(--mj-bg-surface-hover);
+    color: var(--mj-text-primary);
+}
+.mja-bf-table tr.mja-bf-detail > td {
+    padding-top: 0;
+    padding-bottom: var(--mj-space-3);
+    background: var(--mj-bg-surface-sunken);
+}
+.mja-bf-table--inner {
+    background: var(--mj-bg-surface);
+    border: 1px solid var(--mj-border-subtle);
+    border-radius: var(--mj-radius-sm);
+}
+.mja-bf-table--inner thead th {
+    background: var(--mj-bg-surface);
+    border-bottom: 1px solid var(--mj-border-subtle);
+}
+
+/* ── The picked line, named above the source entries ──────────────────────── */
+.mja-bf-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 var(--mj-space-3);
+    border-radius: var(--mj-radius-md);
+    font-size: var(--mj-text-xs);
+    font-weight: var(--mj-font-medium);
+    white-space: nowrap;
+    color: var(--mj-text-primary);
+    background: var(--mj-bg-surface-active);
+}
+
+/* ── Timeline ─────────────────────────────────────────────────────────────── */
+.mja-bf-tl {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-2);
+}
+.mja-bf-tl__item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--mj-space-3);
+}
+.mja-bf-tl__dot {
+    flex: 0 0 auto;
+    display: block;
+    margin-top: 6px;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--mj-radius-full);
+    background: var(--mj-text-muted);
+}
+.mja-bf-tl__item--warning .mja-bf-tl__dot {
+    background: var(--mj-status-warning-text);
+}
+.mja-bf-tl__item--error .mja-bf-tl__dot {
+    background: var(--mj-status-error-text);
+}
+.mja-bf-tl__item--next .mja-bf-tl__dot {
+    background: var(--mj-bg-surface);
+    border: 1px solid var(--mj-text-muted);
+}
+/* Step, then when and who on the same line; a reason sits under them. */
+.mja-bf-tl__text {
+    display: grid;
+    grid-template-columns: minmax(120px, 180px) minmax(0, 1fr);
+    column-gap: var(--mj-space-4);
+    min-width: 0;
+    font-size: var(--mj-text-sm);
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+}
+.mja-bf-tl__label {
+    font-weight: var(--mj-font-medium);
+    color: var(--mj-text-primary);
+}
+.mja-bf-tl__item--next .mja-bf-tl__label {
+    font-weight: var(--mj-font-normal);
+    color: var(--mj-text-muted);
+}
+.mja-bf-tl__when {
+    color: var(--mj-text-secondary);
+    overflow-wrap: anywhere;
+}
+.mja-bf-tl__detail {
+    grid-column: 2;
+    font-size: var(--mj-text-xs);
+    color: var(--mj-text-muted);
+    overflow-wrap: anywhere;
+}
+.mja-bf-tech {
+    margin-top: var(--mj-space-4);
+    padding-top: var(--mj-space-3);
+    border-top: 1px solid var(--mj-border-subtle);
+    font-size: var(--mj-text-xs);
+    color: var(--mj-text-muted);
+}
+.mja-bf-tech summary {
+    cursor: pointer;
+}
+.mja-bf-tech dl {
+    display: grid;
+    grid-template-columns: minmax(120px, 180px) minmax(0, 1fr);
+    gap: var(--mj-space-1) var(--mj-space-4);
+    margin: var(--mj-space-2) 0 0;
+}
+.mja-bf-tech dd {
+    margin: 0;
+    color: var(--mj-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+/* ── Source entries toolbar and pager ─────────────────────────────────────── */
+.mja-bf-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mj-space-2) var(--mj-space-3);
+    margin-bottom: var(--mj-space-3);
+}
+.mja-bf-search {
+    flex: 0 1 280px;
+    min-width: 160px;
+    height: 28px;
+    padding: 0 var(--mj-space-3);
+    font: inherit;
+    font-size: var(--mj-text-sm);
+    color: var(--mj-text-primary);
+    background: var(--mj-bg-surface);
+    border: 1px solid var(--mj-border-default);
+    border-radius: var(--mj-radius-md);
+}
+.mja-bf-search:focus-visible {
+    outline: 2px solid var(--mj-border-focus);
+    outline-offset: 1px;
+}
+.mja-bf-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mj-space-2) var(--mj-space-3);
+    margin-top: var(--mj-space-3);
+    font-size: var(--mj-text-xs);
+    color: var(--mj-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+.mja-bf-pager__buttons {
+    display: flex;
+    gap: var(--mj-space-2);
+}
+
+/* ── Inline notes (a read that failed, totals that disagree) ──────────────── */
+.mja-bf-note {
+    padding: var(--mj-space-3);
+    margin-bottom: var(--mj-space-3);
+    font-size: var(--mj-text-sm);
+    border-radius: var(--mj-radius-md);
+    border: 1px solid var(--mj-border-default);
+}
+.mja-bf-note--error {
+    color: var(--mj-status-error-text);
+    background: var(--mj-status-error-bg);
+    border-color: var(--mj-status-error-border);
+}
+.mja-bf-note--warning {
+    color: var(--mj-status-warning-text);
+    background: var(--mj-status-warning-bg);
+}
