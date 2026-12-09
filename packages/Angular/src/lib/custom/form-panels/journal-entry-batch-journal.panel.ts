@@ -5,16 +5,6 @@ import { RegisterClassEx } from '@memberjunction/global';
 import { BaseFormPanel } from '@memberjunction/ng-base-forms';
 import { NavigationService } from '@memberjunction/ng-shared';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
-import {
-    MJBadgeComponent,
-    MJCardBodyDirective,
-    MJCardComponent,
-    MJCardHeaderDirective,
-    MJRowComponent,
-    MJRowContentDirective,
-    MJRowLeadingDirective,
-    MJSurfaceComponent,
-} from '@memberjunction/ui-primitives-core/angular';
 import type { mjBizAppsAccountingJournalEntryBatchEntity } from '@mj-biz-apps/accounting-entities';
 import { isBalanced } from '../shared/je-rules';
 import {
@@ -75,21 +65,13 @@ interface SummaryEntryHeader {
     imports: [
         CommonModule,
         SharedGenericModule,
-        MJSurfaceComponent,
-        MJCardComponent,
-        MJCardHeaderDirective,
-        MJCardBodyDirective,
-        MJBadgeComponent,
-        MJRowComponent,
-        MJRowLeadingDirective,
-        MJRowContentDirective,
         JournalEntryBatchEntriesComponent,
     ],
     styleUrls: ['./journal-entry-batch-form.css'],
     template: `
-        <mj-surface class="mja-bf" Level="bare" [Frameless]="true" Padding="none">
-                <mj-card class="mja-bf__journal" Level="base" Elevation="none" Padding="md" Gap="sm" AriaLabel="Journal entry">
-                    <div mjCardHeader class="mja-bf-h">
+        <div class="mja-bf">
+                <section class="mja-bf-card mja-bf__journal" aria-label="Journal entry">
+                    <div class="mja-bf-h">
                         <h3>Summary journal entry</h3>
                         @if (Summary; as summary) {
                             <button type="button" class="mja-bf-link" (click)="OpenSummaryEntry()" title="Open the summary journal entry">{{ summary.EntryNumber }}</button>
@@ -100,15 +82,15 @@ interface SummaryEntryHeader {
                         }
                         <span class="mja-bf-h__spacer"></span>
                         @if (LinesReady && Rows.length > 0) {
-                            <mj-badge [Tone]="Balanced ? 'success' : 'warning'" Variant="subtle" Size="xs" Pill>
+                            <span [class]="'mja-bf-badge mja-bf-badge--' + (Balanced ? 'success' : 'warning')">
                                 {{ Balanced ? 'Balanced' : 'Out of balance by ' + FormatAmount(Variance) }}
-                            </mj-badge>
+                            </span>
                             <button type="button" class="mja-bf-btn" (click)="Export()" title="Download these lines as a CSV file">
                                 <i class="fa-solid fa-download" aria-hidden="true"></i> Export
                             </button>
                         }
                     </div>
-                    <div mjCardBody>
+                    <div class="mja-bf-card__body">
                     <p class="mja-bf-hint">The one entry this batch posts. Each line is the net of the source entries below with that account and those dimension values.</p>
 
                     @if (IsLoading) {
@@ -180,10 +162,10 @@ interface SummaryEntryHeader {
                         </div>
                     }
                     </div>
-                </mj-card>
+                </section>
 
             @if (LinesReady) {
-                <mj-card Level="base" Elevation="none" Padding="md" Gap="sm" AriaLabel="Source entries">
+                <section class="mja-bf-card" aria-label="Source entries">
                     <mja-journal-entry-batch-entries
                         [SummaryJournalEntryID]="Record?.SummaryJournalEntryID ?? null"
                         [Columns]="Columns"
@@ -193,17 +175,17 @@ interface SummaryEntryHeader {
                         [BatchID]="Record?.ID ?? null"
                         (FocusCleared)="Focus = null">
                     </mja-journal-entry-batch-entries>
-                </mj-card>
+                </section>
             }
 
-                <mj-card class="mja-bf__timeline" Level="base" Elevation="none" Padding="md" Gap="sm" AriaLabel="Timeline">
-                    <div mjCardHeader class="mja-bf-h"><h3>Timeline</h3></div>
-                    <div mjCardBody>
+                <section class="mja-bf-card mja-bf__timeline" aria-label="Timeline">
+                    <div class="mja-bf-h"><h3>Timeline</h3></div>
+                    <div class="mja-bf-card__body">
                     <div class="mja-bf-tl" role="list">
                         @for (event of Timeline; track event.Key) {
-                            <mj-row [class]="'mja-bf-tl__item mja-bf-tl__item--' + event.Tone" Density="sm" role="listitem">
-                                <span mjRowLeading class="mja-bf-tl__dot" aria-hidden="true"></span>
-                                <span mjRowContent class="mja-bf-tl__text">
+                            <div [class]="'mja-bf-tl__item mja-bf-tl__item--' + event.Tone" role="listitem">
+                                <span class="mja-bf-tl__dot" aria-hidden="true"></span>
+                                <span class="mja-bf-tl__text">
                                     <span class="mja-bf-tl__label">{{ event.Label }}</span>
                                     @if (event.At) {
                                         <span class="mja-bf-tl__when">{{ FormatTimestamp(event.At) }}{{ event.By ? ' by ' + event.By : '' }}</span>
@@ -212,7 +194,7 @@ interface SummaryEntryHeader {
                                         <span class="mja-bf-tl__detail">{{ event.Detail }}</span>
                                     }
                                 </span>
-                            </mj-row>
+                            </div>
                         }
                     </div>
                     <details class="mja-bf-tech">
@@ -224,8 +206,8 @@ interface SummaryEntryHeader {
                         </dl>
                     </details>
                     </div>
-                </mj-card>
-        </mj-surface>
+                </section>
+        </div>
     `,
 })
 export class JournalEntryBatchJournalComponent implements OnChanges {

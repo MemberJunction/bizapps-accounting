@@ -204,7 +204,7 @@ describe('JournalEntryBatchJournalPanel (DOM + ClassFactory + ui-primitives-core
 
     it('shows the journal entry being posted, with a column per dimension and computed totals', async () => {
         const el = (await render(await batchWith({}))).nativeElement as HTMLElement;
-        expect(el.querySelector('mj-surface.mja-bf')).not.toBeNull();
+        expect(el.querySelector('.mja-bf')).not.toBeNull();
         const headings = Array.from(el.querySelectorAll('table[aria-label="Journal entry lines"] thead th')).map((th) => th.textContent?.trim());
         expect(headings).toEqual(['#', 'Account', 'VENTURE', 'ARR-TYPE', 'Debit', 'Credit']);
         expect(journalRows(el)).toEqual([
@@ -213,7 +213,7 @@ describe('JournalEntryBatchJournalPanel (DOM + ClassFactory + ui-primitives-core
             ['3', '4100 Revenue', '', '', '', '140.00'],
         ]);
         expect(cellText(el.querySelector('table[aria-label="Journal entry lines"] tfoot tr') as Element)).toEqual(['Total', '140.00', '140.00']);
-        expect(el.querySelector('.mja-bf__journal mj-badge')?.textContent?.trim()).toBe('Balanced');
+        expect(el.querySelector('.mja-bf__journal .mja-bf-badge')?.textContent?.trim()).toBe('Balanced');
         expect(el.textContent).toContain('JE-2026-000099');
         expect(el.textContent).toContain('Dated 03/02/2026');
     });
