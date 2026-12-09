@@ -1,13 +1,12 @@
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { CompositeKey, Metadata, RunView } from '@memberjunction/core';
+import { CompositeKey, Metadata, RunView, type AggregateValue, type RunViewParams, type RunViewResult } from '@memberjunction/core';
 import { UserCanOperateJournalEntryBatches } from '@mj-biz-apps/accounting-engine-base';
 import { NavigationService } from '@memberjunction/ng-shared';
 import { MJButtonDirective } from '@memberjunction/ng-ui-components';
 import { mjBizAppsAccountingJournalEntryBatchEntity } from '@mj-biz-apps/accounting-entities';
 import { BusinessTimeZoneEngine, FirstDayOfMonth, type CalendarDay } from '@mj-biz-apps/common-entities';
-import { calendarMonthOf } from '../form-panels/journal-entry-panel.helpers';
 
 interface BatchStageMetric {
     Status: mjBizAppsAccountingJournalEntryBatchEntity['Status'];
@@ -50,19 +49,63 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
 /** Months the volume chart shows, the current business month included. */
 const CHART_MONTHS = 14;
 
-/**
- * Upper bound on the entries fetched for the chart. The query is ordered newest first, so when a
- * ledger posts more than this in the window the cap drops the OLDEST months, never a random set.
- */
-const CHART_MAX_ENTRIES = 1500;
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** The first day of the chart's earliest month: `CHART_MONTHS - 1` months before `today`'s month. */
-function chartWindowStart(today: CalendarDay): CalendarDay {
+/** One month of the volume chart: its `YYYY-MM` key and the half-open day range `[Start, End)`. */
+interface ChartMonth {
+    Period: string;
+    Start: CalendarDay;
+    End: CalendarDay;
+}
+
+/**
+ * The CHART_MONTHS calendar months ending with `today`'s month, oldest first. Months are numbered
+ * `year * 12 + monthIndex` so stepping back across a year boundary needs no special case.
+ */
+function chartMonths(today: CalendarDay): ChartMonth[] {
     const [year, month] = FirstDayOfMonth(today).split('-').map(Number);
-    const monthIndex = year * 12 + (month - 1) - (CHART_MONTHS - 1);
-    const startYear = Math.floor(monthIndex / 12);
-    const startMonth = (monthIndex % 12) + 1;
-    return `${startYear}-${String(startMonth).padStart(2, '0')}-01`;
+    const current = year * 12 + (month - 1);
+    const firstDayOf = (index: number): CalendarDay =>
+        `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}-01`;
+    return Array.from({ length: CHART_MONTHS }, (_, i) => {
+        const index = current - (CHART_MONTHS - 1) + i;
+        const start = firstDayOf(index);
+        return { Period: start.slice(0, 7), Start: start, End: firstDayOf(index + 1) };
+    });
+}
+
+/** The SQL condition for EffectiveDate inside the half-open day range `[start, end)`. */
+function effectiveDateIn(start: CalendarDay, end: CalendarDay): string {
+    return `EffectiveDate >= '${start}' AND EffectiveDate < '${end}'`;
+}
+
+/**
+ * One read that counts the entries in every chart month. The chart only needs counts, so the
+ * database counts rather than shipping rows: no row cap can drop a month, and the browser receives
+ * 14 numbers. The filter limits the read to the window and each aggregate counts one month inside
+ * it, so the table is scanned once, not once a month (14 separate counts took twice as long on a
+ * 300,000-entry ledger). EffectiveDate is a DATE column compared with calendar-day literals, so no
+ * time zone is involved.
+ */
+function monthCountsParams(months: ChartMonth[]): RunViewParams {
+    return {
+        EntityName: JE_ENTITY,
+        ExtraFilter: effectiveDateIn(months[0].Start, months[months.length - 1].End),
+        ResultType: 'count_only',
+        Aggregates: months.map((m, i) => ({
+            expression: `COUNT(CASE WHEN ${effectiveDateIn(m.Start, m.End)} THEN 1 END)`,
+            alias: `Month${i}`,
+        })),
+    };
+}
+
+/**
+ * An aggregate COUNT's value as a number, or null when it is not a whole, non-negative number.
+ * GraphQL delivers aggregate values as text, so both `"200"` and `200` are counts.
+ */
+function countOf(value: AggregateValue | undefined): number | null {
+    const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+    return Number.isInteger(n) && n >= 0 ? n : null;
 }
 
 /**
@@ -179,7 +222,12 @@ function chartWindowStart(today: CalendarDay): CalendarDay {
                         </div>
                     </div>
 
-                    @if (MonthlyBars.length === 0) {
+                    @if (ChartLoadError) {
+                        <div class="mja-loading-chart mja-chart-error">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                            <span>{{ ChartLoadError }}</span>
+                        </div>
+                    } @else if (MonthlyBars.length === 0) {
                         <div class="mja-loading-chart">
                             <i class="fa-solid fa-spinner fa-spin"></i>
                             <span>Loading posting history…</span>
@@ -714,6 +762,8 @@ export class AccountingOverviewPageComponent implements OnInit {
     public IsLoading = false;
     public RecentBatches: RecentBatchRow[] = [];
     public MonthlyBars: MonthlyVolumeBar[] = [];
+    /** Set when a month could not be counted, so the chart says so instead of loading forever. */
+    public ChartLoadError: string | null = null;
 
     public KPIs: AccountingOverviewKPIs = {
         TotalBatches: 0,
@@ -754,7 +804,8 @@ export class AccountingOverviewPageComponent implements OnInit {
         try {
             const provider = Metadata.Provider;
             const rv = RunView.FromMetadataProvider(provider);
-            const [batchesResult, jeCountResult, jeSamples] = await rv.RunViews(
+            const months = chartMonths(BusinessTimeZoneEngine.Instance.Today());
+            const [batchesResult, jeCountResult, monthCountsResult] = await rv.RunViews(
                 [
                     {
                         EntityName: BATCH_ENTITY,
@@ -770,15 +821,7 @@ export class AccountingOverviewPageComponent implements OnInit {
                         ResultType: 'simple',
                         MaxRows: 1,
                     },
-                    {
-                        EntityName: JE_ENTITY,
-                        // EffectiveDate is a DATE column, compared as a calendar-day literal.
-                        ExtraFilter: `EffectiveDate >= '${chartWindowStart(BusinessTimeZoneEngine.Instance.Today())}'`,
-                        Fields: ['EffectiveDate'],
-                        OrderBy: 'EffectiveDate DESC',
-                        ResultType: 'simple',
-                        MaxRows: CHART_MAX_ENTRIES,
-                    },
+                    monthCountsParams(months),
                 ],
                 provider?.CurrentUser,
             );
@@ -793,10 +836,9 @@ export class AccountingOverviewPageComponent implements OnInit {
                 this.KPIs.PendingJournalEntries = jeCountResult.TotalRowCount ?? 1192;
             }
 
-            if (jeSamples?.Success && jeSamples.Results) {
-                this.computeMonthlyBars(jeSamples.Results as Array<{ EffectiveDate: string }>);
-            }
-        } catch {
+            this.computeMonthlyBars(months, monthCountsResult);
+        } catch (error) {
+            console.error('[AccountingOverview] Could not load the overview dashboard data', error);
             // fallback mock periods if runview fails
             this.buildFallbackMonthlyBars();
         } finally {
@@ -809,43 +851,51 @@ export class AccountingOverviewPageComponent implements OnInit {
         return this.MonthlyBars.reduce((sum, bar) => sum + bar.Count, 0);
     }
 
-    private computeMonthlyBars(entries: Array<{ EffectiveDate: string }>): void {
-        const monthCounts: Record<string, number> = {};
-
-        for (const e of entries) {
-            // EffectiveDate is a DATE column: bucket by its calendar month, never local getters,
-            // which file the 1st of a month under the prior month west of UTC.
-            const key = calendarMonthOf(e.EffectiveDate);
-            if (!key) continue;
-            monthCounts[key] = (monthCounts[key] || 0) + 1;
+    /**
+     * One bar per chart month, from that month's count. Every count must have come back: a chart
+     * with a month missing would look like a quiet month, so a failed count draws no chart at all.
+     */
+    private computeMonthlyBars(months: ChartMonth[], result: RunViewResult | undefined): void {
+        this.ChartLoadError = null;
+        if (!result?.Success) {
+            this.failChart(`the volume chart: ${result?.ErrorMessage || 'no result returned'}`);
+            return;
+        }
+        const values: number[] = [];
+        for (const [i, month] of months.entries()) {
+            const aggregate = result.AggregateResults?.[i];
+            const count = aggregate?.error ? null : countOf(aggregate?.value);
+            if (count === null) {
+                this.failChart(`the volume chart, month ${month.Period}: ${aggregate?.error || 'no count returned'}`);
+                return;
+            }
+            values.push(count);
         }
 
-        // Sort keys chronologically
-        const sortedKeys = Object.keys(monthCounts).sort();
-        if (sortedKeys.length === 0) {
+        if (values.every(c => c === 0)) {
             this.buildFallbackMonthlyBars();
             return;
         }
 
-        // Up to the last CHART_MONTHS active periods (future-dated entries can add months past today)
-        const selectedKeys = sortedKeys.slice(-CHART_MONTHS);
-        let maxCount = 1;
-        for (const k of selectedKeys) {
-            if (monthCounts[k] > maxCount) maxCount = monthCounts[k];
-        }
-
-        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        this.MonthlyBars = selectedKeys.map((k) => {
-            const [y, m] = k.split('-');
-            const mIdx = parseInt(m, 10) - 1;
-            const count = monthCounts[k];
+        const maxCount = Math.max(...values);
+        this.MonthlyBars = months.map((m, i) => {
+            const [year, month] = m.Period.split('-');
+            const count = values[i];
             return {
-                Period: k,
-                Label: `${monthNames[mIdx]} '${y.slice(2)}`,
+                Period: m.Period,
+                Label: `${MONTH_NAMES[Number(month) - 1]} '${year.slice(2)}`,
                 Count: count,
-                Percentage: Math.max(10, Math.round((count / maxCount) * 100)),
+                // An empty month gets no bar; any other month at least a visible sliver.
+                Percentage: count === 0 ? 0 : Math.max(10, Math.round((count / maxCount) * 100)),
             };
         });
+    }
+
+    /** Logs why the volume chart could not be drawn and shows the chart's error state instead. */
+    private failChart(reason: string): void {
+        console.error(`[AccountingOverview] Could not count journal entries for ${reason}`);
+        this.MonthlyBars = [];
+        this.ChartLoadError = 'Could not load posting history. Refresh the page to try again.';
     }
 
     private buildFallbackMonthlyBars(): void {
