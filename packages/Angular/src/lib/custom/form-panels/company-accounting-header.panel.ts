@@ -249,6 +249,12 @@ const COMPANY_ACCOUNTING_HERO_CSS = `
                                 Size="xs"
                                 Density="xs" />
                         </div>
+                        @if (ERPJournalCode) {
+                            <div class="mja-comp-stat">
+                                <span class="mja-comp-stat__label">ERP Journal Code</span>
+                                <span class="mja-comp-stat__value mja-comp-code">{{ ERPJournalCode }}</span>
+                            </div>
+                        }
                     </div>
                 }
             </mj-card>
@@ -267,6 +273,7 @@ export class CompanyAccountingHeaderPanel extends BaseFormPanel<MJCompanyEntity>
     public TaxID = '';
     public TimeZone = BusinessTimeZoneEngine.Instance.Zone;
     public FiscalYearStart = 'Jan 1';
+    public ERPJournalCode = '';
 
     private get StorageKey(): string {
         const id = this.Record?.ID ? String(this.Record.ID).toLowerCase() : 'new';
@@ -302,6 +309,7 @@ export class CompanyAccountingHeaderPanel extends BaseFormPanel<MJCompanyEntity>
                 this.Jurisdiction = p.JurisdictionCountry || 'US';
                 this.TaxID = p.FederalTaxID || '';
                 this.TimeZone = p.OperatingTimeZone || BusinessTimeZoneEngine.Instance.Zone;
+                this.ERPJournalCode = p.ERPJournalCode || '';
                 const m = Number(p.FiscalYearStartMonth || 1);
                 const d = Number(p.FiscalYearStartDay || 1);
                 const date = new Date(2026, m - 1, d);
