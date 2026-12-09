@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MJButtonDirective, MJDialogActionsComponent, MJDialogComponent } from '@memberjunction/ng-ui-components';
-import { RetryConfirmState } from './retry-confirm-dialog.state';
+import { TargetSystemLabel } from '../../form-panels/journal-entry-batch-form.model';
+import { RetryConfirmState, type RetryConfirmBatch } from './retry-confirm-dialog.state';
 
 /**
  * The retry confirmation for a Failed batch, shared by Dispatch status and the Batches overview
@@ -25,6 +26,12 @@ export class RetryConfirmDialogComponent {
   @Output() Confirm = new EventEmitter<void>();
   /** The operator closed the dialog without retrying. */
   @Output() Dismiss = new EventEmitter<void>();
+
+  /** The batch's ERP by display name ("Business Central"), or "the ERP" for a system with none. */
+  public ErpName(batch: Pick<RetryConfirmBatch, 'TargetSystem'>, startsSentence = false): string {
+    const name = TargetSystemLabel(batch.TargetSystem);
+    return startsSentence ? name.charAt(0).toUpperCase() + name.slice(1) : name;
+  }
 
   public OnConfirm(): void {
     if (this.State.CanConfirm) this.Confirm.emit();
