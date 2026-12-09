@@ -66,6 +66,8 @@ describe('AccountingOverviewPageComponent (DOM)', () => {
   useBusinessClock(OCTOBER_IN_CHICAGO);
   let reads: RunViewParams[];
   let failBatches: boolean;
+  /** Changes the chart's count read before it is returned; identity unless a test breaks it. */
+  let breakChart: (r: RunViewResult) => RunViewResult;
 
   /** Answers each read by what it asks for, and records it. */
   function answer(p: RunViewParams): RunViewResult {
@@ -82,13 +84,22 @@ describe('AccountingOverviewPageComponent (DOM)', () => {
     if (filter.includes("Status='Pending'")) return viewResult([{ ID: 'je' }], 7);
     if (p.OrderBy === 'EffectiveDate ASC') return viewResult([{ ID: 'je1', EffectiveDate: FIRST_OF_OCTOBER }], 3);
     if (p.OrderBy === 'EffectiveDate DESC') return viewResult([{ ID: 'je3', EffectiveDate: '2026-12-02T00:00:00.000Z' }], 3);
-    const month = /EffectiveDate >= '(\d{4}-\d{2})-/.exec(filter)?.[1] ?? '';
-    return viewResult([], MONTH_COUNTS[month] ?? 0);
+    if (p.Aggregates) {
+      // The chart's one read: each aggregate counts the month its CASE names. Values come back as
+      // text, as they do over GraphQL.
+      const AggregateResults = p.Aggregates.map((a) => {
+        const month = /EffectiveDate >= '(\d{4}-\d{2})-/.exec(a.expression)?.[1] ?? '';
+        return { expression: a.expression, alias: a.alias ?? a.expression, value: String(MONTH_COUNTS[month] ?? 0) };
+      });
+      return breakChart({ ...viewResult([], 3), AggregateResults });
+    }
+    return viewResult([], 0);
   }
 
   beforeEach(() => {
     reads = [];
     failBatches = false;
+    breakChart = (r) => r;
     stubDashboardFilterSources([ACME, BIRCH]);
     vi.spyOn(RunView.prototype, 'RunViews').mockImplementation(async (ps: RunViewParams[]) => ps.map(answer));
     vi.spyOn(RunView.prototype, 'RunView').mockImplementation(async (p: RunViewParams) => answer(p));
@@ -141,8 +152,16 @@ describe('AccountingOverviewPageComponent (DOM)', () => {
       ['2026-11', 0],
       ['2026-12', 1],
     ]);
-    const monthFilters = reads.map(filterOf).filter((f) => /EffectiveDate >= '\d{4}-\d{2}-01' AND EffectiveDate <= /.test(f));
-    expect(monthFilters).toContain("(EffectiveDate >= '2026-11-01' AND EffectiveDate <= '2026-11-30')");
+    // One read counts every month: the table is scanned once, not once a month, and no rows are sent.
+    const chartReads = reads.filter((p) => p.Aggregates);
+    expect(chartReads).toHaveLength(1);
+    expect(chartReads[0].ResultType).toBe('count_only');
+    expect(filterOf(chartReads[0])).toBe("(EffectiveDate >= '2026-10-01' AND EffectiveDate <= '2026-12-31')");
+    expect(chartReads[0].Aggregates!.map((a) => a.expression)).toEqual([
+      "COUNT(CASE WHEN EffectiveDate >= '2026-10-01' AND EffectiveDate <= '2026-10-31' THEN 1 END)",
+      "COUNT(CASE WHEN EffectiveDate >= '2026-11-01' AND EffectiveDate <= '2026-11-30' THEN 1 END)",
+      "COUNT(CASE WHEN EffectiveDate >= '2026-12-01' AND EffectiveDate <= '2026-12-31' THEN 1 END)",
+    ]);
     const labels = [...fixture.nativeElement.querySelectorAll('.mja-bar-label')].map((el: Element) => el.textContent?.trim());
     expect(labels).toEqual(["Oct '26", "Nov '26", "Dec '26"]);
   });
@@ -194,6 +213,21 @@ describe('AccountingOverviewPageComponent (DOM)', () => {
     expect(text(fixture, 'overview-kpi-pending-entries')).toBe('—');
     expect(text(fixture, 'overview-kpi-volume')).toBe('—');
     expect(fixture.componentInstance.MonthlyBars).toEqual([]);
+    expect(fixture.nativeElement.textContent).toContain('Posting history could not be loaded.');
+  });
+
+  it.each([
+    ['the count read fails', (r: RunViewResult) => ({ ...r, Success: false, ErrorMessage: 'timeout' }), 'timeout'],
+    // A value beside an error is not a count: drawing it would show a quiet month.
+    ['a month is refused', (r: RunViewResult) => ({ ...r, AggregateResults: r.AggregateResults!.map((a, i) => (i === 1 ? { ...a, value: '0', error: 'refused' } : a)) }), "Nov '26: refused"],
+    ['a count is not a whole number', (r: RunViewResult) => ({ ...r, AggregateResults: r.AggregateResults!.map((a, i) => (i === 1 ? { ...a, value: 'n/a' } : a)) }), "Nov '26"],
+    ['a month is missing', (r: RunViewResult) => ({ ...r, AggregateResults: r.AggregateResults!.slice(0, 2) }), "Dec '26"],
+  ])('draws no chart, and says why, when %s', async (_case, change, reason) => {
+    breakChart = change;
+    const fixture = await render();
+
+    expect(fixture.componentInstance.MonthlyBars).toEqual([]);
+    expect(fixture.componentInstance.LoadError).toContain(reason);
     expect(fixture.nativeElement.textContent).toContain('Posting history could not be loaded.');
   });
 
