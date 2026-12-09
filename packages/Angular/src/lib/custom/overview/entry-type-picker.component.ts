@@ -19,8 +19,8 @@ import { TypeSummary, type EntryTypeOption } from './accounting-batches.model';
         @if (IsOpen && Options.length > 0) {
             <div class="mja-etp__panel" role="listbox" aria-multiselectable="true" aria-label="Entry types">
                 <div class="mja-etp__all">
-                    <button type="button" class="mja-etp__link" (click)="SetAll.emit(true)">Select all</button>
-                    <button type="button" class="mja-etp__link" (click)="SetAll.emit(false)">Clear</button>
+                    <button type="button" class="mja-etp__link" [disabled]="Disabled" (click)="SetAll.emit(true)">Select all</button>
+                    <button type="button" class="mja-etp__link" [disabled]="Disabled" (click)="SetAll.emit(false)">Clear</button>
                 </div>
                 @for (option of Options; track option.Code) {
                     <label class="mja-etp__opt" role="option" [attr.aria-selected]="option.Included">

@@ -1766,8 +1766,9 @@ export class AccountingBatchesPageComponent implements OnInit {
      * When the entries cannot be counted, every company is offered.
      */
     private async loadBuildCompanies(): Promise<void> {
-        // The dialog can open before the list's first read has brought the companies.
+        // The dialog can open before the list's first read has brought the companies and entry types.
         if (this.CompanyOptions.length === 0) this.applyCompanyProfiles(await this.readCompanyProfiles(Metadata.Provider));
+        this.loadTypeOptions();
         const withEntries = await this.companiesWithPendingEntries().catch(() => null);
         this.BuildCompanyOptions = withEntries ?? this.CompanyOptions;
         this.NoBuildCompanies = withEntries !== null && withEntries.length === 0;
