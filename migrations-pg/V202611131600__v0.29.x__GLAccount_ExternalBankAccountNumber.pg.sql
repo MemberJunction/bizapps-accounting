@@ -82,16 +82,16 @@ CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccount_CurrencyCode" ON "__mj_Bi
 
 -- ===================== Helper Functions (fn*) =====================
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetHierarchyMeta"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetHierarchyMeta"
 (
     p_RecordID UUID,
     p_ParentID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Ancestors AS (
+RETURNS TABLE("RootID" UUID, "Depth" INTEGER, "Path" TEXT, "IsLeaf" BOOLEAN, "ChildCount" INTEGER)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Ancestors AS (
         SELECT
             "ID",
             "ParentGLAccountID",
@@ -121,7 +121,7 @@ RETURN
         (SELECT "Path" FROM CTE_Ancestors ORDER BY "Depth" DESC
 LIMIT 1) AS "Path",
         CAST(CASE WHEN EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = p_RecordID) THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
-        (SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = p_RecordID) AS "ChildCount"
+        CAST((SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = p_RecordID) AS INTEGER) AS "ChildCount"
     FROM
         CTE_Ancestors a
     WHERE
@@ -129,18 +129,19 @@ LIMIT 1) AS "Path",
     ORDER BY
         a."Depth" DESC
 
-LIMIT 1);
+LIMIT 1;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetDescendants"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetDescendants"
 (
     p_RootID UUID,
-    p_MaxDepth INTEGER = NULL
+    p_MaxDepth INTEGER DEFAULT NULL
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Descendants AS (
+RETURNS TABLE("ID" UUID, "Depth" INTEGER, "Path" TEXT, "IsLeaf" BOOLEAN, "ChildCount" INTEGER)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Descendants AS (
         SELECT
             "ID",
             "ParentGLAccountID",
@@ -156,7 +157,7 @@ RETURN
         SELECT
             c."ID",
             c."ParentGLAccountID",
-            p."RelativeDepth" || 1 AS "RelativeDepth",
+            p."RelativeDepth" + 1 AS "RelativeDepth",
             CAST(p."Path" || CAST(c."ID" AS VARCHAR(36)) || '/' AS TEXT) AS "Path"
         FROM
             "__mj_BizAppsAccounting"."GLAccount" c
@@ -171,20 +172,20 @@ RETURN
         d."RelativeDepth" AS "Depth",
         d."Path",
         CAST(CASE WHEN EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = d."ID") THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
-        (SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = d."ID") AS "ChildCount"
+        CAST((SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = d."ID") AS INTEGER) AS "ChildCount"
     FROM
-        CTE_Descendants d
-);
+        CTE_Descendants d;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetAncestors"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetAncestors"
 (
     p_RecordID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Ancestors AS (
+RETURNS TABLE("ID" UUID, "LevelUp" INTEGER, "Path" TEXT)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Ancestors AS (
         SELECT
             "ID",
             "ParentGLAccountID",
@@ -214,19 +215,19 @@ RETURN
         a."LevelUp",
         a."Path"
     FROM
-        CTE_Ancestors a
-);
+        CTE_Ancestors a;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetRootID"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_RootParent AS (
+RETURNS TABLE("RootID" UUID)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_RootParent AS (
         SELECT
             "ID",
             "ParentGLAccountID",
@@ -251,7 +252,7 @@ RETURN
         WHERE
             p."Depth" < 100
     )
-    SELECT         "RootParentID" AS RootID
+    SELECT         "RootParentID" AS "RootID"
     FROM
         CTE_RootParent
     WHERE
@@ -259,8 +260,8 @@ RETURN
     ORDER BY
         "RootParentID"
 
-LIMIT 1);
-
+LIMIT 1;
+$$;
 
 -- ===================== Views =====================
 
@@ -386,15 +387,14 @@ $do$;
 
 -- SKIPPED: trigger (auto-conversion not supported)
 -- CREATE TRIGGER [__mj_BizAppsAccounting].trgUpdateGLAccount
-ON "__mj_BizAppsAccounting"."GLAccount"
-AFTER UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    UPDATE
-        "__mj_BizAppsAccounting"."GLAccount"
+-- ON "__mj_BizAppsAccounting"."GLAccount"
+-- AFTER UPDATE
+-- AS
+-- BEGIN
+--     SET NOCOUNT ON;
+--     UPDATE
+--         "__mj_BizAppsAccounting"."GLAccount"
    
-
 
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================
 
@@ -445,20 +445,20 @@ BEGIN
         40,
         0,
         0,
-        1,
+        TRUE,
         NULL,
-        0,
-        1,
-        0,
-        0,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
         NULL,
         NULL,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()

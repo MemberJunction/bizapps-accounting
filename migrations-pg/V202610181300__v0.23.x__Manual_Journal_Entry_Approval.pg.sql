@@ -191,16 +191,16 @@ CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_ApprovedByUserID" ON "
 
 -- ===================== Helper Functions (fn*) =====================
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetHierarchyMeta"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetHierarchyMeta"
 (
     p_RecordID UUID,
     p_ParentID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Ancestors AS (
+RETURNS TABLE("RootID" UUID, "Depth" INTEGER, "Path" TEXT, "IsLeaf" BOOLEAN, "ChildCount" INTEGER)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Ancestors AS (
         SELECT
             "ID",
             "ParentAccountingCompanyID",
@@ -230,7 +230,7 @@ RETURN
         (SELECT "Path" FROM CTE_Ancestors ORDER BY "Depth" DESC
 LIMIT 1) AS "Path",
         CAST(CASE WHEN EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = p_RecordID) THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
-        (SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = p_RecordID) AS "ChildCount"
+        CAST((SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = p_RecordID) AS INTEGER) AS "ChildCount"
     FROM
         CTE_Ancestors a
     WHERE
@@ -238,18 +238,19 @@ LIMIT 1) AS "Path",
     ORDER BY
         a."Depth" DESC
 
-LIMIT 1);
+LIMIT 1;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetDescendants"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetDescendants"
 (
     p_RootID UUID,
-    p_MaxDepth INTEGER = NULL
+    p_MaxDepth INTEGER DEFAULT NULL
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Descendants AS (
+RETURNS TABLE("ID" UUID, "Depth" INTEGER, "Path" TEXT, "IsLeaf" BOOLEAN, "ChildCount" INTEGER)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Descendants AS (
         SELECT
             "ID",
             "ParentAccountingCompanyID",
@@ -265,7 +266,7 @@ RETURN
         SELECT
             c."ID",
             c."ParentAccountingCompanyID",
-            p."RelativeDepth" || 1 AS "RelativeDepth",
+            p."RelativeDepth" + 1 AS "RelativeDepth",
             CAST(p."Path" || CAST(c."ID" AS VARCHAR(36)) || '/' AS TEXT) AS "Path"
         FROM
             "__mj_BizAppsAccounting"."AccountingCompanyProfile" c
@@ -280,20 +281,20 @@ RETURN
         d."RelativeDepth" AS "Depth",
         d."Path",
         CAST(CASE WHEN EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = d."ID") THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
-        (SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = d."ID") AS "ChildCount"
+        CAST((SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = d."ID") AS INTEGER) AS "ChildCount"
     FROM
-        CTE_Descendants d
-);
+        CTE_Descendants d;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetAncestors"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetAncestors"
 (
     p_RecordID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Ancestors AS (
+RETURNS TABLE("ID" UUID, "LevelUp" INTEGER, "Path" TEXT)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Ancestors AS (
         SELECT
             "ID",
             "ParentAccountingCompanyID",
@@ -323,19 +324,19 @@ RETURN
         a."LevelUp",
         a."Path"
     FROM
-        CTE_Ancestors a
-);
+        CTE_Ancestors a;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_RootParent AS (
+RETURNS TABLE("RootID" UUID)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_RootParent AS (
         SELECT
             "ID",
             "ParentAccountingCompanyID",
@@ -360,7 +361,7 @@ RETURN
         WHERE
             p."Depth" < 100
     )
-    SELECT         "RootParentID" AS RootID
+    SELECT         "RootParentID" AS "RootID"
     FROM
         CTE_RootParent
     WHERE
@@ -368,18 +369,19 @@ RETURN
     ORDER BY
         "RootParentID"
 
-LIMIT 1);
+LIMIT 1;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetHierarchyMeta"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetHierarchyMeta"
 (
     p_RecordID UUID,
     p_ParentID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Ancestors AS (
+RETURNS TABLE("RootID" UUID, "Depth" INTEGER, "Path" TEXT, "IsLeaf" BOOLEAN, "ChildCount" INTEGER)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Ancestors AS (
         SELECT
             "ID",
             "ParentGLAccountID",
@@ -409,7 +411,7 @@ RETURN
         (SELECT "Path" FROM CTE_Ancestors ORDER BY "Depth" DESC
 LIMIT 1) AS "Path",
         CAST(CASE WHEN EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = p_RecordID) THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
-        (SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = p_RecordID) AS "ChildCount"
+        CAST((SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = p_RecordID) AS INTEGER) AS "ChildCount"
     FROM
         CTE_Ancestors a
     WHERE
@@ -417,18 +419,19 @@ LIMIT 1) AS "Path",
     ORDER BY
         a."Depth" DESC
 
-LIMIT 1);
+LIMIT 1;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetDescendants"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetDescendants"
 (
     p_RootID UUID,
-    p_MaxDepth INTEGER = NULL
+    p_MaxDepth INTEGER DEFAULT NULL
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Descendants AS (
+RETURNS TABLE("ID" UUID, "Depth" INTEGER, "Path" TEXT, "IsLeaf" BOOLEAN, "ChildCount" INTEGER)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Descendants AS (
         SELECT
             "ID",
             "ParentGLAccountID",
@@ -444,7 +447,7 @@ RETURN
         SELECT
             c."ID",
             c."ParentGLAccountID",
-            p."RelativeDepth" || 1 AS "RelativeDepth",
+            p."RelativeDepth" + 1 AS "RelativeDepth",
             CAST(p."Path" || CAST(c."ID" AS VARCHAR(36)) || '/' AS TEXT) AS "Path"
         FROM
             "__mj_BizAppsAccounting"."GLAccount" c
@@ -459,20 +462,20 @@ RETURN
         d."RelativeDepth" AS "Depth",
         d."Path",
         CAST(CASE WHEN EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = d."ID") THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
-        (SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = d."ID") AS "ChildCount"
+        CAST((SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = d."ID") AS INTEGER) AS "ChildCount"
     FROM
-        CTE_Descendants d
-);
+        CTE_Descendants d;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetAncestors"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetAncestors"
 (
     p_RecordID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Ancestors AS (
+RETURNS TABLE("ID" UUID, "LevelUp" INTEGER, "Path" TEXT)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Ancestors AS (
         SELECT
             "ID",
             "ParentGLAccountID",
@@ -502,19 +505,19 @@ RETURN
         a."LevelUp",
         a."Path"
     FROM
-        CTE_Ancestors a
-);
+        CTE_Ancestors a;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetRootID"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_RootParent AS (
+RETURNS TABLE("RootID" UUID)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_RootParent AS (
         SELECT
             "ID",
             "ParentGLAccountID",
@@ -539,7 +542,7 @@ RETURN
         WHERE
             p."Depth" < 100
     )
-    SELECT         "RootParentID" AS RootID
+    SELECT         "RootParentID" AS "RootID"
     FROM
         CTE_RootParent
     WHERE
@@ -547,8 +550,8 @@ RETURN
     ORDER BY
         "RootParentID"
 
-LIMIT 1);
-
+LIMIT 1;
+$$;
 
 -- ===================== Views =====================
 
@@ -798,7 +801,7 @@ LEFT OUTER JOIN
   ON
     j."ApprovalRequestedByUserID" = "MJUser_ApprovalRequestedByUserID"."ID"
 LEFT OUTER JOIN
-    "${mjSchema}_BizAppsTasks"."Task" AS "mjBizAppsTasksTask_ApprovalTaskID"
+    ${mjSchema}_BizAppsTasks."Task" AS "mjBizAppsTasksTask_ApprovalTaskID"
   ON
     j."ApprovalTaskID" = "mjBizAppsTasksTask_ApprovalTaskID"."ID"
 LEFT OUTER JOIN
@@ -912,7 +915,7 @@ LEFT OUTER JOIN
   ON
     j."ApprovalRequestedByUserID" = "MJUser_ApprovalRequestedByUserID"."ID"
 LEFT OUTER JOIN
-    "${mjSchema}_BizAppsTasks"."Task" AS "mjBizAppsTasksTask_ApprovalTaskID"
+    ${mjSchema}_BizAppsTasks."Task" AS "mjBizAppsTasksTask_ApprovalTaskID"
   ON
     j."ApprovalTaskID" = "mjBizAppsTasksTask_ApprovalTaskID"."ID"
 LEFT OUTER JOIN
@@ -1090,48 +1093,43 @@ $do$;
 -- -- -----------------------------------------------------------------------------
 -- trg_JournalEntry_ApprovalIntegrity — the database floor under the approval
 -- columns and the origin pair (PR #463 r
-
 -- SKIPPED: trigger (auto-conversion not supported)
 -- CREATE TRIGGER [__mj_BizAppsAccounting].trgUpdateAccountingCompanyProfile
-ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
-AFTER UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    UPDATE
-        "__mj_BizA
-
+-- ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+-- AFTER UPDATE
+-- AS
+-- BEGIN
+--     SET NOCOUNT ON;
+--     UPDATE
+--         "__mj_BizA
 -- SKIPPED: trigger (auto-conversion not supported)
 -- CREATE TRIGGER [__mj_BizAppsAccounting".trgUpdateGLAccount
-ON "__mj_BizAppsAccounting"."GLAccount"
-AFTER UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    UPDATE
-        "__mj_BizAppsAccounting"."GLAccount"
+-- ON "__mj_BizAppsAccounting"."GLAccount"
+-- AFTER UPDATE
+-- AS
+-- BEGIN
+--     SET NOCOUNT ON;
+--     UPDATE
+--         "__mj_BizAppsAccounting"."GLAccount"
    
-
 -- SKIPPED: trigger (auto-conversion not supported)
 -- CREATE TRIGGER [__mj_BizAppsAccounting].trgUpdateJournalEntry
-ON "__mj_BizAppsAccounting"."JournalEntry"
-AFTER UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    UPDATE
-        "__mj_BizAppsAccounting"."JournalE
-
+-- ON "__mj_BizAppsAccounting"."JournalEntry"
+-- AFTER UPDATE
+-- AS
+-- BEGIN
+--     SET NOCOUNT ON;
+--     UPDATE
+--         "__mj_BizAppsAccounting"."JournalE
 -- SKIPPED: trigger (auto-conversion not supported)
 -- CREATE TRIGGER [__mj_BizAppsAccounting".trgUpdateJournalEntry
-ON "__mj_BizAppsAccounting"."JournalEntry"
-AFTER UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    UPDATE
-        "__mj_BizAppsAccounting".[JournalE
-
+-- ON "__mj_BizAppsAccounting"."JournalEntry"
+-- AFTER UPDATE
+-- AS
+-- BEGIN
+--     SET NOCOUNT ON;
+--     UPDATE
+--         "__mj_BizAppsAccounting".[JournalE
 
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================
 
@@ -1182,20 +1180,20 @@ BEGIN
         40,
         0,
         0,
-        1,
+        TRUE,
         NULL,
-        0,
-        1,
-        0,
-        0,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
         NULL,
         NULL,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()
@@ -1250,20 +1248,20 @@ BEGIN
         16,
         0,
         0,
-        1,
+        TRUE,
         NULL,
-        0,
-        1,
-        0,
-        0,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
         'E1238F34-2837-EF11-86D4-6045BDEE16E6',
         'ID',
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()
@@ -1318,20 +1316,20 @@ BEGIN
         16,
         0,
         0,
-        1,
+        TRUE,
         NULL,
-        0,
-        1,
-        0,
-        0,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
         'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466',
         'ID',
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()
@@ -1386,20 +1384,20 @@ BEGIN
         10,
         34,
         7,
-        1,
+        TRUE,
         NULL,
-        0,
-        1,
-        0,
-        0,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
         NULL,
         NULL,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()
@@ -1454,20 +1452,20 @@ BEGIN
         16,
         0,
         0,
-        1,
+        TRUE,
         NULL,
-        0,
-        1,
-        0,
-        0,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
         'E1238F34-2837-EF11-86D4-6045BDEE16E6',
         'ID',
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()
@@ -1522,20 +1520,20 @@ BEGIN
         1,
         1,
         0,
-        0,
+        FALSE,
         '(0)',
-        0,
-        1,
-        0,
-        0,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
         NULL,
         NULL,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()
@@ -1590,20 +1588,20 @@ BEGIN
         9,
         19,
         4,
-        1,
+        TRUE,
         NULL,
-        0,
-        1,
-        0,
-        0,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
         NULL,
         NULL,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()
@@ -1658,20 +1656,20 @@ BEGIN
         16,
         0,
         0,
-        1,
+        TRUE,
         NULL,
-        0,
-        1,
-        0,
-        0,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
         'DA238F34-2837-EF11-86D4-6045BDEE16E6',
         'ID',
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()
@@ -1704,7 +1702,7 @@ BEGIN
         SELECT 1 FROM ${mjSchema}."EntityRelationship" WHERE "ID" = '0cf56726-2d88-4e3d-a3c7-ede4577586a4'
     ) THEN
         INSERT INTO ${mjSchema}."EntityRelationship" ("ID", "EntityID", "RelatedEntityID", "RelatedEntityJoinField", "Type", "BundleInAPI", "DisplayInForm", "Sequence", "__mj_CreatedAt", "__mj_UpdatedAt")
-        VALUES ('0cf56726-2d88-4e3d-a3c7-ede4577586a4', 'DA238F34-2837-EF11-86D4-6045BDEE16E6', '3E551198-AB66-478E-BEB6-C34EDBE242EC', 'ManualJournalEntryApproverRoleID', 'One To Many', 1, 1, 18, NOW(), NOW());
+        VALUES ('0cf56726-2d88-4e3d-a3c7-ede4577586a4', 'DA238F34-2837-EF11-86D4-6045BDEE16E6', '3E551198-AB66-478E-BEB6-C34EDBE242EC', 'ManualJournalEntryApproverRoleID', 'One To Many', TRUE, TRUE, 18, NOW(), NOW());
     END IF;
 END $$;
 
@@ -1714,7 +1712,7 @@ BEGIN
         SELECT 1 FROM ${mjSchema}."EntityRelationship" WHERE "ID" = 'ad41de6b-3255-454e-9862-620958113139'
     ) THEN
         INSERT INTO ${mjSchema}."EntityRelationship" ("ID", "EntityID", "RelatedEntityID", "RelatedEntityJoinField", "Type", "BundleInAPI", "DisplayInForm", "Sequence", "__mj_CreatedAt", "__mj_UpdatedAt")
-        VALUES ('ad41de6b-3255-454e-9862-620958113139', 'E1238F34-2837-EF11-86D4-6045BDEE16E6', 'C040A1FC-16CE-49CB-B0E2-4F233BD0D762', 'ApprovalRequestedByUserID', 'One To Many', 1, 1, 119, NOW(), NOW());
+        VALUES ('ad41de6b-3255-454e-9862-620958113139', 'E1238F34-2837-EF11-86D4-6045BDEE16E6', 'C040A1FC-16CE-49CB-B0E2-4F233BD0D762', 'ApprovalRequestedByUserID', 'One To Many', TRUE, TRUE, 119, NOW(), NOW());
     END IF;
 END $$;
 
@@ -1724,7 +1722,7 @@ BEGIN
         SELECT 1 FROM ${mjSchema}."EntityRelationship" WHERE "ID" = '5e4f729f-e603-4217-98bc-c232daaf3978'
     ) THEN
         INSERT INTO ${mjSchema}."EntityRelationship" ("ID", "EntityID", "RelatedEntityID", "RelatedEntityJoinField", "Type", "BundleInAPI", "DisplayInForm", "Sequence", "__mj_CreatedAt", "__mj_UpdatedAt")
-        VALUES ('5e4f729f-e603-4217-98bc-c232daaf3978', 'E1238F34-2837-EF11-86D4-6045BDEE16E6', 'C040A1FC-16CE-49CB-B0E2-4F233BD0D762', 'ApprovedByUserID', 'One To Many', 1, 1, 120, NOW(), NOW());
+        VALUES ('5e4f729f-e603-4217-98bc-c232daaf3978', 'E1238F34-2837-EF11-86D4-6045BDEE16E6', 'C040A1FC-16CE-49CB-B0E2-4F233BD0D762', 'ApprovedByUserID', 'One To Many', TRUE, TRUE, 120, NOW(), NOW());
     END IF;
 END $$;
 
@@ -1734,7 +1732,7 @@ BEGIN
         SELECT 1 FROM ${mjSchema}."EntityRelationship" WHERE "ID" = 'a503a88e-90a5-494f-8619-9a9991dc1d3e'
     ) THEN
         INSERT INTO ${mjSchema}."EntityRelationship" ("ID", "EntityID", "RelatedEntityID", "RelatedEntityJoinField", "Type", "BundleInAPI", "DisplayInForm", "Sequence", "__mj_CreatedAt", "__mj_UpdatedAt")
-        VALUES ('a503a88e-90a5-494f-8619-9a9991dc1d3e', 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466', 'C040A1FC-16CE-49CB-B0E2-4F233BD0D762', 'ApprovalTaskID', 'One To Many', 1, 1, 12, NOW(), NOW());
+        VALUES ('a503a88e-90a5-494f-8619-9a9991dc1d3e', 'B348FFA2-B1A7-4AC2-B6FD-F4E0C0697466', 'C040A1FC-16CE-49CB-B0E2-4F233BD0D762', 'ApprovalTaskID', 'One To Many', TRUE, TRUE, 12, NOW(), NOW());
     END IF;
 END $$;
 
@@ -1785,20 +1783,20 @@ BEGIN
         100,
         0,
         0,
-        1,
+        TRUE,
         NULL,
-        0,
-        0,
-        1,
-        0,
+        FALSE,
+        FALSE,
+        TRUE,
+        FALSE,
         NULL,
         NULL,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()
@@ -1853,20 +1851,20 @@ BEGIN
         200,
         0,
         0,
-        1,
+        TRUE,
         NULL,
-        0,
-        0,
-        1,
-        0,
+        FALSE,
+        FALSE,
+        TRUE,
+        FALSE,
         NULL,
         NULL,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()
@@ -1921,20 +1919,20 @@ BEGIN
         510,
         0,
         0,
-        1,
+        TRUE,
         NULL,
-        0,
-        0,
-        1,
-        0,
+        FALSE,
+        FALSE,
+        TRUE,
+        FALSE,
         NULL,
         NULL,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()
@@ -1989,20 +1987,20 @@ BEGIN
         200,
         0,
         0,
-        1,
+        TRUE,
         NULL,
-        0,
-        0,
-        1,
-        0,
+        FALSE,
+        FALSE,
+        TRUE,
+        FALSE,
         NULL,
         NULL,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()

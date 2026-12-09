@@ -37,6 +37,9 @@ SET standard_conforming_strings = on;
 
 -- ===================== DDL: Tables, PKs, Indexes =====================
 
+-- Drop dependent view before altering column type; vwJournalEntryBatches is recreated immediately below.
+DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwJournalEntryBatches" CASCADE;
+
 ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
     ALTER COLUMN "CancelReason" TYPE VARCHAR(1000);
 
@@ -78,7 +81,7 @@ LEFT OUTER JOIN
   ON
     j."ApprovedByUserID" = "MJUser_ApprovedByUserID"."ID"
 LEFT OUTER JOIN
-    "${mjSchema}_BizAppsTasks"."Task" AS "mjBizAppsTasksTask_ApprovalTaskID"
+    ${mjSchema}_BizAppsTasks."Task" AS "mjBizAppsTasksTask_ApprovalTaskID"
   ON
     j."ApprovalTaskID" = "mjBizAppsTasksTask_ApprovalTaskID"."ID"
 LEFT OUTER JOIN
@@ -185,14 +188,13 @@ $do$;
 
 -- SKIPPED: trigger (auto-conversion not supported)
 -- CREATE TRIGGER [__mj_BizAppsAccounting].trgUpdateJournalEntryBatch
-ON "__mj_BizAppsAccounting"."JournalEntryBatch"
-AFTER UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    UPDATE
-        "__mj_BizAppsAccounting"
-
+-- ON "__mj_BizAppsAccounting"."JournalEntryBatch"
+-- AFTER UPDATE
+-- AS
+-- BEGIN
+--     SET NOCOUNT ON;
+--     UPDATE
+--         "__mj_BizAppsAccounting"
 
 -- ===================== Grants =====================
 

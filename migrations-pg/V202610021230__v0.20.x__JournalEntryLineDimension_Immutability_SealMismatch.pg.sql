@@ -92,7 +92,7 @@ LEFT OUTER JOIN
   ON
     j."ApprovedByUserID" = "MJUser_ApprovedByUserID"."ID"
 LEFT OUTER JOIN
-    "${mjSchema}_BizAppsTasks"."Task" AS "mjBizAppsTasksTask_ApprovalTaskID"
+    ${mjSchema}_BizAppsTasks."Task" AS "mjBizAppsTasksTask_ApprovalTaskID"
   ON
     j."ApprovalTaskID" = "mjBizAppsTasksTask_ApprovalTaskID"."ID"
 LEFT OUTER JOIN
@@ -201,17 +201,15 @@ $do$;
 -- -- =============================================================================
 -- Migration: V202610021230__v0.20.x__JournalEntryLineDimension_Immutability_SealMismatch.sql
 -- Description: #216 — di
-
 -- SKIPPED: trigger (auto-conversion not supported)
 -- CREATE TRIGGER [__mj_BizAppsAccounting].trgUpdateJournalEntryBatch
-ON "__mj_BizAppsAccounting"."JournalEntryBatch"
-AFTER UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    UPDATE
-        "__mj_BizAppsAccounting"
-
+-- ON "__mj_BizAppsAccounting"."JournalEntryBatch"
+-- AFTER UPDATE
+-- AS
+-- BEGIN
+--     SET NOCOUNT ON;
+--     UPDATE
+--         "__mj_BizAppsAccounting"
 
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================
 
@@ -262,20 +260,20 @@ BEGIN
         10,
         34,
         7,
-        1,
+        TRUE,
         NULL,
-        0,
-        1,
-        0,
-        0,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
         NULL,
         NULL,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()

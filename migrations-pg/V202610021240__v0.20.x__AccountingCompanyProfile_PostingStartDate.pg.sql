@@ -71,16 +71,16 @@ CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ApprovalCF
 
 -- ===================== Helper Functions (fn*) =====================
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetHierarchyMeta"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetHierarchyMeta"
 (
     p_RecordID UUID,
     p_ParentID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Ancestors AS (
+RETURNS TABLE("RootID" UUID, "Depth" INTEGER, "Path" TEXT, "IsLeaf" BOOLEAN, "ChildCount" INTEGER)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Ancestors AS (
         SELECT
             "ID",
             "ParentAccountingCompanyID",
@@ -110,7 +110,7 @@ RETURN
         (SELECT "Path" FROM CTE_Ancestors ORDER BY "Depth" DESC
 LIMIT 1) AS "Path",
         CAST(CASE WHEN EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = p_RecordID) THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
-        (SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = p_RecordID) AS "ChildCount"
+        CAST((SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = p_RecordID) AS INTEGER) AS "ChildCount"
     FROM
         CTE_Ancestors a
     WHERE
@@ -118,18 +118,19 @@ LIMIT 1) AS "Path",
     ORDER BY
         a."Depth" DESC
 
-LIMIT 1);
+LIMIT 1;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetDescendants"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetDescendants"
 (
     p_RootID UUID,
-    p_MaxDepth INTEGER = NULL
+    p_MaxDepth INTEGER DEFAULT NULL
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Descendants AS (
+RETURNS TABLE("ID" UUID, "Depth" INTEGER, "Path" TEXT, "IsLeaf" BOOLEAN, "ChildCount" INTEGER)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Descendants AS (
         SELECT
             "ID",
             "ParentAccountingCompanyID",
@@ -145,7 +146,7 @@ RETURN
         SELECT
             c."ID",
             c."ParentAccountingCompanyID",
-            p."RelativeDepth" || 1 AS "RelativeDepth",
+            p."RelativeDepth" + 1 AS "RelativeDepth",
             CAST(p."Path" || CAST(c."ID" AS VARCHAR(36)) || '/' AS TEXT) AS "Path"
         FROM
             "__mj_BizAppsAccounting"."AccountingCompanyProfile" c
@@ -160,20 +161,20 @@ RETURN
         d."RelativeDepth" AS "Depth",
         d."Path",
         CAST(CASE WHEN EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = d."ID") THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
-        (SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = d."ID") AS "ChildCount"
+        CAST((SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = d."ID") AS INTEGER) AS "ChildCount"
     FROM
-        CTE_Descendants d
-);
+        CTE_Descendants d;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetAncestors"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetAncestors"
 (
     p_RecordID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Ancestors AS (
+RETURNS TABLE("ID" UUID, "LevelUp" INTEGER, "Path" TEXT)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Ancestors AS (
         SELECT
             "ID",
             "ParentAccountingCompanyID",
@@ -203,19 +204,19 @@ RETURN
         a."LevelUp",
         a."Path"
     FROM
-        CTE_Ancestors a
-);
+        CTE_Ancestors a;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"
+CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_RootParent AS (
+RETURNS TABLE("RootID" UUID)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_RootParent AS (
         SELECT
             "ID",
             "ParentAccountingCompanyID",
@@ -240,7 +241,7 @@ RETURN
         WHERE
             p."Depth" < 100
     )
-    SELECT         "RootParentID" AS RootID
+    SELECT         "RootParentID" AS "RootID"
     FROM
         CTE_RootParent
     WHERE
@@ -248,8 +249,8 @@ RETURN
     ORDER BY
         "RootParentID"
 
-LIMIT 1);
-
+LIMIT 1;
+$$;
 
 -- ===================== Views =====================
 
@@ -388,14 +389,13 @@ $do$;
 
 -- SKIPPED: trigger (auto-conversion not supported)
 -- CREATE TRIGGER [__mj_BizAppsAccounting].trgUpdateAccountingCompanyProfile
-ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
-AFTER UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    UPDATE
-        [__mj_BizA
-
+-- ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+-- AFTER UPDATE
+-- AS
+-- BEGIN
+--     SET NOCOUNT ON;
+--     UPDATE
+--         [__mj_BizA
 
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================
 
@@ -446,20 +446,20 @@ BEGIN
         3,
         10,
         0,
-        1,
+        TRUE,
         NULL,
-        0,
-        1,
-        0,
-        0,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
         NULL,
         NULL,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()
