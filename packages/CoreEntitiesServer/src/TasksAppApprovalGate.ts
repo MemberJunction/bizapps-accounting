@@ -54,7 +54,7 @@
  *   ENTITY (gated): 'MJ_BizApps_Accounting: Journal Entry Batches'
  *   DOC:    JournalEntryBatchEngine.ts (JournalEntryBatchApprovalGate seam) · plan §S1 (CFO-approval workflow gate)
  */
-import { IMetadataProvider, IRunViewProvider, LogError, UserInfo } from '@memberjunction/core';
+import { IMetadataProvider, IRunViewProvider, LogError, UserInfo, RunViewParams, RunViewResult } from '@memberjunction/core';
 import { UUIDsEqual } from '@memberjunction/global';
 import { UserCanOperateJournalEntryBatches } from '@mj-biz-apps/accounting-engine-base';
 import { ToCalendarDay } from '@mj-biz-apps/common-entities';
@@ -437,7 +437,14 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
    * latest StatusChange→Open activity ensures a later close or block can never apply a stale decision.
    * Outcomes whose code tasks-core does not know are skipped.
    */
-  async latestTerminalDecision(taskId: string, contextUser: UserInfo): Promise<RecordedTaskDecision | null> {
+  async 
+  private async runViewsBatch(queries: RunViewParams[], contextUser: UserInfo): Promise<RunViewResult[]> {
+    const vp = this.viewProvider;
+    if (typeof vp.RunViews === 'function') return vp.RunViews(queries, contextUser);
+    return Promise.all(queries.map((q) => vp.RunView(q, contextUser)));
+  }
+
+latestTerminalDecision(taskId: string, contextUser: UserInfo): Promise<RecordedTaskDecision | null> {
     requireSqlGuid(taskId, 'TasksAppApprovalGate.latestTerminalDecision');
     const [decRes, outRes, actRes] = await this.runViewsBatch([
       { EntityName: TASK_DECISION_ENTITY, ExtraFilter: `TaskID='${taskId}'`, OrderBy: '__mj_CreatedAt DESC', ResultType: 'simple', BypassCache: true },
