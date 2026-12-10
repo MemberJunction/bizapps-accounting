@@ -9,9 +9,9 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Schema
 --
--- The schema name is quoted so it keeps its case. `mj migrate --schema` (Skyway) and the Open App
--- installer create the schema quoted, and MJ quotes it in runtime SQL. Unquoted, PostgreSQL folds it
--- to __mj_bizappsaccounting, a different and empty schema.
+-- The schema name is emitted UNQUOTED in lowercase (__mj_bizappsaccounting), matching
+-- Skyway's defaultSchema and other BizApps PostgreSQL schemas so DDL, views, functions,
+-- grants, and migration history all live in the same lowercase schema.
 --
 -- DOWNSTREAM NOTE for the build engineer: a PostgreSQL database that was populated by an EARLIER
 -- converter — one that emitted a quoted, case-preserved name — already holds that mixed-case
@@ -21,8 +21,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -59,7 +59,7 @@ CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
 -- metadata and loaded via `mj sync push` from metadata/currencies/, so the
 -- set is versioned + auditable rather than hardcoded in the migration.
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."Currency" (
+CREATE TABLE __mj_bizappsaccounting."Currency" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "Code" CHAR(3) NOT NULL,
  "Name" VARCHAR(80) NOT NULL,
@@ -79,7 +79,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."Currency" (
 -- scope; if ever needed they belong in a separate structure rather than
 -- overloading this table.
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."CurrencySpotRate" (
+CREATE TABLE __mj_bizappsaccounting."CurrencySpotRate" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "FromCurrencyCode" CHAR(3) NOT NULL,
  "ToCurrencyCode" CHAR(3) NOT NULL,
@@ -96,7 +96,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."CurrencySpotRate" (
 ---------------------------------------------------------------------------
 -- 2.1 Dimension — first-class analytical tag (Department, CostCenter, ...)
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."Dimension" (
+CREATE TABLE __mj_bizappsaccounting."Dimension" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "Code" VARCHAR(40) NOT NULL,
  "Name" VARCHAR(100) NOT NULL,
@@ -110,7 +110,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."Dimension" (
 ---------------------------------------------------------------------------
 -- 2.2 DimensionValue — hierarchical values within a dimension
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."DimensionValue" (
+CREATE TABLE __mj_bizappsaccounting."DimensionValue" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "DimensionID" UUID NOT NULL,
  "Code" VARCHAR(80) NOT NULL,
@@ -127,7 +127,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."DimensionValue" (
 ---------------------------------------------------------------------------
 -- 2.3 TaxAuthority — taxing body (US-IRS, CA-BOE, EU-VAT-DE, ...)
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."TaxAuthority" (
+CREATE TABLE __mj_bizappsaccounting."TaxAuthority" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "Code" VARCHAR(40) NOT NULL,
  "Name" VARCHAR(200) NOT NULL,
@@ -140,7 +140,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."TaxAuthority" (
 ---------------------------------------------------------------------------
 -- 2.4 TaxJurisdiction — geographic scope within an authority
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."TaxJurisdiction" (
+CREATE TABLE __mj_bizappsaccounting."TaxJurisdiction" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "TaxAuthorityID" UUID NOT NULL,
  "Code" VARCHAR(80) NOT NULL,
@@ -160,7 +160,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."TaxJurisdiction" (
 ---------------------------------------------------------------------------
 -- 2.5 TaxRate — rate by jurisdiction × category × effective range
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."TaxRate" (
+CREATE TABLE __mj_bizappsaccounting."TaxRate" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "TaxJurisdictionID" UUID NOT NULL,
  "TaxCategory" VARCHAR(50) NOT NULL,
@@ -192,7 +192,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."TaxRate" (
 -- ID is the SAME UUID as the parent Company row (no separate gen'd PK).
 -- Holds business-profile + accounting-specific extensions.
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile" (
+CREATE TABLE __mj_bizappsaccounting."AccountingCompanyProfile" (
  "ID" UUID NOT NULL,
  "EntityType" VARCHAR(30) NOT NULL DEFAULT 'Subsidiary',
  "LegalStructureType" VARCHAR(30) NULL,
@@ -227,7 +227,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile" (
 ---------------------------------------------------------------------------
 -- 2.7 GLAccount — chart of accounts (mirrors ERP COA per Company)
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."GLAccount" (
+CREATE TABLE __mj_bizappsaccounting."GLAccount" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "CompanyID" UUID NOT NULL,
  "Code" VARCHAR(40) NOT NULL,
@@ -255,7 +255,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."GLAccount" (
 -- commits atomically first, then the task-raise stamps ApprovalTaskID +
 -- ApprovalTaskRaisedAt in its own transaction (both-or-neither CHECK).
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."JournalEntryBatch" (
+CREATE TABLE __mj_bizappsaccounting."JournalEntryBatch" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "JournalEntryBatchNumber" VARCHAR(40) NOT NULL,
  "CompanyID" UUID NOT NULL,
@@ -299,7 +299,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."JournalEntryBatch" (
 -- Writeoff. IsJournalEntryBatchSummary replaces the 'JournalEntryBatchSummary' magic string as
 -- the batch-summary discriminator (a flag beats a string match).
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."JournalEntryType" (
+CREATE TABLE __mj_bizappsaccounting."JournalEntryType" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "Code" VARCHAR(40) NOT NULL,
  "Name" VARCHAR(100) NOT NULL,
@@ -315,7 +315,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."JournalEntryType" (
 -- silently split the member/netting exclusion — the same invisible,
 -- still-balanced failure mode the intercompany triggers guard against.
 CREATE UNIQUE INDEX IF NOT EXISTS UX_JournalEntryType_JournalEntryBatchSummary
-    ON "__mj_BizAppsAccounting"."JournalEntryType" ("IsJournalEntryBatchSummary")
+    ON __mj_bizappsaccounting."JournalEntryType" ("IsJournalEntryBatchSummary")
     WHERE "IsJournalEntryBatchSummary" = TRUE;
 
 ---------------------------------------------------------------------------
@@ -323,7 +323,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS UX_JournalEntryType_JournalEntryBatchSummary
 -- D3): CompanyID NOT NULL; every line's GLAccount must belong to it
 -- (trigger 4.5). No period — the ERP assigns periods at posting.
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."JournalEntry" (
+CREATE TABLE __mj_bizappsaccounting."JournalEntry" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "EntryNumber" VARCHAR(40) NOT NULL,
  "CompanyID" UUID NOT NULL, -- SINGLE-company JE (plan D3); every line's GLAccount must belong to this company (trigger 4.5)
@@ -374,7 +374,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."JournalEntry" (
 ---------------------------------------------------------------------------
 -- 2.14 JournalEntryLine — debit/credit line; multi-currency aware
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."JournalEntryLine" (
+CREATE TABLE __mj_bizappsaccounting."JournalEntryLine" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "JournalEntryID" UUID NOT NULL,
  "LineNumber" INTEGER NOT NULL,
@@ -418,7 +418,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."JournalEntryLine" (
 ---------------------------------------------------------------------------
 -- 2.15 JournalEntryLineDimension — analytical tag on a JE line
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."JournalEntryLineDimension" (
+CREATE TABLE __mj_bizappsaccounting."JournalEntryLineDimension" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "JournalEntryLineID" UUID NOT NULL,
  "DimensionID" UUID NOT NULL,
@@ -431,7 +431,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."JournalEntryLineDimension" (
 -- 2.17 TaxLiability — accrued tax balance per authority × jurisdiction
 -- (AccountingPeriodID removed 2026-07-06 — the ERP owns periods)
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."TaxLiability" (
+CREATE TABLE __mj_bizappsaccounting."TaxLiability" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "CompanyID" UUID NOT NULL,
  "TaxAuthorityID" UUID NOT NULL,
@@ -491,7 +491,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."TaxLiability" (
 -- records the obligations that exist; deciding when a new one arises reads
 -- order history and belongs upstream.
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."CompanyTaxNexus" (
+CREATE TABLE __mj_bizappsaccounting."CompanyTaxNexus" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "CompanyID" UUID NOT NULL,
  "TaxJurisdictionID" UUID NOT NULL,
@@ -519,7 +519,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."CompanyTaxNexus" (
 -- numbers 'JE-{CompanyCode}-{FY}-{seq}' (plan D19: JEs are single-company,
 -- so numbering is company-scoped; FY from the company's fiscal settings).
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."JournalEntrySequence" (
+CREATE TABLE __mj_bizappsaccounting."JournalEntrySequence" (
  "CompanyID" UUID NOT NULL,
  "FiscalYear" INTEGER NOT NULL,
  "NextSequenceNumber" INTEGER NOT NULL DEFAULT 1,
@@ -531,7 +531,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."JournalEntrySequence" (
 -- 2.23 JournalEntryBatchSequence — GLOBAL singleton counter for gap-free batch
 -- numbers (plan D19: batch numbering stays a global sequence).
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."JournalEntryBatchSequence" (
+CREATE TABLE __mj_bizappsaccounting."JournalEntryBatchSequence" (
  "ID" INTEGER NOT NULL DEFAULT 1,
  "NextSequenceNumber" INTEGER NOT NULL DEFAULT 1,
  CONSTRAINT "PK_JournalEntryBatchSequence" PRIMARY KEY ("ID"),
@@ -552,7 +552,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."JournalEntryBatchSequence" (
 -- Lookup table (NOT a CHECK) so roles are additive at runtime. Seed data
 -- ships via metadata sync (metadata/gl-account-roles), never SQL INSERTs.
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."GLAccountRole" (
+CREATE TABLE __mj_bizappsaccounting."GLAccountRole" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "Name" VARCHAR(100) NOT NULL,
  "Description" TEXT NULL,
@@ -576,7 +576,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."GLAccountRole" (
 -- "new CoA effective Aug 1" pre-entered-flip behavior; resolution filters
 -- Status='Active' + window covering the as-of date.
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."GLAccountLink" (
+CREATE TABLE __mj_bizappsaccounting."GLAccountLink" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "GLAccountID" UUID NOT NULL,
  "GLAccountRoleID" UUID NOT NULL,
@@ -596,7 +596,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."GLAccountLink" (
 -- through a link, in display order (AM-5). Carries DimensionID ONLY;
 -- the VALUES come from the caller's context at JE-build time (⚠OQ-I).
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."GLAccountLinkDimension" (
+CREATE TABLE __mj_bizappsaccounting."GLAccountLinkDimension" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "GLAccountLinkID" UUID NOT NULL,
  "DimensionID" UUID NOT NULL,
@@ -630,7 +630,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."GLAccountLinkDimension" (
 -- be expressed that way, so this table is the sole resolution path for it
 -- rather than a second, competing one (BA-D28).
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatch" (
+CREATE TABLE __mj_bizappsaccounting."IntercompanyAccountMatch" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "SourceCompanyID" UUID NOT NULL,
  "TargetCompanyID" UUID NOT NULL,
@@ -663,7 +663,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatch" (
 -- routinely carry different values for the same Dimension — each entity
 -- tags the balance with its own cost centre.
 ---------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" (
+CREATE TABLE __mj_bizappsaccounting."IntercompanyAccountMatchDimension" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "IntercompanyAccountMatchID" UUID NOT NULL,
  "Side" VARCHAR(10) NOT NULL,
@@ -675,303 +675,303 @@ CREATE TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" (
  CONSTRAINT "CK_IntercompanyAccountMatchDimension_Side" CHECK ("Side" IN ('DueTo','DueFrom'))
 );
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntrySequence"
+ALTER TABLE __mj_bizappsaccounting."JournalEntrySequence"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntrySequence */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntrySequence"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntrySequence */
+ALTER TABLE __mj_bizappsaccounting."JournalEntrySequence"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".DimensionValue */
-ALTER TABLE "__mj_BizAppsAccounting"."DimensionValue"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.DimensionValue */
+ALTER TABLE __mj_bizappsaccounting."DimensionValue"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".DimensionValue */
-ALTER TABLE "__mj_BizAppsAccounting"."DimensionValue"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.DimensionValue */
+ALTER TABLE __mj_bizappsaccounting."DimensionValue"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".GLAccountRole */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountRole"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.GLAccountRole */
+ALTER TABLE __mj_bizappsaccounting."GLAccountRole"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".GLAccountRole */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountRole"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.GLAccountRole */
+ALTER TABLE __mj_bizappsaccounting."GLAccountRole"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".Currency */
-ALTER TABLE "__mj_BizAppsAccounting"."Currency"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.Currency */
+ALTER TABLE __mj_bizappsaccounting."Currency"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".Currency */
-ALTER TABLE "__mj_BizAppsAccounting"."Currency"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.Currency */
+ALTER TABLE __mj_bizappsaccounting."Currency"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".JournalEntry */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.JournalEntry */
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntry */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntry */
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".TaxAuthority */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxAuthority"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.TaxAuthority */
+ALTER TABLE __mj_bizappsaccounting."TaxAuthority"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".TaxAuthority */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxAuthority"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.TaxAuthority */
+ALTER TABLE __mj_bizappsaccounting."TaxAuthority"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".TaxLiability */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxLiability"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.TaxLiability */
+ALTER TABLE __mj_bizappsaccounting."TaxLiability"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".TaxLiability */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxLiability"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.TaxLiability */
+ALTER TABLE __mj_bizappsaccounting."TaxLiability"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".GLAccount */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccount"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.GLAccount */
+ALTER TABLE __mj_bizappsaccounting."GLAccount"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".GLAccount */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccount"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.GLAccount */
+ALTER TABLE __mj_bizappsaccounting."GLAccount"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".IntercompanyAccountMatch */
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.IntercompanyAccountMatch */
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatch"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".IntercompanyAccountMatch */
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.IntercompanyAccountMatch */
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatch"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".TaxJurisdiction */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxJurisdiction"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.TaxJurisdiction */
+ALTER TABLE __mj_bizappsaccounting."TaxJurisdiction"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".TaxJurisdiction */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxJurisdiction"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.TaxJurisdiction */
+ALTER TABLE __mj_bizappsaccounting."TaxJurisdiction"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".JournalEntryLine */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLine"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.JournalEntryLine */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLine"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntryLine */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLine"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntryLine */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLine"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".GLAccountLinkDimension */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLinkDimension"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.GLAccountLinkDimension */
+ALTER TABLE __mj_bizappsaccounting."GLAccountLinkDimension"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".GLAccountLinkDimension */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLinkDimension"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.GLAccountLinkDimension */
+ALTER TABLE __mj_bizappsaccounting."GLAccountLinkDimension"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".JournalEntryType */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryType"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.JournalEntryType */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryType"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntryType */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryType"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntryType */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryType"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".CompanyTaxNexus */
-ALTER TABLE "__mj_BizAppsAccounting"."CompanyTaxNexus"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.CompanyTaxNexus */
+ALTER TABLE __mj_bizappsaccounting."CompanyTaxNexus"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".CompanyTaxNexus */
-ALTER TABLE "__mj_BizAppsAccounting"."CompanyTaxNexus"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.CompanyTaxNexus */
+ALTER TABLE __mj_bizappsaccounting."CompanyTaxNexus"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".IntercompanyAccountMatchDimension */
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.IntercompanyAccountMatchDimension */
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatchDimension"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".IntercompanyAccountMatchDimension */
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.IntercompanyAccountMatchDimension */
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatchDimension"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".Dimension */
-ALTER TABLE "__mj_BizAppsAccounting"."Dimension"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.Dimension */
+ALTER TABLE __mj_bizappsaccounting."Dimension"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".Dimension */
-ALTER TABLE "__mj_BizAppsAccounting"."Dimension"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.Dimension */
+ALTER TABLE __mj_bizappsaccounting."Dimension"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".GLAccountLink */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLink"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.GLAccountLink */
+ALTER TABLE __mj_bizappsaccounting."GLAccountLink"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".GLAccountLink */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLink"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.GLAccountLink */
+ALTER TABLE __mj_bizappsaccounting."GLAccountLink"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".AccountingCompanyProfile */
-ALTER TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.AccountingCompanyProfile */
+ALTER TABLE __mj_bizappsaccounting."AccountingCompanyProfile"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".AccountingCompanyProfile */
-ALTER TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.AccountingCompanyProfile */
+ALTER TABLE __mj_bizappsaccounting."AccountingCompanyProfile"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".CurrencySpotRate */
-ALTER TABLE "__mj_BizAppsAccounting"."CurrencySpotRate"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.CurrencySpotRate */
+ALTER TABLE __mj_bizappsaccounting."CurrencySpotRate"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".CurrencySpotRate */
-ALTER TABLE "__mj_BizAppsAccounting"."CurrencySpotRate"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.CurrencySpotRate */
+ALTER TABLE __mj_bizappsaccounting."CurrencySpotRate"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".JournalEntryLineDimension */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLineDimension"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.JournalEntryLineDimension */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLineDimension"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntryLineDimension */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLineDimension"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntryLineDimension */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLineDimension"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".TaxRate */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxRate"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.TaxRate */
+ALTER TABLE __mj_bizappsaccounting."TaxRate"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".TaxRate */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxRate"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.TaxRate */
+ALTER TABLE __mj_bizappsaccounting."TaxRate"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".JournalEntryBatch */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.JournalEntryBatch */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntryBatch */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntryBatch */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".JournalEntryBatchSequence */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatchSequence"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.JournalEntryBatchSequence */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatchSequence"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntryBatchSequence */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatchSequence"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntryBatchSequence */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatchSequence"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_FunctionalCu_98e9c0ae" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" ("FunctionalCurrencyCode");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_FunctionalCu_98e9c0ae" ON __mj_bizappsaccounting."AccountingCompanyProfile" ("FunctionalCurrencyCode");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ReportingCurrencyCode" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" ("ReportingCurrencyCode");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ReportingCurrencyCode" ON __mj_bizappsaccounting."AccountingCompanyProfile" ("ReportingCurrencyCode");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ParentAccoun_010bb056" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" ("ParentAccountingCompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ParentAccoun_010bb056" ON __mj_bizappsaccounting."AccountingCompanyProfile" ("ParentAccountingCompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ApprovalCFOUserID" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" ("ApprovalCFOUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ApprovalCFOUserID" ON __mj_bizappsaccounting."AccountingCompanyProfile" ("ApprovalCFOUserID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_CompanyTaxNexus_CompanyID" ON "__mj_BizAppsAccounting"."CompanyTaxNexus" ("CompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_CompanyTaxNexus_CompanyID" ON __mj_bizappsaccounting."CompanyTaxNexus" ("CompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_CompanyTaxNexus_TaxJurisdictionID" ON "__mj_BizAppsAccounting"."CompanyTaxNexus" ("TaxJurisdictionID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_CompanyTaxNexus_TaxJurisdictionID" ON __mj_bizappsaccounting."CompanyTaxNexus" ("TaxJurisdictionID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_CurrencySpotRate_FromCurrencyCode" ON "__mj_BizAppsAccounting"."CurrencySpotRate" ("FromCurrencyCode");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_CurrencySpotRate_FromCurrencyCode" ON __mj_bizappsaccounting."CurrencySpotRate" ("FromCurrencyCode");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_CurrencySpotRate_ToCurrencyCode" ON "__mj_BizAppsAccounting"."CurrencySpotRate" ("ToCurrencyCode");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_CurrencySpotRate_ToCurrencyCode" ON __mj_bizappsaccounting."CurrencySpotRate" ("ToCurrencyCode");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_DimensionValue_DimensionID" ON "__mj_BizAppsAccounting"."DimensionValue" ("DimensionID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_DimensionValue_DimensionID" ON __mj_bizappsaccounting."DimensionValue" ("DimensionID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_DimensionValue_ParentDimensionValueID" ON "__mj_BizAppsAccounting"."DimensionValue" ("ParentDimensionValueID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_DimensionValue_ParentDimensionValueID" ON __mj_bizappsaccounting."DimensionValue" ("ParentDimensionValueID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccountLinkDimension_GLAccountLinkID" ON "__mj_BizAppsAccounting"."GLAccountLinkDimension" ("GLAccountLinkID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccountLinkDimension_GLAccountLinkID" ON __mj_bizappsaccounting."GLAccountLinkDimension" ("GLAccountLinkID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccountLinkDimension_DimensionID" ON "__mj_BizAppsAccounting"."GLAccountLinkDimension" ("DimensionID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccountLinkDimension_DimensionID" ON __mj_bizappsaccounting."GLAccountLinkDimension" ("DimensionID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccountLink_GLAccountID" ON "__mj_BizAppsAccounting"."GLAccountLink" ("GLAccountID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccountLink_GLAccountID" ON __mj_bizappsaccounting."GLAccountLink" ("GLAccountID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccountLink_GLAccountRoleID" ON "__mj_BizAppsAccounting"."GLAccountLink" ("GLAccountRoleID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccountLink_GLAccountRoleID" ON __mj_bizappsaccounting."GLAccountLink" ("GLAccountRoleID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccountLink_EntityID" ON "__mj_BizAppsAccounting"."GLAccountLink" ("EntityID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccountLink_EntityID" ON __mj_bizappsaccounting."GLAccountLink" ("EntityID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccount_CompanyID" ON "__mj_BizAppsAccounting"."GLAccount" ("CompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccount_CompanyID" ON __mj_bizappsaccounting."GLAccount" ("CompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccount_ParentGLAccountID" ON "__mj_BizAppsAccounting"."GLAccount" ("ParentGLAccountID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccount_ParentGLAccountID" ON __mj_bizappsaccounting."GLAccount" ("ParentGLAccountID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccount_CurrencyCode" ON "__mj_BizAppsAccounting"."GLAccount" ("CurrencyCode");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccount_CurrencyCode" ON __mj_bizappsaccounting."GLAccount" ("CurrencyCode");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatchDimension_Int_5a47cb30" ON "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" ("IntercompanyAccountMatchID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatchDimension_Int_5a47cb30" ON __mj_bizappsaccounting."IntercompanyAccountMatchDimension" ("IntercompanyAccountMatchID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatchDimension_DimensionID" ON "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" ("DimensionID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatchDimension_DimensionID" ON __mj_bizappsaccounting."IntercompanyAccountMatchDimension" ("DimensionID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatchDimension_Dim_3e59a12f" ON "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" ("DimensionValueID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatchDimension_Dim_3e59a12f" ON __mj_bizappsaccounting."IntercompanyAccountMatchDimension" ("DimensionValueID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatch_SourceCompanyID" ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch" ("SourceCompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatch_SourceCompanyID" ON __mj_bizappsaccounting."IntercompanyAccountMatch" ("SourceCompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatch_TargetCompanyID" ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch" ("TargetCompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatch_TargetCompanyID" ON __mj_bizappsaccounting."IntercompanyAccountMatch" ("TargetCompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatch_DueToGLAccountID" ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch" ("DueToGLAccountID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatch_DueToGLAccountID" ON __mj_bizappsaccounting."IntercompanyAccountMatch" ("DueToGLAccountID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatch_DueFromGLAccountID" ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch" ("DueFromGLAccountID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_IntercompanyAccountMatch_DueFromGLAccountID" ON __mj_bizappsaccounting."IntercompanyAccountMatch" ("DueFromGLAccountID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_CompanyID" ON "__mj_BizAppsAccounting"."JournalEntry" ("CompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_CompanyID" ON __mj_bizappsaccounting."JournalEntry" ("CompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_EntryTypeID" ON "__mj_BizAppsAccounting"."JournalEntry" ("EntryTypeID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_EntryTypeID" ON __mj_bizappsaccounting."JournalEntry" ("EntryTypeID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_LinkedEntityID" ON "__mj_BizAppsAccounting"."JournalEntry" ("LinkedEntityID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_LinkedEntityID" ON __mj_bizappsaccounting."JournalEntry" ("LinkedEntityID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_ReversesJournalEntryID" ON "__mj_BizAppsAccounting"."JournalEntry" ("ReversesJournalEntryID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_ReversesJournalEntryID" ON __mj_bizappsaccounting."JournalEntry" ("ReversesJournalEntryID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_ReversedByJournalEntryID" ON "__mj_BizAppsAccounting"."JournalEntry" ("ReversedByJournalEntryID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_ReversedByJournalEntryID" ON __mj_bizappsaccounting."JournalEntry" ("ReversedByJournalEntryID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_JournalEntryBatchID" ON "__mj_BizAppsAccounting"."JournalEntry" ("JournalEntryBatchID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_JournalEntryBatchID" ON __mj_bizappsaccounting."JournalEntry" ("JournalEntryBatchID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_FileID" ON "__mj_BizAppsAccounting"."JournalEntry" ("FileID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_FileID" ON __mj_bizappsaccounting."JournalEntry" ("FileID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_CompanyID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("CompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_CompanyID" ON __mj_bizappsaccounting."JournalEntryBatch" ("CompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_SummaryJournalEntryID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("SummaryJournalEntryID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_SummaryJournalEntryID" ON __mj_bizappsaccounting."JournalEntryBatch" ("SummaryJournalEntryID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_BatchedByUserID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("BatchedByUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_BatchedByUserID" ON __mj_bizappsaccounting."JournalEntryBatch" ("BatchedByUserID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ApprovedByUserID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("ApprovedByUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ApprovedByUserID" ON __mj_bizappsaccounting."JournalEntryBatch" ("ApprovedByUserID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ApprovalTaskID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("ApprovalTaskID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ApprovalTaskID" ON __mj_bizappsaccounting."JournalEntryBatch" ("ApprovalTaskID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryLineDimension_JournalEntryLineID" ON "__mj_BizAppsAccounting"."JournalEntryLineDimension" ("JournalEntryLineID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryLineDimension_JournalEntryLineID" ON __mj_bizappsaccounting."JournalEntryLineDimension" ("JournalEntryLineID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryLineDimension_DimensionID" ON "__mj_BizAppsAccounting"."JournalEntryLineDimension" ("DimensionID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryLineDimension_DimensionID" ON __mj_bizappsaccounting."JournalEntryLineDimension" ("DimensionID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryLineDimension_DimensionValueID" ON "__mj_BizAppsAccounting"."JournalEntryLineDimension" ("DimensionValueID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryLineDimension_DimensionValueID" ON __mj_bizappsaccounting."JournalEntryLineDimension" ("DimensionValueID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryLine_JournalEntryID" ON "__mj_BizAppsAccounting"."JournalEntryLine" ("JournalEntryID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryLine_JournalEntryID" ON __mj_bizappsaccounting."JournalEntryLine" ("JournalEntryID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryLine_GLAccountID" ON "__mj_BizAppsAccounting"."JournalEntryLine" ("GLAccountID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryLine_GLAccountID" ON __mj_bizappsaccounting."JournalEntryLine" ("GLAccountID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryLine_OriginalCurrencyCode" ON "__mj_BizAppsAccounting"."JournalEntryLine" ("OriginalCurrencyCode");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryLine_OriginalCurrencyCode" ON __mj_bizappsaccounting."JournalEntryLine" ("OriginalCurrencyCode");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxJurisdiction_TaxAuthorityID" ON "__mj_BizAppsAccounting"."TaxJurisdiction" ("TaxAuthorityID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxJurisdiction_TaxAuthorityID" ON __mj_bizappsaccounting."TaxJurisdiction" ("TaxAuthorityID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxJurisdiction_ParentTaxJurisdictionID" ON "__mj_BizAppsAccounting"."TaxJurisdiction" ("ParentTaxJurisdictionID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxJurisdiction_ParentTaxJurisdictionID" ON __mj_bizappsaccounting."TaxJurisdiction" ("ParentTaxJurisdictionID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxLiability_CompanyID" ON "__mj_BizAppsAccounting"."TaxLiability" ("CompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxLiability_CompanyID" ON __mj_bizappsaccounting."TaxLiability" ("CompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxLiability_TaxAuthorityID" ON "__mj_BizAppsAccounting"."TaxLiability" ("TaxAuthorityID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxLiability_TaxAuthorityID" ON __mj_bizappsaccounting."TaxLiability" ("TaxAuthorityID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxLiability_TaxJurisdictionID" ON "__mj_BizAppsAccounting"."TaxLiability" ("TaxJurisdictionID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxLiability_TaxJurisdictionID" ON __mj_bizappsaccounting."TaxLiability" ("TaxJurisdictionID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxRate_TaxJurisdictionID" ON "__mj_BizAppsAccounting"."TaxRate" ("TaxJurisdictionID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxRate_TaxJurisdictionID" ON __mj_bizappsaccounting."TaxRate" ("TaxJurisdictionID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_FunctionalCu_98e9c0ae" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" ("FunctionalCurrencyCode");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_FunctionalCu_98e9c0ae" ON __mj_bizappsaccounting."AccountingCompanyProfile" ("FunctionalCurrencyCode");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ReportingCurrencyCode" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" ("ReportingCurrencyCode");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ReportingCurrencyCode" ON __mj_bizappsaccounting."AccountingCompanyProfile" ("ReportingCurrencyCode");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ParentAccoun_010bb056" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" ("ParentAccountingCompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ParentAccoun_010bb056" ON __mj_bizappsaccounting."AccountingCompanyProfile" ("ParentAccountingCompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ApprovalCFOUserID" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" ("ApprovalCFOUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ApprovalCFOUserID" ON __mj_bizappsaccounting."AccountingCompanyProfile" ("ApprovalCFOUserID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxJurisdiction_TaxAuthorityID" ON "__mj_BizAppsAccounting"."TaxJurisdiction" ("TaxAuthorityID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxJurisdiction_TaxAuthorityID" ON __mj_bizappsaccounting."TaxJurisdiction" ("TaxAuthorityID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxJurisdiction_ParentTaxJurisdictionID" ON "__mj_BizAppsAccounting"."TaxJurisdiction" ("ParentTaxJurisdictionID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_TaxJurisdiction_ParentTaxJurisdictionID" ON __mj_bizappsaccounting."TaxJurisdiction" ("ParentTaxJurisdictionID");
 
 
 -- ===================== Helper Functions (fn*) =====================
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnDimensionValueParentDimensionValueID_GetRootID"
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnDimensionValueParentDimensionValueID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
@@ -987,7 +987,7 @@ WITH RECURSIVE CTE_RootParent AS (
             "ID" AS "RootParentID",
             0 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."DimensionValue"
+            __mj_bizappsaccounting."DimensionValue"
         WHERE
             "ID" = COALESCE(p_ParentID, p_RecordID)
 
@@ -999,7 +999,7 @@ WITH RECURSIVE CTE_RootParent AS (
             c."ID" AS "RootParentID",
             p."Depth" + 1 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."DimensionValue" c
+            __mj_bizappsaccounting."DimensionValue" c
         INNER JOIN
             CTE_RootParent p ON c."ID" = p."ParentDimensionValueID"
         WHERE
@@ -1014,7 +1014,7 @@ WITH RECURSIVE CTE_RootParent AS (
         "RootParentID"
 
 LIMIT 1;
-$$;CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"
+$$;CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
@@ -1030,7 +1030,7 @@ WITH RECURSIVE CTE_RootParent AS (
             "ID" AS "RootParentID",
             0 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+            __mj_bizappsaccounting."AccountingCompanyProfile"
         WHERE
             "ID" = COALESCE(p_ParentID, p_RecordID)
 
@@ -1042,7 +1042,7 @@ WITH RECURSIVE CTE_RootParent AS (
             c."ID" AS "RootParentID",
             p."Depth" + 1 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."AccountingCompanyProfile" c
+            __mj_bizappsaccounting."AccountingCompanyProfile" c
         INNER JOIN
             CTE_RootParent p ON c."ID" = p."ParentAccountingCompanyID"
         WHERE
@@ -1057,7 +1057,7 @@ WITH RECURSIVE CTE_RootParent AS (
         "RootParentID"
 
 LIMIT 1;
-$$;CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetRootID"
+$$;CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnGLAccountParentGLAccountID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
@@ -1073,7 +1073,7 @@ WITH RECURSIVE CTE_RootParent AS (
             "ID" AS "RootParentID",
             0 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."GLAccount"
+            __mj_bizappsaccounting."GLAccount"
         WHERE
             "ID" = COALESCE(p_ParentID, p_RecordID)
 
@@ -1085,7 +1085,7 @@ WITH RECURSIVE CTE_RootParent AS (
             c."ID" AS "RootParentID",
             p."Depth" + 1 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."GLAccount" c
+            __mj_bizappsaccounting."GLAccount" c
         INNER JOIN
             CTE_RootParent p ON c."ID" = p."ParentGLAccountID"
         WHERE
@@ -1100,7 +1100,7 @@ WITH RECURSIVE CTE_RootParent AS (
         "RootParentID"
 
 LIMIT 1;
-$$;CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnJournalEntryReversesJournalEntryID_GetRootID"
+$$;CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnJournalEntryReversesJournalEntryID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
@@ -1116,7 +1116,7 @@ WITH RECURSIVE CTE_RootParent AS (
             "ID" AS "RootParentID",
             0 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."JournalEntry"
+            __mj_bizappsaccounting."JournalEntry"
         WHERE
             "ID" = COALESCE(p_ParentID, p_RecordID)
 
@@ -1128,7 +1128,7 @@ WITH RECURSIVE CTE_RootParent AS (
             c."ID" AS "RootParentID",
             p."Depth" + 1 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."JournalEntry" c
+            __mj_bizappsaccounting."JournalEntry" c
         INNER JOIN
             CTE_RootParent p ON c."ID" = p."ReversesJournalEntryID"
         WHERE
@@ -1143,7 +1143,7 @@ WITH RECURSIVE CTE_RootParent AS (
         "RootParentID"
 
 LIMIT 1;
-$$;CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnJournalEntryReversedByJournalEntryID_GetRootID"
+$$;CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnJournalEntryReversedByJournalEntryID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
@@ -1159,7 +1159,7 @@ WITH RECURSIVE CTE_RootParent AS (
             "ID" AS "RootParentID",
             0 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."JournalEntry"
+            __mj_bizappsaccounting."JournalEntry"
         WHERE
             "ID" = COALESCE(p_ParentID, p_RecordID)
 
@@ -1171,7 +1171,7 @@ WITH RECURSIVE CTE_RootParent AS (
             c."ID" AS "RootParentID",
             p."Depth" + 1 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."JournalEntry" c
+            __mj_bizappsaccounting."JournalEntry" c
         INNER JOIN
             CTE_RootParent p ON c."ID" = p."ReversedByJournalEntryID"
         WHERE
@@ -1186,7 +1186,7 @@ WITH RECURSIVE CTE_RootParent AS (
         "RootParentID"
 
 LIMIT 1;
-$$;CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnTaxJurisdictionParentTaxJurisdictionID_GetRootID"
+$$;CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnTaxJurisdictionParentTaxJurisdictionID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
@@ -1202,7 +1202,7 @@ WITH RECURSIVE CTE_RootParent AS (
             "ID" AS "RootParentID",
             0 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."TaxJurisdiction"
+            __mj_bizappsaccounting."TaxJurisdiction"
         WHERE
             "ID" = COALESCE(p_ParentID, p_RecordID)
 
@@ -1214,7 +1214,7 @@ WITH RECURSIVE CTE_RootParent AS (
             c."ID" AS "RootParentID",
             p."Depth" + 1 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."TaxJurisdiction" c
+            __mj_bizappsaccounting."TaxJurisdiction" c
         INNER JOIN
             CTE_RootParent p ON c."ID" = p."ParentTaxJurisdictionID"
         WHERE
@@ -1229,7 +1229,7 @@ WITH RECURSIVE CTE_RootParent AS (
         "RootParentID"
 
 LIMIT 1;
-$$;CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"
+$$;CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
@@ -1245,7 +1245,7 @@ WITH RECURSIVE CTE_RootParent AS (
             "ID" AS "RootParentID",
             0 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+            __mj_bizappsaccounting."AccountingCompanyProfile"
         WHERE
             "ID" = COALESCE(p_ParentID, p_RecordID)
 
@@ -1257,7 +1257,7 @@ WITH RECURSIVE CTE_RootParent AS (
             c."ID" AS "RootParentID",
             p."Depth" + 1 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."AccountingCompanyProfile" c
+            __mj_bizappsaccounting."AccountingCompanyProfile" c
         INNER JOIN
             CTE_RootParent p ON c."ID" = p."ParentAccountingCompanyID"
         WHERE
@@ -1272,7 +1272,7 @@ WITH RECURSIVE CTE_RootParent AS (
         "RootParentID"
 
 LIMIT 1;
-$$;CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnTaxJurisdictionParentTaxJurisdictionID_GetRootID"
+$$;CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnTaxJurisdictionParentTaxJurisdictionID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
@@ -1288,7 +1288,7 @@ WITH RECURSIVE CTE_RootParent AS (
             "ID" AS "RootParentID",
             0 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."TaxJurisdiction"
+            __mj_bizappsaccounting."TaxJurisdiction"
         WHERE
             "ID" = COALESCE(p_ParentID, p_RecordID)
 
@@ -1300,7 +1300,7 @@ WITH RECURSIVE CTE_RootParent AS (
             c."ID" AS "RootParentID",
             p."Depth" + 1 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."TaxJurisdiction" c
+            __mj_bizappsaccounting."TaxJurisdiction" c
         INNER JOIN
             CTE_RootParent p ON c."ID" = p."ParentTaxJurisdictionID"
         WHERE
@@ -1315,7 +1315,7 @@ WITH RECURSIVE CTE_RootParent AS (
         "RootParentID"
 
 LIMIT 1;
-$$;CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnJournalEntryReversesJournalEntryID_GetRootID"
+$$;CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnJournalEntryReversesJournalEntryID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
@@ -1331,7 +1331,7 @@ WITH RECURSIVE CTE_RootParent AS (
             "ID" AS "RootParentID",
             0 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."JournalEntry"
+            __mj_bizappsaccounting."JournalEntry"
         WHERE
             "ID" = COALESCE(p_ParentID, p_RecordID)
 
@@ -1343,7 +1343,7 @@ WITH RECURSIVE CTE_RootParent AS (
             c."ID" AS "RootParentID",
             p."Depth" + 1 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."JournalEntry" c
+            __mj_bizappsaccounting."JournalEntry" c
         INNER JOIN
             CTE_RootParent p ON c."ID" = p."ReversesJournalEntryID"
         WHERE
@@ -1358,7 +1358,7 @@ WITH RECURSIVE CTE_RootParent AS (
         "RootParentID"
 
 LIMIT 1;
-$$;CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnJournalEntryReversedByJournalEntryID_GetRootID"
+$$;CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnJournalEntryReversedByJournalEntryID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
@@ -1374,7 +1374,7 @@ WITH RECURSIVE CTE_RootParent AS (
             "ID" AS "RootParentID",
             0 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."JournalEntry"
+            __mj_bizappsaccounting."JournalEntry"
         WHERE
             "ID" = COALESCE(p_ParentID, p_RecordID)
 
@@ -1386,7 +1386,7 @@ WITH RECURSIVE CTE_RootParent AS (
             c."ID" AS "RootParentID",
             p."Depth" + 1 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."JournalEntry" c
+            __mj_bizappsaccounting."JournalEntry" c
         INNER JOIN
             CTE_RootParent p ON c."ID" = p."ReversedByJournalEntryID"
         WHERE
@@ -1405,13 +1405,13 @@ $$;-- ===================== Views =====================
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwCurrencies';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwCurrencies"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwCurrencies"
 AS SELECT
     c.*
 FROM
-    "__mj_BizAppsAccounting"."Currency" AS c$vsql$;
+    __mj_bizappsaccounting."Currency" AS c$vsql$;
   v_target_oid OID;
   v_dep RECORD;
   v_captured JSONB[] := ARRAY[]::JSONB[];
@@ -1469,25 +1469,25 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwDimensionValues';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwDimensionValues"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwDimensionValues"
 AS SELECT
     d.*,
     "mjBizAppsAccountingDimension_DimensionID"."Name" AS "Dimension",
     "mjBizAppsAccountingDimensionValue_ParentDimensionValueID"."Name" AS "ParentDimensionValue",
     "root_ParentDimensionValueID"."RootID" AS "RootParentDimensionValueID"
 FROM
-    "__mj_BizAppsAccounting"."DimensionValue" AS d
+    __mj_bizappsaccounting."DimensionValue" AS d
 INNER JOIN
-    "__mj_BizAppsAccounting"."Dimension" AS "mjBizAppsAccountingDimension_DimensionID"
+    __mj_bizappsaccounting."Dimension" AS "mjBizAppsAccountingDimension_DimensionID"
   ON
     d."DimensionID" = "mjBizAppsAccountingDimension_DimensionID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."DimensionValue" AS "mjBizAppsAccountingDimensionValue_ParentDimensionValueID"
+    __mj_bizappsaccounting."DimensionValue" AS "mjBizAppsAccountingDimensionValue_ParentDimensionValueID"
   ON
     d."ParentDimensionValueID" = "mjBizAppsAccountingDimensionValue_ParentDimensionValueID"."ID"
-LEFT JOIN LATERAL (SELECT * FROM "__mj_BizAppsAccounting"."fnDimensionValueParentDimensionValueID_GetRootID"(d."ID", d."ParentDimensionValueID")) AS "root_ParentDimensionValueID"
+LEFT JOIN LATERAL (SELECT * FROM __mj_bizappsaccounting."fnDimensionValueParentDimensionValueID_GetRootID"(d."ID", d."ParentDimensionValueID")) AS "root_ParentDimensionValueID"
     ON TRUE$vsql$;
   v_target_oid OID;
   v_dep RECORD;
@@ -1546,21 +1546,21 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwCurrencySpotRates';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwCurrencySpotRates"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwCurrencySpotRates"
 AS SELECT
     c.*,
     "mjBizAppsAccountingCurrency_FromCurrencyCode"."Name" AS "FromCurrencyCode_Virtual",
     "mjBizAppsAccountingCurrency_ToCurrencyCode"."Name" AS "ToCurrencyCode_Virtual"
 FROM
-    "__mj_BizAppsAccounting"."CurrencySpotRate" AS c
+    __mj_bizappsaccounting."CurrencySpotRate" AS c
 INNER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS "mjBizAppsAccountingCurrency_FromCurrencyCode"
+    __mj_bizappsaccounting."Currency" AS "mjBizAppsAccountingCurrency_FromCurrencyCode"
   ON
     c."FromCurrencyCode" = "mjBizAppsAccountingCurrency_FromCurrencyCode"."Code"
 INNER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS "mjBizAppsAccountingCurrency_ToCurrencyCode"
+    __mj_bizappsaccounting."Currency" AS "mjBizAppsAccountingCurrency_ToCurrencyCode"
   ON
     c."ToCurrencyCode" = "mjBizAppsAccountingCurrency_ToCurrencyCode"."Code"$vsql$;
   v_target_oid OID;
@@ -1620,21 +1620,21 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwCompanyTaxNexus';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwCompanyTaxNexus"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwCompanyTaxNexus"
 AS SELECT
     c.*,
     "MJCompany_CompanyID"."Name" AS "Company",
     "mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID"."Name" AS "TaxJurisdiction"
 FROM
-    "__mj_BizAppsAccounting"."CompanyTaxNexus" AS c
+    __mj_bizappsaccounting."CompanyTaxNexus" AS c
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
     c."CompanyID" = "MJCompany_CompanyID"."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."TaxJurisdiction" AS "mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID"
+    __mj_bizappsaccounting."TaxJurisdiction" AS "mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID"
   ON
     c."TaxJurisdictionID" = "mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID"."ID"$vsql$;
   v_target_oid OID;
@@ -1694,9 +1694,9 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwAccountingCompanyProfiles';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwAccountingCompanyProfiles"
 AS SELECT
     a.*,
     __mj_isa_p1."Name",
@@ -1709,24 +1709,24 @@ AS SELECT
     "MJUser_ApprovalCFOUserID"."Name" AS "ApprovalCFOUser",
     "root_ParentAccountingCompanyID"."RootID" AS "RootParentAccountingCompanyID"
 FROM
-    "__mj_BizAppsAccounting"."AccountingCompanyProfile" AS a
+    __mj_bizappsaccounting."AccountingCompanyProfile" AS a
 INNER JOIN
     ${mjSchema}."Company" AS __mj_isa_p1
   ON
     a."ID" = __mj_isa_p1."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS "mjBizAppsAccountingCurrency_FunctionalCurrencyCode"
+    __mj_bizappsaccounting."Currency" AS "mjBizAppsAccountingCurrency_FunctionalCurrencyCode"
   ON
     a."FunctionalCurrencyCode" = "mjBizAppsAccountingCurrency_FunctionalCurrencyCode"."Code"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS "mjBizAppsAccountingCurrency_ReportingCurrencyCode"
+    __mj_bizappsaccounting."Currency" AS "mjBizAppsAccountingCurrency_ReportingCurrencyCode"
   ON
     a."ReportingCurrencyCode" = "mjBizAppsAccountingCurrency_ReportingCurrencyCode"."Code"
 LEFT OUTER JOIN
     ${mjSchema}."User" AS "MJUser_ApprovalCFOUserID"
   ON
     a."ApprovalCFOUserID" = "MJUser_ApprovalCFOUserID"."ID"
-LEFT JOIN LATERAL (SELECT * FROM "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"(a."ID", a."ParentAccountingCompanyID")) AS "root_ParentAccountingCompanyID"
+LEFT JOIN LATERAL (SELECT * FROM __mj_bizappsaccounting."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"(a."ID", a."ParentAccountingCompanyID")) AS "root_ParentAccountingCompanyID"
     ON TRUE$vsql$;
   v_target_oid OID;
   v_dep RECORD;
@@ -1785,13 +1785,13 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwDimensions';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwDimensions"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwDimensions"
 AS SELECT
     d.*
 FROM
-    "__mj_BizAppsAccounting"."Dimension" AS d$vsql$;
+    __mj_bizappsaccounting."Dimension" AS d$vsql$;
   v_target_oid OID;
   v_dep RECORD;
   v_captured JSONB[] := ARRAY[]::JSONB[];
@@ -1849,13 +1849,13 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwGLAccountRoles';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwGLAccountRoles"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwGLAccountRoles"
 AS SELECT
     g.*
 FROM
-    "__mj_BizAppsAccounting"."GLAccountRole" AS g$vsql$;
+    __mj_bizappsaccounting."GLAccountRole" AS g$vsql$;
   v_target_oid OID;
   v_dep RECORD;
   v_captured JSONB[] := ARRAY[]::JSONB[];
@@ -1913,16 +1913,16 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwGLAccountLinkDimensions';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwGLAccountLinkDimensions"
 AS SELECT
     g.*,
     "mjBizAppsAccountingDimension_DimensionID"."Name" AS "Dimension"
 FROM
-    "__mj_BizAppsAccounting"."GLAccountLinkDimension" AS g
+    __mj_bizappsaccounting."GLAccountLinkDimension" AS g
 INNER JOIN
-    "__mj_BizAppsAccounting"."Dimension" AS "mjBizAppsAccountingDimension_DimensionID"
+    __mj_bizappsaccounting."Dimension" AS "mjBizAppsAccountingDimension_DimensionID"
   ON
     g."DimensionID" = "mjBizAppsAccountingDimension_DimensionID"."ID"$vsql$;
   v_target_oid OID;
@@ -1982,22 +1982,22 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwGLAccountLinks';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwGLAccountLinks"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwGLAccountLinks"
 AS SELECT
     g.*,
     "mjBizAppsAccountingGLAccount_GLAccountID"."Name" AS "GLAccount",
     "mjBizAppsAccountingGLAccountRole_GLAccountRoleID"."Name" AS "GLAccountRole",
     "MJEntity_EntityID"."Name" AS "Entity"
 FROM
-    "__mj_BizAppsAccounting"."GLAccountLink" AS g
+    __mj_bizappsaccounting."GLAccountLink" AS g
 INNER JOIN
-    "__mj_BizAppsAccounting"."GLAccount" AS "mjBizAppsAccountingGLAccount_GLAccountID"
+    __mj_bizappsaccounting."GLAccount" AS "mjBizAppsAccountingGLAccount_GLAccountID"
   ON
     g."GLAccountID" = "mjBizAppsAccountingGLAccount_GLAccountID"."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."GLAccountRole" AS "mjBizAppsAccountingGLAccountRole_GLAccountRoleID"
+    __mj_bizappsaccounting."GLAccountRole" AS "mjBizAppsAccountingGLAccountRole_GLAccountRoleID"
   ON
     g."GLAccountRoleID" = "mjBizAppsAccountingGLAccountRole_GLAccountRoleID"."ID"
 INNER JOIN
@@ -2061,9 +2061,9 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwGLAccounts';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwGLAccounts"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwGLAccounts"
 AS SELECT
     g.*,
     "MJCompany_CompanyID"."Name" AS "Company",
@@ -2071,20 +2071,20 @@ AS SELECT
     "mjBizAppsAccountingCurrency_CurrencyCode"."Name" AS "CurrencyCode_Virtual",
     "root_ParentGLAccountID"."RootID" AS "RootParentGLAccountID"
 FROM
-    "__mj_BizAppsAccounting"."GLAccount" AS g
+    __mj_bizappsaccounting."GLAccount" AS g
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
     g."CompanyID" = "MJCompany_CompanyID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."GLAccount" AS "mjBizAppsAccountingGLAccount_ParentGLAccountID"
+    __mj_bizappsaccounting."GLAccount" AS "mjBizAppsAccountingGLAccount_ParentGLAccountID"
   ON
     g."ParentGLAccountID" = "mjBizAppsAccountingGLAccount_ParentGLAccountID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS "mjBizAppsAccountingCurrency_CurrencyCode"
+    __mj_bizappsaccounting."Currency" AS "mjBizAppsAccountingCurrency_CurrencyCode"
   ON
     g."CurrencyCode" = "mjBizAppsAccountingCurrency_CurrencyCode"."Code"
-LEFT JOIN LATERAL (SELECT * FROM "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetRootID"(g."ID", g."ParentGLAccountID")) AS "root_ParentGLAccountID"
+LEFT JOIN LATERAL (SELECT * FROM __mj_bizappsaccounting."fnGLAccountParentGLAccountID_GetRootID"(g."ID", g."ParentGLAccountID")) AS "root_ParentGLAccountID"
     ON TRUE$vsql$;
   v_target_oid OID;
   v_dep RECORD;
@@ -2143,13 +2143,13 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntryBatchSequences';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryBatchSequences"
 AS SELECT
     j.*
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryBatchSequence" AS j$vsql$;
+    __mj_bizappsaccounting."JournalEntryBatchSequence" AS j$vsql$;
   v_target_oid OID;
   v_dep RECORD;
   v_captured JSONB[] := ARRAY[]::JSONB[];
@@ -2207,21 +2207,21 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwIntercompanyAccountMatchDimensions';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions"
 AS SELECT
     i.*,
     "mjBizAppsAccountingDimension_DimensionID"."Name" AS "Dimension",
     "mjBizAppsAccountingDimensionValue_DimensionValueID"."Name" AS "DimensionValue"
 FROM
-    "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" AS i
+    __mj_bizappsaccounting."IntercompanyAccountMatchDimension" AS i
 INNER JOIN
-    "__mj_BizAppsAccounting"."Dimension" AS "mjBizAppsAccountingDimension_DimensionID"
+    __mj_bizappsaccounting."Dimension" AS "mjBizAppsAccountingDimension_DimensionID"
   ON
     i."DimensionID" = "mjBizAppsAccountingDimension_DimensionID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."DimensionValue" AS "mjBizAppsAccountingDimensionValue_DimensionValueID"
+    __mj_bizappsaccounting."DimensionValue" AS "mjBizAppsAccountingDimensionValue_DimensionValueID"
   ON
     i."DimensionValueID" = "mjBizAppsAccountingDimensionValue_DimensionValueID"."ID"$vsql$;
   v_target_oid OID;
@@ -2281,9 +2281,9 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntries';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntries"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntries"
 AS SELECT
     j.*,
     "MJCompany_CompanyID"."Name" AS "Company",
@@ -2293,13 +2293,13 @@ AS SELECT
     "root_ReversesJournalEntryID"."RootID" AS "RootReversesJournalEntryID",
     "root_ReversedByJournalEntryID"."RootID" AS "RootReversedByJournalEntryID"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntry" AS j
+    __mj_bizappsaccounting."JournalEntry" AS j
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
     j."CompanyID" = "MJCompany_CompanyID"."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."JournalEntryType" AS "mjBizAppsAccountingJournalEntryType_EntryTypeID"
+    __mj_bizappsaccounting."JournalEntryType" AS "mjBizAppsAccountingJournalEntryType_EntryTypeID"
   ON
     j."EntryTypeID" = "mjBizAppsAccountingJournalEntryType_EntryTypeID"."ID"
 LEFT OUTER JOIN
@@ -2310,9 +2310,9 @@ LEFT OUTER JOIN
     ${mjSchema}."File" AS "MJFile_FileID"
   ON
     j."FileID" = "MJFile_FileID"."ID"
-LEFT JOIN LATERAL (SELECT * FROM "__mj_BizAppsAccounting"."fnJournalEntryReversesJournalEntryID_GetRootID"(j."ID", j."ReversesJournalEntryID")) AS "root_ReversesJournalEntryID"
+LEFT JOIN LATERAL (SELECT * FROM __mj_bizappsaccounting."fnJournalEntryReversesJournalEntryID_GetRootID"(j."ID", j."ReversesJournalEntryID")) AS "root_ReversesJournalEntryID"
     ON TRUE
-LEFT JOIN LATERAL (SELECT * FROM "__mj_BizAppsAccounting"."fnJournalEntryReversedByJournalEntryID_GetRootID"(j."ID", j."ReversedByJournalEntryID")) AS "root_ReversedByJournalEntryID"
+LEFT JOIN LATERAL (SELECT * FROM __mj_bizappsaccounting."fnJournalEntryReversedByJournalEntryID_GetRootID"(j."ID", j."ReversedByJournalEntryID")) AS "root_ReversedByJournalEntryID"
     ON TRUE$vsql$;
   v_target_oid OID;
   v_dep RECORD;
@@ -2371,9 +2371,9 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwIntercompanyAccountMatches';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwIntercompanyAccountMatches"
 AS SELECT
     i.*,
     "MJCompany_SourceCompanyID"."Name" AS "SourceCompany",
@@ -2381,7 +2381,7 @@ AS SELECT
     "mjBizAppsAccountingGLAccount_DueToGLAccountID"."Name" AS "DueToGLAccount",
     "mjBizAppsAccountingGLAccount_DueFromGLAccountID"."Name" AS "DueFromGLAccount"
 FROM
-    "__mj_BizAppsAccounting"."IntercompanyAccountMatch" AS i
+    __mj_bizappsaccounting."IntercompanyAccountMatch" AS i
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_SourceCompanyID"
   ON
@@ -2391,11 +2391,11 @@ INNER JOIN
   ON
     i."TargetCompanyID" = "MJCompany_TargetCompanyID"."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."GLAccount" AS "mjBizAppsAccountingGLAccount_DueToGLAccountID"
+    __mj_bizappsaccounting."GLAccount" AS "mjBizAppsAccountingGLAccount_DueToGLAccountID"
   ON
     i."DueToGLAccountID" = "mjBizAppsAccountingGLAccount_DueToGLAccountID"."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."GLAccount" AS "mjBizAppsAccountingGLAccount_DueFromGLAccountID"
+    __mj_bizappsaccounting."GLAccount" AS "mjBizAppsAccountingGLAccount_DueFromGLAccountID"
   ON
     i."DueFromGLAccountID" = "mjBizAppsAccountingGLAccount_DueFromGLAccountID"."ID"$vsql$;
   v_target_oid OID;
@@ -2455,9 +2455,9 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntryBatches';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryBatches"
 AS SELECT
     j.*,
     "MJCompany_CompanyID"."Name" AS "Company",
@@ -2465,7 +2465,7 @@ AS SELECT
     "MJUser_ApprovedByUserID"."Name" AS "ApprovedByUser",
     "mjBizAppsTasksTask_ApprovalTaskID"."Name" AS "ApprovalTask"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryBatch" AS j
+    __mj_bizappsaccounting."JournalEntryBatch" AS j
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
@@ -2539,13 +2539,13 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntryTypes';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryTypes"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryTypes"
 AS SELECT
     j.*
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryType" AS j$vsql$;
+    __mj_bizappsaccounting."JournalEntryType" AS j$vsql$;
   v_target_oid OID;
   v_dep RECORD;
   v_captured JSONB[] := ARRAY[]::JSONB[];
@@ -2603,13 +2603,13 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwTaxAuthorities';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwTaxAuthorities"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwTaxAuthorities"
 AS SELECT
     t.*
 FROM
-    "__mj_BizAppsAccounting"."TaxAuthority" AS t$vsql$;
+    __mj_bizappsaccounting."TaxAuthority" AS t$vsql$;
   v_target_oid OID;
   v_dep RECORD;
   v_captured JSONB[] := ARRAY[]::JSONB[];
@@ -2667,14 +2667,14 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntrySequences';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntrySequences"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntrySequences"
 AS SELECT
     j.*,
     "MJCompany_CompanyID"."Name" AS "Company"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntrySequence" AS j
+    __mj_bizappsaccounting."JournalEntrySequence" AS j
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
@@ -2736,21 +2736,21 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntryLineDimensions';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryLineDimensions"
 AS SELECT
     j.*,
     "mjBizAppsAccountingDimension_DimensionID"."Name" AS "Dimension",
     "mjBizAppsAccountingDimensionValue_DimensionValueID"."Name" AS "DimensionValue"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryLineDimension" AS j
+    __mj_bizappsaccounting."JournalEntryLineDimension" AS j
 INNER JOIN
-    "__mj_BizAppsAccounting"."Dimension" AS "mjBizAppsAccountingDimension_DimensionID"
+    __mj_bizappsaccounting."Dimension" AS "mjBizAppsAccountingDimension_DimensionID"
   ON
     j."DimensionID" = "mjBizAppsAccountingDimension_DimensionID"."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."DimensionValue" AS "mjBizAppsAccountingDimensionValue_DimensionValueID"
+    __mj_bizappsaccounting."DimensionValue" AS "mjBizAppsAccountingDimensionValue_DimensionValueID"
   ON
     j."DimensionValueID" = "mjBizAppsAccountingDimensionValue_DimensionValueID"."ID"$vsql$;
   v_target_oid OID;
@@ -2810,21 +2810,21 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntryLines';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryLines"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryLines"
 AS SELECT
     j.*,
     "mjBizAppsAccountingGLAccount_GLAccountID"."Name" AS "GLAccount",
     "mjBizAppsAccountingCurrency_OriginalCurrencyCode"."Name" AS "OriginalCurrencyCode_Virtual"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryLine" AS j
+    __mj_bizappsaccounting."JournalEntryLine" AS j
 INNER JOIN
-    "__mj_BizAppsAccounting"."GLAccount" AS "mjBizAppsAccountingGLAccount_GLAccountID"
+    __mj_bizappsaccounting."GLAccount" AS "mjBizAppsAccountingGLAccount_GLAccountID"
   ON
     j."GLAccountID" = "mjBizAppsAccountingGLAccount_GLAccountID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS "mjBizAppsAccountingCurrency_OriginalCurrencyCode"
+    __mj_bizappsaccounting."Currency" AS "mjBizAppsAccountingCurrency_OriginalCurrencyCode"
   ON
     j."OriginalCurrencyCode" = "mjBizAppsAccountingCurrency_OriginalCurrencyCode"."Code"$vsql$;
   v_target_oid OID;
@@ -2884,16 +2884,16 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwTaxRates';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwTaxRates"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwTaxRates"
 AS SELECT
     t.*,
     "mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID"."Name" AS "TaxJurisdiction"
 FROM
-    "__mj_BizAppsAccounting"."TaxRate" AS t
+    __mj_bizappsaccounting."TaxRate" AS t
 INNER JOIN
-    "__mj_BizAppsAccounting"."TaxJurisdiction" AS "mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID"
+    __mj_bizappsaccounting."TaxJurisdiction" AS "mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID"
   ON
     t."TaxJurisdictionID" = "mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID"."ID"$vsql$;
   v_target_oid OID;
@@ -2953,25 +2953,25 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwTaxJurisdictions';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwTaxJurisdictions"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwTaxJurisdictions"
 AS SELECT
     t.*,
     "mjBizAppsAccountingTaxAuthority_TaxAuthorityID"."Name" AS "TaxAuthority",
     "mjBizAppsAccountingTaxJurisdiction_ParentTaxJurisdictionID"."Name" AS "ParentTaxJurisdiction",
     "root_ParentTaxJurisdictionID"."RootID" AS "RootParentTaxJurisdictionID"
 FROM
-    "__mj_BizAppsAccounting"."TaxJurisdiction" AS t
+    __mj_bizappsaccounting."TaxJurisdiction" AS t
 INNER JOIN
-    "__mj_BizAppsAccounting"."TaxAuthority" AS "mjBizAppsAccountingTaxAuthority_TaxAuthorityID"
+    __mj_bizappsaccounting."TaxAuthority" AS "mjBizAppsAccountingTaxAuthority_TaxAuthorityID"
   ON
     t."TaxAuthorityID" = "mjBizAppsAccountingTaxAuthority_TaxAuthorityID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."TaxJurisdiction" AS "mjBizAppsAccountingTaxJurisdiction_ParentTaxJurisdictionID"
+    __mj_bizappsaccounting."TaxJurisdiction" AS "mjBizAppsAccountingTaxJurisdiction_ParentTaxJurisdictionID"
   ON
     t."ParentTaxJurisdictionID" = "mjBizAppsAccountingTaxJurisdiction_ParentTaxJurisdictionID"."ID"
-LEFT JOIN LATERAL (SELECT * FROM "__mj_BizAppsAccounting"."fnTaxJurisdictionParentTaxJurisdictionID_GetRootID"(t."ID", t."ParentTaxJurisdictionID")) AS "root_ParentTaxJurisdictionID"
+LEFT JOIN LATERAL (SELECT * FROM __mj_bizappsaccounting."fnTaxJurisdictionParentTaxJurisdictionID_GetRootID"(t."ID", t."ParentTaxJurisdictionID")) AS "root_ParentTaxJurisdictionID"
     ON TRUE$vsql$;
   v_target_oid OID;
   v_dep RECORD;
@@ -3030,26 +3030,26 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwTaxLiabilities';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwTaxLiabilities"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwTaxLiabilities"
 AS SELECT
     t.*,
     "MJCompany_CompanyID"."Name" AS "Company",
     "mjBizAppsAccountingTaxAuthority_TaxAuthorityID"."Name" AS "TaxAuthority",
     "mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID"."Name" AS "TaxJurisdiction"
 FROM
-    "__mj_BizAppsAccounting"."TaxLiability" AS t
+    __mj_bizappsaccounting."TaxLiability" AS t
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
     t."CompanyID" = "MJCompany_CompanyID"."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."TaxAuthority" AS "mjBizAppsAccountingTaxAuthority_TaxAuthorityID"
+    __mj_bizappsaccounting."TaxAuthority" AS "mjBizAppsAccountingTaxAuthority_TaxAuthorityID"
   ON
     t."TaxAuthorityID" = "mjBizAppsAccountingTaxAuthority_TaxAuthorityID"."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."TaxJurisdiction" AS "mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID"
+    __mj_bizappsaccounting."TaxJurisdiction" AS "mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID"
   ON
     t."TaxJurisdictionID" = "mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID"."ID"$vsql$;
   v_target_oid OID;
@@ -3109,9 +3109,9 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwAccountingCompanyProfiles';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwAccountingCompanyProfiles"
 AS SELECT
     a.*,
     __mj_isa_p1."Name",
@@ -3126,17 +3126,17 @@ AS SELECT
     __mj_rgc."Longitude" AS "__mj_Longitude",
     "root_ParentAccountingCompanyID"."RootID" AS "RootParentAccountingCompanyID"
 FROM
-    "__mj_BizAppsAccounting"."AccountingCompanyProfile" AS a
+    __mj_bizappsaccounting."AccountingCompanyProfile" AS a
 INNER JOIN
     ${mjSchema}."Company" AS __mj_isa_p1
   ON
     a."ID" = __mj_isa_p1."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS "mjBizAppsAccountingCurrency_FunctionalCurrencyCode"
+    __mj_bizappsaccounting."Currency" AS "mjBizAppsAccountingCurrency_FunctionalCurrencyCode"
   ON
     a."FunctionalCurrencyCode" = "mjBizAppsAccountingCurrency_FunctionalCurrencyCode"."Code"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS "mjBizAppsAccountingCurrency_ReportingCurrencyCode"
+    __mj_bizappsaccounting."Currency" AS "mjBizAppsAccountingCurrency_ReportingCurrencyCode"
   ON
     a."ReportingCurrencyCode" = "mjBizAppsAccountingCurrency_ReportingCurrencyCode"."Code"
 LEFT OUTER JOIN
@@ -3149,7 +3149,7 @@ LEFT OUTER JOIN
     __mj_rgc."EntityID" = '3E551198-AB66-478E-BEB6-C34EDBE242EC'
     AND __mj_rgc."RecordID" = CAST(a."ID" AS VARCHAR(450))
     AND __mj_rgc."LocationType" = 'Primary'
-LEFT JOIN LATERAL (SELECT * FROM "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"(a."ID", a."ParentAccountingCompanyID")) AS "root_ParentAccountingCompanyID"
+LEFT JOIN LATERAL (SELECT * FROM __mj_bizappsaccounting."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"(a."ID", a."ParentAccountingCompanyID")) AS "root_ParentAccountingCompanyID"
     ON TRUE$vsql$;
   v_target_oid OID;
   v_dep RECORD;
@@ -3208,14 +3208,14 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwTaxAuthorities';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwTaxAuthorities"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwTaxAuthorities"
 AS SELECT
     t.*,    __mj_rgc."Latitude" AS "__mj_Latitude",
     __mj_rgc."Longitude" AS "__mj_Longitude"
 FROM
-    "__mj_BizAppsAccounting"."TaxAuthority" AS t
+    __mj_bizappsaccounting."TaxAuthority" AS t
 LEFT OUTER JOIN
     ${mjSchema}."vwRecordGeoCodes" AS __mj_rgc
   ON
@@ -3279,9 +3279,9 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwTaxJurisdictions';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwTaxJurisdictions"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwTaxJurisdictions"
 AS SELECT
     t.*,
     "mjBizAppsAccountingTaxAuthority_TaxAuthorityID"."Name" AS "TaxAuthority",
@@ -3290,13 +3290,13 @@ AS SELECT
     __mj_rgc."Longitude" AS "__mj_Longitude",
     "root_ParentTaxJurisdictionID"."RootID" AS "RootParentTaxJurisdictionID"
 FROM
-    "__mj_BizAppsAccounting"."TaxJurisdiction" AS t
+    __mj_bizappsaccounting."TaxJurisdiction" AS t
 INNER JOIN
-    "__mj_BizAppsAccounting"."TaxAuthority" AS "mjBizAppsAccountingTaxAuthority_TaxAuthorityID"
+    __mj_bizappsaccounting."TaxAuthority" AS "mjBizAppsAccountingTaxAuthority_TaxAuthorityID"
   ON
     t."TaxAuthorityID" = "mjBizAppsAccountingTaxAuthority_TaxAuthorityID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."TaxJurisdiction" AS "mjBizAppsAccountingTaxJurisdiction_ParentTaxJurisdictionID"
+    __mj_bizappsaccounting."TaxJurisdiction" AS "mjBizAppsAccountingTaxJurisdiction_ParentTaxJurisdictionID"
   ON
     t."ParentTaxJurisdictionID" = "mjBizAppsAccountingTaxJurisdiction_ParentTaxJurisdictionID"."ID"
 LEFT OUTER JOIN
@@ -3305,7 +3305,7 @@ LEFT OUTER JOIN
     __mj_rgc."EntityID" = 'EC804DC4-778A-4627-8F54-5F7ED5DDCAD0'
     AND __mj_rgc."RecordID" = CAST(t."ID" AS VARCHAR(450))
     AND __mj_rgc."LocationType" = 'Primary'
-LEFT JOIN LATERAL (SELECT * FROM "__mj_BizAppsAccounting"."fnTaxJurisdictionParentTaxJurisdictionID_GetRootID"(t."ID", t."ParentTaxJurisdictionID")) AS "root_ParentTaxJurisdictionID"
+LEFT JOIN LATERAL (SELECT * FROM __mj_bizappsaccounting."fnTaxJurisdictionParentTaxJurisdictionID_GetRootID"(t."ID", t."ParentTaxJurisdictionID")) AS "root_ParentTaxJurisdictionID"
     ON TRUE$vsql$;
   v_target_oid OID;
   v_dep RECORD;
@@ -3364,9 +3364,9 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntryBatches';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryBatches"
 AS SELECT
     j.*,
     "MJCompany_CompanyID"."Name" AS "Company",
@@ -3375,13 +3375,13 @@ AS SELECT
     "MJUser_ApprovedByUserID"."Name" AS "ApprovedByUser",
     "mjBizAppsTasksTask_ApprovalTaskID"."Name" AS "ApprovalTask"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryBatch" AS j
+    __mj_bizappsaccounting."JournalEntryBatch" AS j
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
     j."CompanyID" = "MJCompany_CompanyID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS "mjBizAppsAccountingJournalEntry_SummaryJournalEntryID"
+    __mj_bizappsaccounting."JournalEntry" AS "mjBizAppsAccountingJournalEntry_SummaryJournalEntryID"
   ON
     j."SummaryJournalEntryID" = "mjBizAppsAccountingJournalEntry_SummaryJournalEntryID"."ID"
 INNER JOIN
@@ -3453,9 +3453,9 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntries';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntries"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntries"
 AS SELECT
     j.*,
     "MJCompany_CompanyID"."Name" AS "Company",
@@ -3468,13 +3468,13 @@ AS SELECT
     "root_ReversesJournalEntryID"."RootID" AS "RootReversesJournalEntryID",
     "root_ReversedByJournalEntryID"."RootID" AS "RootReversedByJournalEntryID"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntry" AS j
+    __mj_bizappsaccounting."JournalEntry" AS j
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
     j."CompanyID" = "MJCompany_CompanyID"."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."JournalEntryType" AS "mjBizAppsAccountingJournalEntryType_EntryTypeID"
+    __mj_bizappsaccounting."JournalEntryType" AS "mjBizAppsAccountingJournalEntryType_EntryTypeID"
   ON
     j."EntryTypeID" = "mjBizAppsAccountingJournalEntryType_EntryTypeID"."ID"
 LEFT OUTER JOIN
@@ -3482,24 +3482,24 @@ LEFT OUTER JOIN
   ON
     j."LinkedEntityID" = "MJEntity_LinkedEntityID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS "mjBizAppsAccountingJournalEntry_ReversesJournalEntryID"
+    __mj_bizappsaccounting."JournalEntry" AS "mjBizAppsAccountingJournalEntry_ReversesJournalEntryID"
   ON
     j."ReversesJournalEntryID" = "mjBizAppsAccountingJournalEntry_ReversesJournalEntryID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS "mjBizAppsAccountingJournalEntry_ReversedByJournalEntryID"
+    __mj_bizappsaccounting."JournalEntry" AS "mjBizAppsAccountingJournalEntry_ReversedByJournalEntryID"
   ON
     j."ReversedByJournalEntryID" = "mjBizAppsAccountingJournalEntry_ReversedByJournalEntryID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntryBatch" AS "mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID"
+    __mj_bizappsaccounting."JournalEntryBatch" AS "mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID"
   ON
     j."JournalEntryBatchID" = "mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID"."ID"
 LEFT OUTER JOIN
     ${mjSchema}."File" AS "MJFile_FileID"
   ON
     j."FileID" = "MJFile_FileID"."ID"
-LEFT JOIN LATERAL (SELECT * FROM "__mj_BizAppsAccounting"."fnJournalEntryReversesJournalEntryID_GetRootID"(j."ID", j."ReversesJournalEntryID")) AS "root_ReversesJournalEntryID"
+LEFT JOIN LATERAL (SELECT * FROM __mj_bizappsaccounting."fnJournalEntryReversesJournalEntryID_GetRootID"(j."ID", j."ReversesJournalEntryID")) AS "root_ReversesJournalEntryID"
     ON TRUE
-LEFT JOIN LATERAL (SELECT * FROM "__mj_BizAppsAccounting"."fnJournalEntryReversedByJournalEntryID_GetRootID"(j."ID", j."ReversedByJournalEntryID")) AS "root_ReversedByJournalEntryID"
+LEFT JOIN LATERAL (SELECT * FROM __mj_bizappsaccounting."fnJournalEntryReversedByJournalEntryID_GetRootID"(j."ID", j."ReversedByJournalEntryID")) AS "root_ReversedByJournalEntryID"
     ON TRUE$vsql$;
   v_target_oid OID;
   v_dep RECORD;
@@ -3558,26 +3558,26 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntryLines';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryLines"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryLines"
 AS SELECT
     j.*,
     "mjBizAppsAccountingJournalEntry_JournalEntryID"."EntryNumber" AS "JournalEntry",
     "mjBizAppsAccountingGLAccount_GLAccountID"."Name" AS "GLAccount",
     "mjBizAppsAccountingCurrency_OriginalCurrencyCode"."Name" AS "OriginalCurrencyCode_Virtual"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryLine" AS j
+    __mj_bizappsaccounting."JournalEntryLine" AS j
 INNER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS "mjBizAppsAccountingJournalEntry_JournalEntryID"
+    __mj_bizappsaccounting."JournalEntry" AS "mjBizAppsAccountingJournalEntry_JournalEntryID"
   ON
     j."JournalEntryID" = "mjBizAppsAccountingJournalEntry_JournalEntryID"."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."GLAccount" AS "mjBizAppsAccountingGLAccount_GLAccountID"
+    __mj_bizappsaccounting."GLAccount" AS "mjBizAppsAccountingGLAccount_GLAccountID"
   ON
     j."GLAccountID" = "mjBizAppsAccountingGLAccount_GLAccountID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS "mjBizAppsAccountingCurrency_OriginalCurrencyCode"
+    __mj_bizappsaccounting."Currency" AS "mjBizAppsAccountingCurrency_OriginalCurrencyCode"
   ON
     j."OriginalCurrencyCode" = "mjBizAppsAccountingCurrency_OriginalCurrencyCode"."Code"$vsql$;
   v_target_oid OID;
@@ -4475,7 +4475,7 @@ $do$;
 -- 4.12 trg_IAMD_DimensionValueBelongs — a pinned dimension VALUE must belong to
 --      the Dimension it is pinned under.
 --
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgUpdateCurrency_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgUpdateCurrency_func"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" = NOW();
@@ -4483,14 +4483,14 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trgUpdateCurrency" ON "__mj_BizAppsAccounting"."Currency";
+DROP TRIGGER IF EXISTS "trgUpdateCurrency" ON __mj_bizappsaccounting."Currency";
 CREATE TRIGGER "trgUpdateCurrency"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."Currency"
+BEFORE UPDATE ON __mj_bizappsaccounting."Currency"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgUpdateCurrency_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgUpdateCurrency_func"();
 
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgUpdateJournalEntry_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgUpdateJournalEntry_func"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" = NOW();
@@ -4498,11 +4498,11 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trgUpdateJournalEntry" ON "__mj_BizAppsAccounting"."JournalEntry";
+DROP TRIGGER IF EXISTS "trgUpdateJournalEntry" ON __mj_bizappsaccounting."JournalEntry";
 CREATE TRIGGER "trgUpdateJournalEntry"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."JournalEntry"
+BEFORE UPDATE ON __mj_bizappsaccounting."JournalEntry"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgUpdateJournalEntry_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgUpdateJournalEntry_func"();
 
 
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================
@@ -4510,7 +4510,7 @@ EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgUpdateJournalEntry_func"();
 DO $$
 BEGIN
     IF NOT EXISTS (
-        SELECT 1 FROM ${mjSchema}."SchemaInfo" WHERE "SchemaName" = '__mj_BizAppsAccounting'
+        SELECT 1 FROM ${mjSchema}."SchemaInfo" WHERE "SchemaName" = '__mj_bizappsaccounting'
     ) THEN
         INSERT INTO ${mjSchema}."SchemaInfo"
         (
@@ -4524,7 +4524,7 @@ BEGIN
         VALUES
         (
         '7F2F85AF-0DCF-4DF3-939A-38EA459AC820',
-        '__mj_BizAppsAccounting',
+        '__mj_bizappsaccounting',
         1, 1000000,
         NULL,
         'MemberJunction: Accounting Business App Data',
@@ -4580,7 +4580,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'JournalEntryLine',
          'vwJournalEntryLines',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -4596,7 +4596,7 @@ INSERT INTO ${mjSchema}."Entity" (
          , NOW()
       );
 
-/* SQL generated to create new application "__mj_BizAppsAccounting" */
+/* SQL generated to create new application __mj_bizappsaccounting */
 
 DO $$
 BEGIN
@@ -4604,7 +4604,7 @@ BEGIN
         SELECT 1 FROM ${mjSchema}."Application" WHERE "ID" = 'e609083d-d3e2-44ad-9df3-cb833bef381d'
     ) THEN
         INSERT INTO ${mjSchema}."Application" ("ID", "Name", "Description", "SchemaAutoAddNewEntities", "Path", "AutoUpdatePath", "DefaultForNewUser")
-        VALUES ('e609083d-d3e2-44ad-9df3-cb833bef381d', '__mj_BizAppsAccounting', 'Generated for schema', '__mj_BizAppsAccounting', 'mjbizappsaccounting', TRUE, FALSE);
+        VALUES ('e609083d-d3e2-44ad-9df3-cb833bef381d', '__mj_bizappsaccounting', 'Generated for schema', '__mj_bizappsaccounting', 'mjbizappsaccounting', TRUE, FALSE);
     END IF;
 END $$;
 
@@ -4696,7 +4696,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'JournalEntryLineDimension',
          'vwJournalEntryLineDimensions',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -4769,7 +4769,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'TaxLiability',
          'vwTaxLiabilities',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -4842,7 +4842,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'CompanyTaxNexus',
          'vwCompanyTaxNexus',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -4915,7 +4915,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'JournalEntrySequence',
          'vwJournalEntrySequences',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -4988,7 +4988,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'JournalEntryBatchSequence',
          'vwJournalEntryBatchSequences',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -5061,7 +5061,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'Currency',
          'vwCurrencies',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -5134,7 +5134,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'GLAccountRole',
          'vwGLAccountRoles',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -5207,7 +5207,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'CurrencySpotRate',
          'vwCurrencySpotRates',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -5280,7 +5280,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'GLAccountLink',
          'vwGLAccountLinks',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -5353,7 +5353,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'Dimension',
          'vwDimensions',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -5426,7 +5426,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'GLAccountLinkDimension',
          'vwGLAccountLinkDimensions',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -5499,7 +5499,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'DimensionValue',
          'vwDimensionValues',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -5572,7 +5572,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'IntercompanyAccountMatch',
          'vwIntercompanyAccountMatches',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -5645,7 +5645,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'TaxAuthority',
          'vwTaxAuthorities',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -5718,7 +5718,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'IntercompanyAccountMatchDimension',
          'vwIntercompanyAccountMatchDimensions',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -5791,7 +5791,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'TaxJurisdiction',
          'vwTaxJurisdictions',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -5864,7 +5864,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'TaxRate',
          'vwTaxRates',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -5937,7 +5937,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'AccountingCompanyProfile',
          'vwAccountingCompanyProfiles',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -6010,7 +6010,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'GLAccount',
          'vwGLAccounts',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -6083,7 +6083,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'JournalEntryBatch',
          'vwJournalEntryBatches',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -6156,7 +6156,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'JournalEntryType',
          'vwJournalEntryTypes',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -6229,7 +6229,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'JournalEntry',
          'vwJournalEntries',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -6271,418 +6271,418 @@ INSERT INTO ${mjSchema}."EntityPermission"
 
 /* SQL text to update existing entities from schema */
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."JournalEntrySequence" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntrySequence" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."JournalEntrySequence" */
+UPDATE __mj_bizappsaccounting."JournalEntrySequence" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".JournalEntrySequence */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntrySequence" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.JournalEntrySequence */
+ALTER TABLE __mj_bizappsaccounting."JournalEntrySequence" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntrySequence"
+ALTER TABLE __mj_bizappsaccounting."JournalEntrySequence"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."JournalEntrySequence" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntrySequence" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."JournalEntrySequence" */
+UPDATE __mj_bizappsaccounting."JournalEntrySequence" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntrySequence */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntrySequence" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntrySequence */
+ALTER TABLE __mj_bizappsaccounting."JournalEntrySequence" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntrySequence"
+ALTER TABLE __mj_bizappsaccounting."JournalEntrySequence"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."DimensionValue" */
-UPDATE "__mj_BizAppsAccounting"."DimensionValue" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."DimensionValue" */
+UPDATE __mj_bizappsaccounting."DimensionValue" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".DimensionValue */
-ALTER TABLE "__mj_BizAppsAccounting"."DimensionValue" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.DimensionValue */
+ALTER TABLE __mj_bizappsaccounting."DimensionValue" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."DimensionValue"
+ALTER TABLE __mj_bizappsaccounting."DimensionValue"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."DimensionValue" */
-UPDATE "__mj_BizAppsAccounting"."DimensionValue" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."DimensionValue" */
+UPDATE __mj_bizappsaccounting."DimensionValue" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".DimensionValue */
-ALTER TABLE "__mj_BizAppsAccounting"."DimensionValue" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.DimensionValue */
+ALTER TABLE __mj_bizappsaccounting."DimensionValue" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."DimensionValue"
+ALTER TABLE __mj_bizappsaccounting."DimensionValue"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."GLAccountRole" */
-UPDATE "__mj_BizAppsAccounting"."GLAccountRole" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."GLAccountRole" */
+UPDATE __mj_bizappsaccounting."GLAccountRole" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".GLAccountRole */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountRole" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.GLAccountRole */
+ALTER TABLE __mj_bizappsaccounting."GLAccountRole" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountRole"
+ALTER TABLE __mj_bizappsaccounting."GLAccountRole"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."GLAccountRole" */
-UPDATE "__mj_BizAppsAccounting"."GLAccountRole" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."GLAccountRole" */
+UPDATE __mj_bizappsaccounting."GLAccountRole" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".GLAccountRole */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountRole" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.GLAccountRole */
+ALTER TABLE __mj_bizappsaccounting."GLAccountRole" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountRole"
+ALTER TABLE __mj_bizappsaccounting."GLAccountRole"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."Currency" */
-UPDATE "__mj_BizAppsAccounting"."Currency" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."Currency" */
+UPDATE __mj_bizappsaccounting."Currency" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".Currency */
-ALTER TABLE "__mj_BizAppsAccounting"."Currency" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.Currency */
+ALTER TABLE __mj_bizappsaccounting."Currency" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."Currency"
+ALTER TABLE __mj_bizappsaccounting."Currency"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."Currency" */
-UPDATE "__mj_BizAppsAccounting"."Currency" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."Currency" */
+UPDATE __mj_bizappsaccounting."Currency" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".Currency */
-ALTER TABLE "__mj_BizAppsAccounting"."Currency" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.Currency */
+ALTER TABLE __mj_bizappsaccounting."Currency" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."Currency"
+ALTER TABLE __mj_bizappsaccounting."Currency"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."JournalEntry" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntry" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."JournalEntry" */
+UPDATE __mj_bizappsaccounting."JournalEntry" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".JournalEntry */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.JournalEntry */
+ALTER TABLE __mj_bizappsaccounting."JournalEntry" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."JournalEntry" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntry" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."JournalEntry" */
+UPDATE __mj_bizappsaccounting."JournalEntry" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntry */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntry */
+ALTER TABLE __mj_bizappsaccounting."JournalEntry" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."TaxAuthority" */
-UPDATE "__mj_BizAppsAccounting"."TaxAuthority" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."TaxAuthority" */
+UPDATE __mj_bizappsaccounting."TaxAuthority" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".TaxAuthority */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxAuthority" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.TaxAuthority */
+ALTER TABLE __mj_bizappsaccounting."TaxAuthority" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."TaxAuthority"
+ALTER TABLE __mj_bizappsaccounting."TaxAuthority"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."TaxAuthority" */
-UPDATE "__mj_BizAppsAccounting"."TaxAuthority" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."TaxAuthority" */
+UPDATE __mj_bizappsaccounting."TaxAuthority" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".TaxAuthority */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxAuthority" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.TaxAuthority */
+ALTER TABLE __mj_bizappsaccounting."TaxAuthority" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."TaxAuthority"
+ALTER TABLE __mj_bizappsaccounting."TaxAuthority"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."TaxLiability" */
-UPDATE "__mj_BizAppsAccounting"."TaxLiability" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."TaxLiability" */
+UPDATE __mj_bizappsaccounting."TaxLiability" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".TaxLiability */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxLiability" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.TaxLiability */
+ALTER TABLE __mj_bizappsaccounting."TaxLiability" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."TaxLiability"
+ALTER TABLE __mj_bizappsaccounting."TaxLiability"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."TaxLiability" */
-UPDATE "__mj_BizAppsAccounting"."TaxLiability" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."TaxLiability" */
+UPDATE __mj_bizappsaccounting."TaxLiability" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".TaxLiability */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxLiability" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.TaxLiability */
+ALTER TABLE __mj_bizappsaccounting."TaxLiability" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."TaxLiability"
+ALTER TABLE __mj_bizappsaccounting."TaxLiability"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."GLAccount" */
-UPDATE "__mj_BizAppsAccounting"."GLAccount" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."GLAccount" */
+UPDATE __mj_bizappsaccounting."GLAccount" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".GLAccount */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccount" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.GLAccount */
+ALTER TABLE __mj_bizappsaccounting."GLAccount" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccount"
+ALTER TABLE __mj_bizappsaccounting."GLAccount"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."GLAccount" */
-UPDATE "__mj_BizAppsAccounting"."GLAccount" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."GLAccount" */
+UPDATE __mj_bizappsaccounting."GLAccount" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".GLAccount */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccount" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.GLAccount */
+ALTER TABLE __mj_bizappsaccounting."GLAccount" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccount"
+ALTER TABLE __mj_bizappsaccounting."GLAccount"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."IntercompanyAccountMatch" */
-UPDATE "__mj_BizAppsAccounting"."IntercompanyAccountMatch" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."IntercompanyAccountMatch" */
+UPDATE __mj_bizappsaccounting."IntercompanyAccountMatch" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".IntercompanyAccountMatch */
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatch" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.IntercompanyAccountMatch */
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatch" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatch"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."IntercompanyAccountMatch" */
-UPDATE "__mj_BizAppsAccounting"."IntercompanyAccountMatch" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."IntercompanyAccountMatch" */
+UPDATE __mj_bizappsaccounting."IntercompanyAccountMatch" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".IntercompanyAccountMatch */
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatch" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.IntercompanyAccountMatch */
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatch" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatch"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."TaxJurisdiction" */
-UPDATE "__mj_BizAppsAccounting"."TaxJurisdiction" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."TaxJurisdiction" */
+UPDATE __mj_bizappsaccounting."TaxJurisdiction" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".TaxJurisdiction */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxJurisdiction" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.TaxJurisdiction */
+ALTER TABLE __mj_bizappsaccounting."TaxJurisdiction" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."TaxJurisdiction"
+ALTER TABLE __mj_bizappsaccounting."TaxJurisdiction"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."TaxJurisdiction" */
-UPDATE "__mj_BizAppsAccounting"."TaxJurisdiction" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."TaxJurisdiction" */
+UPDATE __mj_bizappsaccounting."TaxJurisdiction" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".TaxJurisdiction */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxJurisdiction" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.TaxJurisdiction */
+ALTER TABLE __mj_bizappsaccounting."TaxJurisdiction" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."TaxJurisdiction"
+ALTER TABLE __mj_bizappsaccounting."TaxJurisdiction"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."JournalEntryLine" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntryLine" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."JournalEntryLine" */
+UPDATE __mj_bizappsaccounting."JournalEntryLine" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".JournalEntryLine */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLine" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.JournalEntryLine */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLine" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLine"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLine"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."JournalEntryLine" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntryLine" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."JournalEntryLine" */
+UPDATE __mj_bizappsaccounting."JournalEntryLine" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntryLine */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLine" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntryLine */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLine" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLine"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLine"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."GLAccountLinkDimension" */
-UPDATE "__mj_BizAppsAccounting"."GLAccountLinkDimension" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."GLAccountLinkDimension" */
+UPDATE __mj_bizappsaccounting."GLAccountLinkDimension" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".GLAccountLinkDimension */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLinkDimension" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.GLAccountLinkDimension */
+ALTER TABLE __mj_bizappsaccounting."GLAccountLinkDimension" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLinkDimension"
+ALTER TABLE __mj_bizappsaccounting."GLAccountLinkDimension"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."GLAccountLinkDimension" */
-UPDATE "__mj_BizAppsAccounting"."GLAccountLinkDimension" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."GLAccountLinkDimension" */
+UPDATE __mj_bizappsaccounting."GLAccountLinkDimension" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".GLAccountLinkDimension */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLinkDimension" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.GLAccountLinkDimension */
+ALTER TABLE __mj_bizappsaccounting."GLAccountLinkDimension" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLinkDimension"
+ALTER TABLE __mj_bizappsaccounting."GLAccountLinkDimension"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."JournalEntryType" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntryType" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."JournalEntryType" */
+UPDATE __mj_bizappsaccounting."JournalEntryType" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".JournalEntryType */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryType" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.JournalEntryType */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryType" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryType"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryType"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."JournalEntryType" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntryType" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."JournalEntryType" */
+UPDATE __mj_bizappsaccounting."JournalEntryType" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntryType */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryType" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntryType */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryType" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryType"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryType"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."CompanyTaxNexus" */
-UPDATE "__mj_BizAppsAccounting"."CompanyTaxNexus" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."CompanyTaxNexus" */
+UPDATE __mj_bizappsaccounting."CompanyTaxNexus" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".CompanyTaxNexus */
-ALTER TABLE "__mj_BizAppsAccounting"."CompanyTaxNexus" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.CompanyTaxNexus */
+ALTER TABLE __mj_bizappsaccounting."CompanyTaxNexus" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."CompanyTaxNexus"
+ALTER TABLE __mj_bizappsaccounting."CompanyTaxNexus"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."CompanyTaxNexus" */
-UPDATE "__mj_BizAppsAccounting"."CompanyTaxNexus" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."CompanyTaxNexus" */
+UPDATE __mj_bizappsaccounting."CompanyTaxNexus" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".CompanyTaxNexus */
-ALTER TABLE "__mj_BizAppsAccounting"."CompanyTaxNexus" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.CompanyTaxNexus */
+ALTER TABLE __mj_bizappsaccounting."CompanyTaxNexus" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."CompanyTaxNexus"
+ALTER TABLE __mj_bizappsaccounting."CompanyTaxNexus"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" */
-UPDATE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."IntercompanyAccountMatchDimension" */
+UPDATE __mj_bizappsaccounting."IntercompanyAccountMatchDimension" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".IntercompanyAccountMatchDimension */
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.IntercompanyAccountMatchDimension */
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatchDimension" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatchDimension"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" */
-UPDATE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."IntercompanyAccountMatchDimension" */
+UPDATE __mj_bizappsaccounting."IntercompanyAccountMatchDimension" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".IntercompanyAccountMatchDimension */
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.IntercompanyAccountMatchDimension */
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatchDimension" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatchDimension"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."Dimension" */
-UPDATE "__mj_BizAppsAccounting"."Dimension" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."Dimension" */
+UPDATE __mj_bizappsaccounting."Dimension" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".Dimension */
-ALTER TABLE "__mj_BizAppsAccounting"."Dimension" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.Dimension */
+ALTER TABLE __mj_bizappsaccounting."Dimension" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."Dimension"
+ALTER TABLE __mj_bizappsaccounting."Dimension"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."Dimension" */
-UPDATE "__mj_BizAppsAccounting"."Dimension" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."Dimension" */
+UPDATE __mj_bizappsaccounting."Dimension" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".Dimension */
-ALTER TABLE "__mj_BizAppsAccounting"."Dimension" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.Dimension */
+ALTER TABLE __mj_bizappsaccounting."Dimension" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."Dimension"
+ALTER TABLE __mj_bizappsaccounting."Dimension"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."GLAccountLink" */
-UPDATE "__mj_BizAppsAccounting"."GLAccountLink" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."GLAccountLink" */
+UPDATE __mj_bizappsaccounting."GLAccountLink" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".GLAccountLink */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLink" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.GLAccountLink */
+ALTER TABLE __mj_bizappsaccounting."GLAccountLink" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLink"
+ALTER TABLE __mj_bizappsaccounting."GLAccountLink"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."GLAccountLink" */
-UPDATE "__mj_BizAppsAccounting"."GLAccountLink" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."GLAccountLink" */
+UPDATE __mj_bizappsaccounting."GLAccountLink" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".GLAccountLink */
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLink" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.GLAccountLink */
+ALTER TABLE __mj_bizappsaccounting."GLAccountLink" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLink"
+ALTER TABLE __mj_bizappsaccounting."GLAccountLink"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."AccountingCompanyProfile" */
-UPDATE "__mj_BizAppsAccounting"."AccountingCompanyProfile" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."AccountingCompanyProfile" */
+UPDATE __mj_bizappsaccounting."AccountingCompanyProfile" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".AccountingCompanyProfile */
-ALTER TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.AccountingCompanyProfile */
+ALTER TABLE __mj_bizappsaccounting."AccountingCompanyProfile" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+ALTER TABLE __mj_bizappsaccounting."AccountingCompanyProfile"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."AccountingCompanyProfile" */
-UPDATE "__mj_BizAppsAccounting"."AccountingCompanyProfile" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."AccountingCompanyProfile" */
+UPDATE __mj_bizappsaccounting."AccountingCompanyProfile" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".AccountingCompanyProfile */
-ALTER TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.AccountingCompanyProfile */
+ALTER TABLE __mj_bizappsaccounting."AccountingCompanyProfile" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+ALTER TABLE __mj_bizappsaccounting."AccountingCompanyProfile"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."CurrencySpotRate" */
-UPDATE "__mj_BizAppsAccounting"."CurrencySpotRate" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."CurrencySpotRate" */
+UPDATE __mj_bizappsaccounting."CurrencySpotRate" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".CurrencySpotRate */
-ALTER TABLE "__mj_BizAppsAccounting"."CurrencySpotRate" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.CurrencySpotRate */
+ALTER TABLE __mj_bizappsaccounting."CurrencySpotRate" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."CurrencySpotRate"
+ALTER TABLE __mj_bizappsaccounting."CurrencySpotRate"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."CurrencySpotRate" */
-UPDATE "__mj_BizAppsAccounting"."CurrencySpotRate" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."CurrencySpotRate" */
+UPDATE __mj_bizappsaccounting."CurrencySpotRate" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".CurrencySpotRate */
-ALTER TABLE "__mj_BizAppsAccounting"."CurrencySpotRate" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.CurrencySpotRate */
+ALTER TABLE __mj_bizappsaccounting."CurrencySpotRate" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."CurrencySpotRate"
+ALTER TABLE __mj_bizappsaccounting."CurrencySpotRate"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."JournalEntryLineDimension" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntryLineDimension" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."JournalEntryLineDimension" */
+UPDATE __mj_bizappsaccounting."JournalEntryLineDimension" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".JournalEntryLineDimension */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLineDimension" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.JournalEntryLineDimension */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLineDimension" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLineDimension"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLineDimension"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."JournalEntryLineDimension" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntryLineDimension" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."JournalEntryLineDimension" */
+UPDATE __mj_bizappsaccounting."JournalEntryLineDimension" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntryLineDimension */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLineDimension" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntryLineDimension */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLineDimension" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLineDimension"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLineDimension"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."TaxRate" */
-UPDATE "__mj_BizAppsAccounting"."TaxRate" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."TaxRate" */
+UPDATE __mj_bizappsaccounting."TaxRate" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".TaxRate */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxRate" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.TaxRate */
+ALTER TABLE __mj_bizappsaccounting."TaxRate" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."TaxRate"
+ALTER TABLE __mj_bizappsaccounting."TaxRate"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."TaxRate" */
-UPDATE "__mj_BizAppsAccounting"."TaxRate" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."TaxRate" */
+UPDATE __mj_bizappsaccounting."TaxRate" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".TaxRate */
-ALTER TABLE "__mj_BizAppsAccounting"."TaxRate" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.TaxRate */
+ALTER TABLE __mj_bizappsaccounting."TaxRate" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."TaxRate"
+ALTER TABLE __mj_bizappsaccounting."TaxRate"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."JournalEntryBatch" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntryBatch" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."JournalEntryBatch" */
+UPDATE __mj_bizappsaccounting."JournalEntryBatch" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".JournalEntryBatch */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.JournalEntryBatch */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."JournalEntryBatch" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntryBatch" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."JournalEntryBatch" */
+UPDATE __mj_bizappsaccounting."JournalEntryBatch" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntryBatch */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntryBatch */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."JournalEntryBatchSequence" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntryBatchSequence" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."JournalEntryBatchSequence" */
+UPDATE __mj_bizappsaccounting."JournalEntryBatchSequence" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".JournalEntryBatchSequence */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatchSequence" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.JournalEntryBatchSequence */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatchSequence" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatchSequence"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatchSequence"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."JournalEntryBatchSequence" */
-UPDATE "__mj_BizAppsAccounting"."JournalEntryBatchSequence" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."JournalEntryBatchSequence" */
+UPDATE __mj_bizappsaccounting."JournalEntryBatchSequence" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".JournalEntryBatchSequence */
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatchSequence" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.JournalEntryBatchSequence */
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatchSequence" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatchSequence"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatchSequence"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
 DO $$
@@ -34811,88 +34811,88 @@ SET CONSTRAINTS ALL IMMEDIATE;
 ---------------------------------------------------------------------------
 -- 3.1 DimensionValue → Dimension (and self-ref)
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."DimensionValue"
+ALTER TABLE __mj_bizappsaccounting."DimensionValue"
  ADD CONSTRAINT "FK_DimensionValue_Dimension"
-    FOREIGN KEY ("DimensionID") REFERENCES "__mj_BizAppsAccounting"."Dimension"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("DimensionID") REFERENCES __mj_bizappsaccounting."Dimension"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."DimensionValue"
+ALTER TABLE __mj_bizappsaccounting."DimensionValue"
  ADD CONSTRAINT "FK_DimensionValue_Parent"
-    FOREIGN KEY ("ParentDimensionValueID") REFERENCES "__mj_BizAppsAccounting"."DimensionValue"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("ParentDimensionValueID") REFERENCES __mj_bizappsaccounting."DimensionValue"("ID") DEFERRABLE INITIALLY DEFERRED;
 
 ---------------------------------------------------------------------------
 -- 3.2 TaxJurisdiction → TaxAuthority (and self-ref)
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."TaxJurisdiction"
+ALTER TABLE __mj_bizappsaccounting."TaxJurisdiction"
  ADD CONSTRAINT "FK_TaxJurisdiction_Authority"
-    FOREIGN KEY ("TaxAuthorityID") REFERENCES "__mj_BizAppsAccounting"."TaxAuthority"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("TaxAuthorityID") REFERENCES __mj_bizappsaccounting."TaxAuthority"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."TaxJurisdiction"
+ALTER TABLE __mj_bizappsaccounting."TaxJurisdiction"
  ADD CONSTRAINT "FK_TaxJurisdiction_Parent"
-    FOREIGN KEY ("ParentTaxJurisdictionID") REFERENCES "__mj_BizAppsAccounting"."TaxJurisdiction"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("ParentTaxJurisdictionID") REFERENCES __mj_bizappsaccounting."TaxJurisdiction"("ID") DEFERRABLE INITIALLY DEFERRED;
 
 ---------------------------------------------------------------------------
 -- 3.3 TaxRate → TaxJurisdiction
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."TaxRate"
+ALTER TABLE __mj_bizappsaccounting."TaxRate"
  ADD CONSTRAINT "FK_TaxRate_Jurisdiction"
-    FOREIGN KEY ("TaxJurisdictionID") REFERENCES "__mj_BizAppsAccounting"."TaxJurisdiction"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("TaxJurisdictionID") REFERENCES __mj_bizappsaccounting."TaxJurisdiction"("ID") DEFERRABLE INITIALLY DEFERRED;
 
 ---------------------------------------------------------------------------
 -- 3.4 AccountingCompanyProfile → ${mjSchema}.Company (IsA inheritance: ID = Company.ID)
 --     plus self-ref parent and currency/payment-terms refs.
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+ALTER TABLE __mj_bizappsaccounting."AccountingCompanyProfile"
  ADD CONSTRAINT "FK_ACP_Company"
     FOREIGN KEY ("ID") REFERENCES ${mjSchema}."Company"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+ALTER TABLE __mj_bizappsaccounting."AccountingCompanyProfile"
  ADD CONSTRAINT "FK_ACP_Parent"
-    FOREIGN KEY ("ParentAccountingCompanyID") REFERENCES "__mj_BizAppsAccounting"."AccountingCompanyProfile"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("ParentAccountingCompanyID") REFERENCES __mj_bizappsaccounting."AccountingCompanyProfile"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+ALTER TABLE __mj_bizappsaccounting."AccountingCompanyProfile"
  ADD CONSTRAINT "FK_ACP_FunctionalCurrency"
-    FOREIGN KEY ("FunctionalCurrencyCode") REFERENCES "__mj_BizAppsAccounting"."Currency"("Code") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("FunctionalCurrencyCode") REFERENCES __mj_bizappsaccounting."Currency"("Code") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+ALTER TABLE __mj_bizappsaccounting."AccountingCompanyProfile"
  ADD CONSTRAINT "FK_ACP_ReportingCurrency"
-    FOREIGN KEY ("ReportingCurrencyCode") REFERENCES "__mj_BizAppsAccounting"."Currency"("Code") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("ReportingCurrencyCode") REFERENCES __mj_bizappsaccounting."Currency"("Code") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+ALTER TABLE __mj_bizappsaccounting."AccountingCompanyProfile"
  ADD CONSTRAINT "FK_ACP_ApprovalCFOUser"
     FOREIGN KEY ("ApprovalCFOUserID") REFERENCES ${mjSchema}."User"("ID") DEFERRABLE INITIALLY DEFERRED;
 
 ---------------------------------------------------------------------------
 -- 3.5 GLAccount → ${mjSchema}.Company, self-ref, currency
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccount"
+ALTER TABLE __mj_bizappsaccounting."GLAccount"
  ADD CONSTRAINT "FK_GLAccount_Company"
     FOREIGN KEY ("CompanyID") REFERENCES ${mjSchema}."Company"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccount"
+ALTER TABLE __mj_bizappsaccounting."GLAccount"
  ADD CONSTRAINT "FK_GLAccount_Parent"
-    FOREIGN KEY ("ParentGLAccountID") REFERENCES "__mj_BizAppsAccounting"."GLAccount"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("ParentGLAccountID") REFERENCES __mj_bizappsaccounting."GLAccount"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccount"
+ALTER TABLE __mj_bizappsaccounting."GLAccount"
  ADD CONSTRAINT "FK_GLAccount_Currency"
-    FOREIGN KEY ("CurrencyCode") REFERENCES "__mj_BizAppsAccounting"."Currency"("Code") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("CurrencyCode") REFERENCES __mj_bizappsaccounting."Currency"("Code") DEFERRABLE INITIALLY DEFERRED;
 
 ---------------------------------------------------------------------------
 -- 3.8 JournalEntryBatch → ${mjSchema}.Company (single-company batch), ${mjSchema}.User
 --     (approve/batch audit), JournalEntry (the aggregated summary JE)
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
  ADD CONSTRAINT "FK_JournalEntryBatch_Company"
     FOREIGN KEY ("CompanyID") REFERENCES ${mjSchema}."Company"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
  ADD CONSTRAINT "FK_JournalEntryBatch_SummaryJE"
-    FOREIGN KEY ("SummaryJournalEntryID") REFERENCES "__mj_BizAppsAccounting"."JournalEntry"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("SummaryJournalEntryID") REFERENCES __mj_bizappsaccounting."JournalEntry"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
  ADD CONSTRAINT "FK_JournalEntryBatch_ApprovedBy"
     FOREIGN KEY ("ApprovedByUserID") REFERENCES ${mjSchema}."User"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
  ADD CONSTRAINT "FK_JournalEntryBatch_BatchedBy"
     FOREIGN KEY ("BatchedByUserID") REFERENCES ${mjSchema}."User"("ID") DEFERRABLE INITIALLY DEFERRED;
 
@@ -34900,7 +34900,7 @@ ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
 -- dependency and installs before this app, so the Task table always exists when
 -- this runs. Nullable — NULL = task not yet raised (retryable, D10); the
 -- both-or-neither CHECK ("CK_JournalEntryBatch_ApprovalTask") is unchanged.
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
  ADD CONSTRAINT "FK_JournalEntryBatch_ApprovalTask"
     FOREIGN KEY ("ApprovalTaskID") REFERENCES __mj_BizAppsTasks."Task"("ID") DEFERRABLE INITIALLY DEFERRED;
 
@@ -34910,78 +34910,78 @@ ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
 ---------------------------------------------------------------------------
 -- 3.12 JournalEntry — all internal FKs (polymorphic soft refs intentionally omitted)
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
  ADD CONSTRAINT "FK_JE_Company"
     FOREIGN KEY ("CompanyID") REFERENCES ${mjSchema}."Company"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
  ADD CONSTRAINT "FK_JE_JournalEntryBatch"
-    FOREIGN KEY ("JournalEntryBatchID") REFERENCES "__mj_BizAppsAccounting"."JournalEntryBatch"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("JournalEntryBatchID") REFERENCES __mj_bizappsaccounting."JournalEntryBatch"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
  ADD CONSTRAINT "FK_JE_EntryType"
-    FOREIGN KEY ("EntryTypeID") REFERENCES "__mj_BizAppsAccounting"."JournalEntryType"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("EntryTypeID") REFERENCES __mj_bizappsaccounting."JournalEntryType"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
  ADD CONSTRAINT "FK_JE_LinkedEntity"
     FOREIGN KEY ("LinkedEntityID") REFERENCES ${mjSchema}."Entity"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
  ADD CONSTRAINT "FK_JE_Reverses"
-    FOREIGN KEY ("ReversesJournalEntryID") REFERENCES "__mj_BizAppsAccounting"."JournalEntry"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("ReversesJournalEntryID") REFERENCES __mj_bizappsaccounting."JournalEntry"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
  ADD CONSTRAINT "FK_JE_ReversedBy"
-    FOREIGN KEY ("ReversedByJournalEntryID") REFERENCES "__mj_BizAppsAccounting"."JournalEntry"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("ReversedByJournalEntryID") REFERENCES __mj_bizappsaccounting."JournalEntry"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
  ADD CONSTRAINT "FK_JE_File"
     FOREIGN KEY ("FileID") REFERENCES ${mjSchema}."File"("ID") DEFERRABLE INITIALLY DEFERRED;
 
 ---------------------------------------------------------------------------
 -- 3.13 JournalEntryLine → JournalEntry, GLAccount, Currency
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLine"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLine"
  ADD CONSTRAINT "FK_JEL_JournalEntry"
-    FOREIGN KEY ("JournalEntryID") REFERENCES "__mj_BizAppsAccounting"."JournalEntry"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("JournalEntryID") REFERENCES __mj_bizappsaccounting."JournalEntry"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLine"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLine"
  ADD CONSTRAINT "FK_JEL_GLAccount"
-    FOREIGN KEY ("GLAccountID") REFERENCES "__mj_BizAppsAccounting"."GLAccount"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("GLAccountID") REFERENCES __mj_bizappsaccounting."GLAccount"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLine"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLine"
  ADD CONSTRAINT "FK_JEL_OriginalCurrency"
-    FOREIGN KEY ("OriginalCurrencyCode") REFERENCES "__mj_BizAppsAccounting"."Currency"("Code") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("OriginalCurrencyCode") REFERENCES __mj_bizappsaccounting."Currency"("Code") DEFERRABLE INITIALLY DEFERRED;
 
 ---------------------------------------------------------------------------
 -- 3.14 JournalEntryLineDimension → JournalEntryLine, Dimension, DimensionValue
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLineDimension"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLineDimension"
  ADD CONSTRAINT "FK_JELDimension_Line"
-    FOREIGN KEY ("JournalEntryLineID") REFERENCES "__mj_BizAppsAccounting"."JournalEntryLine"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("JournalEntryLineID") REFERENCES __mj_bizappsaccounting."JournalEntryLine"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLineDimension"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLineDimension"
  ADD CONSTRAINT "FK_JELDimension_Dimension"
-    FOREIGN KEY ("DimensionID") REFERENCES "__mj_BizAppsAccounting"."Dimension"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("DimensionID") REFERENCES __mj_bizappsaccounting."Dimension"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryLineDimension"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryLineDimension"
  ADD CONSTRAINT "FK_JELDimension_DimensionValue"
-    FOREIGN KEY ("DimensionValueID") REFERENCES "__mj_BizAppsAccounting"."DimensionValue"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("DimensionValueID") REFERENCES __mj_bizappsaccounting."DimensionValue"("ID") DEFERRABLE INITIALLY DEFERRED;
 
 ---------------------------------------------------------------------------
 -- 3.16 TaxLiability → ${mjSchema}.Company, TaxAuthority, TaxJurisdiction, AccountingPeriod
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."TaxLiability"
+ALTER TABLE __mj_bizappsaccounting."TaxLiability"
  ADD CONSTRAINT "FK_TaxLiability_Company"
     FOREIGN KEY ("CompanyID") REFERENCES ${mjSchema}."Company"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."TaxLiability"
+ALTER TABLE __mj_bizappsaccounting."TaxLiability"
  ADD CONSTRAINT "FK_TaxLiability_Authority"
-    FOREIGN KEY ("TaxAuthorityID") REFERENCES "__mj_BizAppsAccounting"."TaxAuthority"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("TaxAuthorityID") REFERENCES __mj_bizappsaccounting."TaxAuthority"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."TaxLiability"
+ALTER TABLE __mj_bizappsaccounting."TaxLiability"
  ADD CONSTRAINT "FK_TaxLiability_Jurisdiction"
-    FOREIGN KEY ("TaxJurisdictionID") REFERENCES "__mj_BizAppsAccounting"."TaxJurisdiction"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("TaxJurisdictionID") REFERENCES __mj_bizappsaccounting."TaxJurisdiction"("ID") DEFERRABLE INITIALLY DEFERRED;
 
 ---------------------------------------------------------------------------
 -- (3.17 TaxRemittance FKs removed with the table — see the 2.18 note.)
@@ -34990,31 +34990,31 @@ ALTER TABLE "__mj_BizAppsAccounting"."TaxLiability"
 ---------------------------------------------------------------------------
 -- 3.18 CompanyTaxNexus → ${mjSchema}.Company, TaxJurisdiction
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."CompanyTaxNexus"
+ALTER TABLE __mj_bizappsaccounting."CompanyTaxNexus"
  ADD CONSTRAINT "FK_CompanyTaxNexus_Company"
     FOREIGN KEY ("CompanyID") REFERENCES ${mjSchema}."Company"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."CompanyTaxNexus"
+ALTER TABLE __mj_bizappsaccounting."CompanyTaxNexus"
  ADD CONSTRAINT "FK_CompanyTaxNexus_Jurisdiction"
-    FOREIGN KEY ("TaxJurisdictionID") REFERENCES "__mj_BizAppsAccounting"."TaxJurisdiction"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("TaxJurisdictionID") REFERENCES __mj_bizappsaccounting."TaxJurisdiction"("ID") DEFERRABLE INITIALLY DEFERRED;
 
 ---------------------------------------------------------------------------
 -- 3.21 JournalEntrySequence → ${mjSchema}.Company (per-company numbering, D19)
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntrySequence"
+ALTER TABLE __mj_bizappsaccounting."JournalEntrySequence"
  ADD CONSTRAINT "FK_JESequence_Company"
     FOREIGN KEY ("CompanyID") REFERENCES ${mjSchema}."Company"("ID") DEFERRABLE INITIALLY DEFERRED;
 
 ---------------------------------------------------------------------------
 -- 3.22 CurrencySpotRate → Currency (from/to)
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."CurrencySpotRate"
+ALTER TABLE __mj_bizappsaccounting."CurrencySpotRate"
  ADD CONSTRAINT "FK_CurrencySpotRate_From"
-    FOREIGN KEY ("FromCurrencyCode") REFERENCES "__mj_BizAppsAccounting"."Currency"("Code") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("FromCurrencyCode") REFERENCES __mj_bizappsaccounting."Currency"("Code") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."CurrencySpotRate"
+ALTER TABLE __mj_bizappsaccounting."CurrencySpotRate"
  ADD CONSTRAINT "FK_CurrencySpotRate_To"
-    FOREIGN KEY ("ToCurrencyCode") REFERENCES "__mj_BizAppsAccounting"."Currency"("Code") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("ToCurrencyCode") REFERENCES __mj_bizappsaccounting."Currency"("Code") DEFERRABLE INITIALLY DEFERRED;
 
 ---------------------------------------------------------------------------
 -- (3.23 JournalEntryLink FKs REMOVED with the table, plan D25. The origin
@@ -35024,25 +35024,25 @@ ALTER TABLE "__mj_BizAppsAccounting"."CurrencySpotRate"
 ---------------------------------------------------------------------------
 -- 3.29 GLAccountRole / GLAccountLink / GLAccountLinkDimension (new, AM-5)
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLink"
+ALTER TABLE __mj_bizappsaccounting."GLAccountLink"
  ADD CONSTRAINT "FK_GLAccountLink_GLAccount"
-    FOREIGN KEY ("GLAccountID") REFERENCES "__mj_BizAppsAccounting"."GLAccount"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("GLAccountID") REFERENCES __mj_bizappsaccounting."GLAccount"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLink"
+ALTER TABLE __mj_bizappsaccounting."GLAccountLink"
  ADD CONSTRAINT "FK_GLAccountLink_Role"
-    FOREIGN KEY ("GLAccountRoleID") REFERENCES "__mj_BizAppsAccounting"."GLAccountRole"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("GLAccountRoleID") REFERENCES __mj_bizappsaccounting."GLAccountRole"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLink"
+ALTER TABLE __mj_bizappsaccounting."GLAccountLink"
  ADD CONSTRAINT "FK_GLAccountLink_Entity"
     FOREIGN KEY ("EntityID") REFERENCES ${mjSchema}."Entity"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLinkDimension"
+ALTER TABLE __mj_bizappsaccounting."GLAccountLinkDimension"
  ADD CONSTRAINT "FK_GLALD_Link"
-    FOREIGN KEY ("GLAccountLinkID") REFERENCES "__mj_BizAppsAccounting"."GLAccountLink"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("GLAccountLinkID") REFERENCES __mj_bizappsaccounting."GLAccountLink"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLinkDimension"
+ALTER TABLE __mj_bizappsaccounting."GLAccountLinkDimension"
  ADD CONSTRAINT "FK_GLALD_Dimension"
-    FOREIGN KEY ("DimensionID") REFERENCES "__mj_BizAppsAccounting"."Dimension"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("DimensionID") REFERENCES __mj_bizappsaccounting."Dimension"("ID") DEFERRABLE INITIALLY DEFERRED;
 
 ---------------------------------------------------------------------------
 -- 3.31 IntercompanyAccountMatch / ...Dimension (new, BA-D26)
@@ -35051,40 +35051,40 @@ ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLinkDimension"
 -- FKs both point at GLAccount. SQL Server allows this (no multiple-cascade-path
 -- problem) because none of them cascade — every one is NO ACTION, matching the
 -- rest of this schema.
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatch"
  ADD CONSTRAINT "FK_IntercompanyAccountMatch_SourceCompany"
     FOREIGN KEY ("SourceCompanyID") REFERENCES ${mjSchema}."Company"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatch"
  ADD CONSTRAINT "FK_IntercompanyAccountMatch_TargetCompany"
     FOREIGN KEY ("TargetCompanyID") REFERENCES ${mjSchema}."Company"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatch"
  ADD CONSTRAINT "FK_IntercompanyAccountMatch_DueToGLAccount"
-    FOREIGN KEY ("DueToGLAccountID") REFERENCES "__mj_BizAppsAccounting"."GLAccount"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("DueToGLAccountID") REFERENCES __mj_bizappsaccounting."GLAccount"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatch"
  ADD CONSTRAINT "FK_IntercompanyAccountMatch_DueFromGLAccount"
-    FOREIGN KEY ("DueFromGLAccountID") REFERENCES "__mj_BizAppsAccounting"."GLAccount"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("DueFromGLAccountID") REFERENCES __mj_bizappsaccounting."GLAccount"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatchDimension"
  ADD CONSTRAINT "FK_IAMD_Match"
-    FOREIGN KEY ("IntercompanyAccountMatchID") REFERENCES "__mj_BizAppsAccounting"."IntercompanyAccountMatch"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("IntercompanyAccountMatchID") REFERENCES __mj_bizappsaccounting."IntercompanyAccountMatch"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatchDimension"
  ADD CONSTRAINT "FK_IAMD_Dimension"
-    FOREIGN KEY ("DimensionID") REFERENCES "__mj_BizAppsAccounting"."Dimension"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("DimensionID") REFERENCES __mj_bizappsaccounting."Dimension"("ID") DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"
+ALTER TABLE __mj_bizappsaccounting."IntercompanyAccountMatchDimension"
  ADD CONSTRAINT "FK_IAMD_DimensionValue"
-    FOREIGN KEY ("DimensionValueID") REFERENCES "__mj_BizAppsAccounting"."DimensionValue"("ID") DEFERRABLE INITIALLY DEFERRED;
+    FOREIGN KEY ("DimensionValueID") REFERENCES __mj_bizappsaccounting."DimensionValue"("ID") DEFERRABLE INITIALLY DEFERRED;
 
 
 -- ===================== Grants =====================
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spAssignNextJournalEntryNumber" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spAssignNextJournalEntryBatchNumber" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencies" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spAssignNextJournalEntryNumber" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spAssignNextJournalEntryBatchNumber" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwCurrencies" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Currencies */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35095,7 +35095,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencies" TO "cdp_UI",
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencies" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwCurrencies" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Currencies */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35110,10 +35110,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencies" TO "cdp_UI",
 ----- CREATE PROCEDURE FOR Currency
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrency" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCurrency" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Currencies */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrency" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCurrency" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Currencies */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35128,8 +35128,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrency
 ----- UPDATE PROCEDURE FOR Currency
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrency" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrency" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCurrency" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCurrency" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Currencies */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35144,13 +35144,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrency
 ----- DELETE PROCEDURE FOR Currency
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrency" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCurrency" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Currencies */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrency" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCurrency" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update entity field related entity name field map for entity field ID C91A3D4E-B6F9-4859-BB66-4896AC30D0B5 */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensionValues" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwDimensionValues" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Dimension Values */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35161,7 +35161,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensionValues" TO "cdp
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensionValues" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwDimensionValues" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Dimension Values */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35176,10 +35176,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensionValues" TO "cdp
 ----- CREATE PROCEDURE FOR DimensionValue
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimensionValue" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateDimensionValue" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Dimension Values */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimensionValue" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateDimensionValue" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Dimension Values */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35194,8 +35194,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimensio
 ----- UPDATE PROCEDURE FOR DimensionValue
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimensionValue" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimensionValue" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateDimensionValue" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateDimensionValue" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Dimension Values */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35210,10 +35210,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimensio
 ----- DELETE PROCEDURE FOR DimensionValue
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimensionValue" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteDimensionValue" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Dimension Values */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimensionValue" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteDimensionValue" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View SQL for MJ_BizApps_Accounting: Currency Spot Rates */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35226,12 +35226,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimensio
 
 ------------------------------------------------------------
 ----- BASE VIEW FOR ENTITY:      MJ_BizApps_Accounting: Currency Spot Rates
------               SCHEMA:      "__mj_BizAppsAccounting"
+-----               SCHEMA:      __mj_bizappsaccounting
 -----               BASE TABLE:  CurrencySpotRate
 -----               PRIMARY KEY: ID
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencySpotRates" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwCurrencySpotRates" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Currency Spot Rates */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35242,7 +35242,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencySpotRates" TO "c
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencySpotRates" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwCurrencySpotRates" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Currency Spot Rates */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35257,10 +35257,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencySpotRates" TO "c
 ----- CREATE PROCEDURE FOR CurrencySpotRate
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrencySpotRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCurrencySpotRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Currency Spot Rates */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrencySpotRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCurrencySpotRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Currency Spot Rates */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35275,8 +35275,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrency
 ----- UPDATE PROCEDURE FOR CurrencySpotRate
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrencySpotRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrencySpotRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCurrencySpotRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCurrencySpotRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Currency Spot Rates */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35291,10 +35291,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrency
 ----- DELETE PROCEDURE FOR CurrencySpotRate
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrencySpotRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCurrencySpotRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Currency Spot Rates */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrencySpotRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCurrencySpotRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View SQL for MJ_BizApps_Accounting: Company Tax Nexus */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35307,12 +35307,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrency
 
 ------------------------------------------------------------
 ----- BASE VIEW FOR ENTITY:      MJ_BizApps_Accounting: Company Tax Nexus
------               SCHEMA:      "__mj_BizAppsAccounting"
+-----               SCHEMA:      __mj_bizappsaccounting
 -----               BASE TABLE:  CompanyTaxNexus
 -----               PRIMARY KEY: ID
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwCompanyTaxNexus" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwCompanyTaxNexus" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Company Tax Nexus */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35323,7 +35323,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwCompanyTaxNexus" TO "cdp
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwCompanyTaxNexus" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwCompanyTaxNexus" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Company Tax Nexus */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35338,10 +35338,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwCompanyTaxNexus" TO "cdp
 ----- CREATE PROCEDURE FOR CompanyTaxNexus
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCompanyTaxNexus" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCompanyTaxNexus" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Company Tax Nexus */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCompanyTaxNexus" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCompanyTaxNexus" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Company Tax Nexus */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35356,8 +35356,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCompanyT
 ----- UPDATE PROCEDURE FOR CompanyTaxNexus
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCompanyTaxNexus" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCompanyTaxNexus" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCompanyTaxNexus" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCompanyTaxNexus" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Company Tax Nexus */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35372,13 +35372,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCompanyT
 ----- DELETE PROCEDURE FOR CompanyTaxNexus
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCompanyTaxNexus" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCompanyTaxNexus" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Company Tax Nexus */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCompanyTaxNexus" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCompanyTaxNexus" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update entity field related entity name field map for entity field ID D6EC88CD-9A42-4583-BC34-259679959BF7 */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwAccountingCompanyProfiles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35389,7 +35389,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfile
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwAccountingCompanyProfiles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35404,10 +35404,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfile
 ----- CREATE PROCEDURE FOR AccountingCompanyProfile
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Accounting Company Profiles */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35422,8 +35422,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccounti
 ----- UPDATE PROCEDURE FOR AccountingCompanyProfile
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35438,10 +35438,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccounti
 ----- DELETE PROCEDURE FOR AccountingCompanyProfile
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Accounting Company Profiles */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Index for Foreign Keys for Dimension */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35463,7 +35463,7 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccounti
 -----------------------------------------------------------------
 -- Index for foreign key GLAccountLinkID in table GLAccountLinkDimension;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35474,7 +35474,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensions" TO "cdp_UI",
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35489,10 +35489,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensions" TO "cdp_UI",
 ----- CREATE PROCEDURE FOR Dimension
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Dimensions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35507,8 +35507,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimensio
 ----- UPDATE PROCEDURE FOR Dimension
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View SQL for MJ_BizApps_Accounting: GL Account Roles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35521,12 +35521,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimensio
 
 ------------------------------------------------------------
 ----- BASE VIEW FOR ENTITY:      MJ_BizApps_Accounting: GL Account Roles
------               SCHEMA:      "__mj_BizAppsAccounting"
+-----               SCHEMA:      __mj_bizappsaccounting
 -----               BASE TABLE:  GLAccountRole
 -----               PRIMARY KEY: ID
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountRoles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: GL Account Roles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35537,7 +35537,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountRoles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: GL Account Roles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35552,10 +35552,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_
 ----- CREATE PROCEDURE FOR GLAccountRole
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: GL Account Roles */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: GL Account Roles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35570,8 +35570,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccoun
 ----- UPDATE PROCEDURE FOR GLAccountRole
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35586,10 +35586,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccoun
 ----- DELETE PROCEDURE FOR Dimension
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Dimensions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: GL Account Roles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35604,13 +35604,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimensio
 ----- DELETE PROCEDURE FOR GLAccountRole
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: GL Account Roles */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update entity field related entity name field map for entity field ID B3D787FB-8BB4-42A9-94C5-BA447289058B */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinkDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: GL Account Link Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35621,7 +35621,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions"
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinkDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: GL Account Link Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35636,10 +35636,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions"
 ----- CREATE PROCEDURE FOR GLAccountLinkDimension
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLinkDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountLinkDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: GL Account Link Dimensions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLinkDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountLinkDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: GL Account Link Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35654,8 +35654,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccoun
 ----- UPDATE PROCEDURE FOR GLAccountLinkDimension
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLinkDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLinkDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLinkDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLinkDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: GL Account Link Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35670,13 +35670,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccoun
 ----- DELETE PROCEDURE FOR GLAccountLinkDimension
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLinkDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLinkDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: GL Account Link Dimensions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLinkDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLinkDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update entity field related entity name field map for entity field ID D5263423-637A-420F-8FD0-F19022948F48 */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinks" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinks" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: GL Account Links */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35687,7 +35687,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinks" TO "cdp_
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinks" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinks" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: GL Account Links */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35702,10 +35702,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinks" TO "cdp_
 ----- CREATE PROCEDURE FOR GLAccountLink
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLink" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountLink" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: GL Account Links */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLink" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountLink" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: GL Account Links */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35720,8 +35720,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccoun
 ----- UPDATE PROCEDURE FOR GLAccountLink
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLink" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLink" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLink" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLink" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: GL Account Links */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35736,10 +35736,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccoun
 ----- DELETE PROCEDURE FOR GLAccountLink
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLink" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLink" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: GL Account Links */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLink" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLink" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Root ID Function SQL for MJ_BizApps_Accounting: GL Accounts.ParentGLAccountID */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35753,7 +35753,7 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccoun
 ----- ROOT ID FUNCTION FOR: [GLAccount].[ParentGLAccountID]
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwGLAccounts" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: GL Accounts */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35764,7 +35764,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_UI",
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwGLAccounts" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: GL Accounts */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35779,10 +35779,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_UI",
 ----- CREATE PROCEDURE FOR GLAccount
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: GL Accounts */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: GL Accounts */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35797,8 +35797,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccoun
 ----- UPDATE PROCEDURE FOR GLAccount
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: GL Accounts */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35813,10 +35813,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccoun
 ----- DELETE PROCEDURE FOR GLAccount
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: GL Accounts */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Index for Foreign Keys for IntercompanyAccountMatchDimension */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35828,7 +35828,7 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccoun
 -----------------------------------------------------------------
 -- Index for foreign key IntercompanyAccountMatchID in table IntercompanyAccountMatchDimension;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatchSequences" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Batch Sequences */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35839,7 +35839,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatchSequenc
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatchSequences" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Batch Sequences */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35854,10 +35854,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatchSequenc
 ----- CREATE PROCEDURE FOR JournalEntryBatchSequence
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatchSequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatchSequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Batch Sequences */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatchSequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatchSequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Batch Sequences */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35872,8 +35872,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntryBatchSequence
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatchSequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatchSequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatchSequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatchSequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Batch Sequences */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35888,13 +35888,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntryBatchSequence
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatchSequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatchSequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Batch Sequences */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatchSequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatchSequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update entity field related entity name field map for entity field ID 81935AC1-6D41-4804-8F93-008B57D290DE */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Intercompany Account Match Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35905,7 +35905,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatch
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Intercompany Account Match Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35920,10 +35920,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatch
 ----- CREATE PROCEDURE FOR IntercompanyAccountMatchDimension
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatchDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatchDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Intercompany Account Match Dimensions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatchDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatchDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Intercompany Account Match Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35938,8 +35938,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercom
 ----- UPDATE PROCEDURE FOR IntercompanyAccountMatchDimension
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatchDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatchDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatchDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatchDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Intercompany Account Match Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35954,13 +35954,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercom
 ----- DELETE PROCEDURE FOR IntercompanyAccountMatchDimension
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatchDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatchDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Intercompany Account Match Dimensions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatchDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatchDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update entity field related entity name field map for entity field ID CC2C26D2-ED67-4E54-8E28-4B9BA819A9D5 */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntries" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35971,7 +35971,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntries" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -35986,10 +35986,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_
 ----- CREATE PROCEDURE FOR JournalEntry
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entries */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36004,8 +36004,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntry
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36020,10 +36020,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntry
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entries */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View SQL for MJ_BizApps_Accounting: Intercompany Account Matches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36036,12 +36036,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalE
 
 ------------------------------------------------------------
 ----- BASE VIEW FOR ENTITY:      MJ_BizApps_Accounting: Intercompany Account Matches
------               SCHEMA:      "__mj_BizAppsAccounting"
+-----               SCHEMA:      __mj_bizappsaccounting
 -----               BASE TABLE:  IntercompanyAccountMatch
 -----               PRIMARY KEY: ID
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Intercompany Account Matches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36052,7 +36052,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatch
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Intercompany Account Matches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36067,10 +36067,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatch
 ----- CREATE PROCEDURE FOR IntercompanyAccountMatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Intercompany Account Matches */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Intercompany Account Matches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36085,8 +36085,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercom
 ----- UPDATE PROCEDURE FOR IntercompanyAccountMatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Intercompany Account Matches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36101,10 +36101,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercom
 ----- DELETE PROCEDURE FOR IntercompanyAccountMatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Intercompany Account Matches */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36117,12 +36117,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercom
 
 ------------------------------------------------------------
 ----- BASE VIEW FOR ENTITY:      MJ_BizApps_Accounting: Journal Entry Batches
------               SCHEMA:      "__mj_BizAppsAccounting"
+-----               SCHEMA:      __mj_bizappsaccounting
 -----               BASE TABLE:  JournalEntryBatch
 -----               PRIMARY KEY: ID
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36133,7 +36133,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO 
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36148,10 +36148,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO 
 ----- CREATE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36166,8 +36166,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36182,10 +36182,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Index for Foreign Keys for JournalEntryLineDimension */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36197,7 +36197,7 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalE
 -----------------------------------------------------------------
 -- Index for foreign key JournalEntryLineID in table JournalEntryLineDimension;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryTypes" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryTypes" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Types */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36208,7 +36208,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryTypes" TO "c
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryTypes" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryTypes" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Types */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36223,10 +36223,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryTypes" TO "c
 ----- CREATE PROCEDURE FOR JournalEntryType
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Types */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Types */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36241,8 +36241,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntryType
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View SQL for MJ_BizApps_Accounting: Tax Authorities */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36255,12 +36255,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 
 ------------------------------------------------------------
 ----- BASE VIEW FOR ENTITY:      MJ_BizApps_Accounting: Tax Authorities
------               SCHEMA:      "__mj_BizAppsAccounting"
+-----               SCHEMA:      __mj_bizappsaccounting
 -----               BASE TABLE:  TaxAuthority
 -----               PRIMARY KEY: ID
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwTaxAuthorities" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Tax Authorities */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36271,7 +36271,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwTaxAuthorities" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Tax Authorities */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36286,10 +36286,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_
 ----- CREATE PROCEDURE FOR TaxAuthority
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Tax Authorities */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Tax Authorities */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36304,8 +36304,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxAutho
 ----- UPDATE PROCEDURE FOR TaxAuthority
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Types */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36320,10 +36320,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxAutho
 ----- DELETE PROCEDURE FOR JournalEntryType
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Types */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Tax Authorities */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36338,13 +36338,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalE
 ----- DELETE PROCEDURE FOR TaxAuthority
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Tax Authorities */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update entity field related entity name field map for entity field ID F55F0D7D-9D6F-471A-86B9-EB0240EAAC22 */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntrySequences" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntrySequences" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Sequences */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36355,7 +36355,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntrySequences" T
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntrySequences" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntrySequences" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Sequences */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36370,10 +36370,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntrySequences" T
 ----- CREATE PROCEDURE FOR JournalEntrySequence
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntrySequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntrySequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Sequences */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntrySequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntrySequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Sequences */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36388,8 +36388,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntrySequence
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntrySequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntrySequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntrySequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntrySequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Sequences */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36404,13 +36404,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntrySequence
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntrySequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntrySequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Sequences */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntrySequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntrySequence" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update entity field related entity name field map for entity field ID 2D5A44B7-7977-4372-A81F-07CFC20C232F */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLineDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Line Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36421,7 +36421,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLineDimensio
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLineDimensions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Line Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36436,10 +36436,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLineDimensio
 ----- CREATE PROCEDURE FOR JournalEntryLineDimension
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLineDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLineDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Line Dimensions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLineDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLineDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Line Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36454,8 +36454,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntryLineDimension
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLineDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLineDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLineDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLineDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Line Dimensions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36470,10 +36470,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntryLineDimension
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLineDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLineDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Line Dimensions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLineDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLineDimension" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View SQL for MJ_BizApps_Accounting: Journal Entry Lines */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36486,12 +36486,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalE
 
 ------------------------------------------------------------
 ----- BASE VIEW FOR ENTITY:      MJ_BizApps_Accounting: Journal Entry Lines
------               SCHEMA:      "__mj_BizAppsAccounting"
+-----               SCHEMA:      __mj_bizappsaccounting
 -----               BASE TABLE:  JournalEntryLine
 -----               PRIMARY KEY: ID
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLines" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Lines */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36502,7 +36502,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "c
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLines" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Lines */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36517,10 +36517,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "c
 ----- CREATE PROCEDURE FOR JournalEntryLine
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Lines */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Lines */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36535,8 +36535,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntryLine
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Lines */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36551,10 +36551,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntryLine
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Lines */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Index for Foreign Keys for TaxJurisdiction */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36566,7 +36566,7 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalE
 -----------------------------------------------------------------
 -- Index for foreign key TaxAuthorityID in table TaxJurisdiction;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxRates" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwTaxRates" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Tax Rates */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36577,7 +36577,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxRates" TO "cdp_UI", "
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxRates" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwTaxRates" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Tax Rates */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36592,10 +36592,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxRates" TO "cdp_UI", "
 ----- CREATE PROCEDURE FOR TaxRate
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Tax Rates */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Tax Rates */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36610,8 +36610,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxRate"
 ----- UPDATE PROCEDURE FOR TaxRate
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Tax Rates */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36626,13 +36626,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxRate"
 ----- DELETE PROCEDURE FOR TaxRate
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Tax Rates */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxRate" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update entity field related entity name field map for entity field ID 2214C6A4-D532-4DCF-A144-0CAC460968A9 */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwTaxJurisdictions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Tax Jurisdictions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36643,7 +36643,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cd
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwTaxJurisdictions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Tax Jurisdictions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36658,10 +36658,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cd
 ----- CREATE PROCEDURE FOR TaxJurisdiction
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Tax Jurisdictions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Tax Jurisdictions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36676,8 +36676,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxJuris
 ----- UPDATE PROCEDURE FOR TaxJurisdiction
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Tax Jurisdictions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36692,13 +36692,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxJuris
 ----- DELETE PROCEDURE FOR TaxJurisdiction
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Tax Jurisdictions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update entity field related entity name field map for entity field ID A6108CB0-0CAA-4ED2-884E-713ABF5EA3F0 */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxLiabilities" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwTaxLiabilities" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Tax Liabilities */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36709,7 +36709,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxLiabilities" TO "cdp_
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxLiabilities" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwTaxLiabilities" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Tax Liabilities */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36724,10 +36724,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxLiabilities" TO "cdp_
 ----- CREATE PROCEDURE FOR TaxLiability
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxLiability" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxLiability" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Tax Liabilities */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxLiability" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxLiability" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Tax Liabilities */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36742,8 +36742,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxLiabi
 ----- UPDATE PROCEDURE FOR TaxLiability
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxLiability" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxLiability" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxLiability" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxLiability" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Tax Liabilities */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36758,13 +36758,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxLiabi
 ----- DELETE PROCEDURE FOR TaxLiability
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxLiability" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxLiability" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Tax Liabilities */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxLiability" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxLiability" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to delete unneeded entity fields */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwAccountingCompanyProfiles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36775,7 +36775,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfile
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwAccountingCompanyProfiles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36790,10 +36790,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfile
 ----- CREATE PROCEDURE FOR AccountingCompanyProfile
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Accounting Company Profiles */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36808,8 +36808,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccounti
 ----- UPDATE PROCEDURE FOR AccountingCompanyProfile
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36824,10 +36824,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccounti
 ----- DELETE PROCEDURE FOR AccountingCompanyProfile
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Accounting Company Profiles */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Index for Foreign Keys for TaxAuthority */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36850,12 +36850,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccounti
 
 ------------------------------------------------------------
 ----- BASE VIEW FOR ENTITY:      MJ_BizApps_Accounting: Tax Authorities
------               SCHEMA:      "__mj_BizAppsAccounting"
+-----               SCHEMA:      __mj_bizappsaccounting
 -----               BASE TABLE:  TaxAuthority
 -----               PRIMARY KEY: ID
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwTaxAuthorities" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Tax Authorities */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36866,7 +36866,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwTaxAuthorities" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Tax Authorities */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36881,10 +36881,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_
 ----- CREATE PROCEDURE FOR TaxAuthority
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Tax Authorities */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Tax Authorities */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36899,8 +36899,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxAutho
 ----- UPDATE PROCEDURE FOR TaxAuthority
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Tax Authorities */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36915,10 +36915,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxAutho
 ----- DELETE PROCEDURE FOR TaxAuthority
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Tax Authorities */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxAuthority" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Index for Foreign Keys for TaxJurisdiction */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36930,7 +36930,7 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxAutho
 -----------------------------------------------------------------
 -- Index for foreign key TaxAuthorityID in table TaxJurisdiction;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwTaxJurisdictions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Tax Jurisdictions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36941,7 +36941,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cd
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwTaxJurisdictions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Tax Jurisdictions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36956,10 +36956,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cd
 ----- CREATE PROCEDURE FOR TaxJurisdiction
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Tax Jurisdictions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Tax Jurisdictions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36974,8 +36974,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxJuris
 ----- UPDATE PROCEDURE FOR TaxJurisdiction
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Tax Jurisdictions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -36990,13 +36990,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxJuris
 ----- DELETE PROCEDURE FOR TaxJurisdiction
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Tax Jurisdictions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxJurisdiction" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to delete unneeded entity fields (3 scoped entities) */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -37007,7 +37007,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO 
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -37022,10 +37022,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO 
 ----- CREATE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -37040,8 +37040,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -37056,13 +37056,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update entity field related entity name field map for entity field ID 62DF8726-7F33-4554-B44E-022E4EC456C1 */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntries" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -37073,7 +37073,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntries" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -37088,10 +37088,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_
 ----- CREATE PROCEDURE FOR JournalEntry
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entries */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -37106,8 +37106,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntry
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -37122,13 +37122,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntry
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entries */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update entity field related entity name field map for entity field ID 6A324835-BCC0-4086-9D13-EC5A566863B5 */
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLines" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Lines */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -37139,7 +37139,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "c
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLines" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Lines */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -37154,10 +37154,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "c
 ----- CREATE PROCEDURE FOR JournalEntryLine
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Lines */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Lines */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -37172,8 +37172,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntryLine
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Lines */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -37188,32 +37188,32 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntryLine
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Lines */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLine" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to delete unneeded entity fields */
 
 
 -- ===================== Comments =====================
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."Currency" IS 'ISO-4217 currency reference data owned by BizAppsAccounting; seeded via metadata sync (metadata/currencies). Referenced by GLAccount, AccountingCompanyProfile, JournalEntryLine, and CurrencySpotRate.';
+COMMENT ON TABLE __mj_bizappsaccounting."Currency" IS 'ISO-4217 currency reference data owned by BizAppsAccounting; seeded via metadata sync (metadata/currencies). Referenced by GLAccount, AccountingCompanyProfile, JournalEntryLine, and CurrencySpotRate.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."CurrencySpotRate" IS 'Spot FX rate: units of ToCurrency per 1 unit of FromCurrency, on RateDate, from Source (ExchangeRate-API | ECB | OpenExchangeRates | Manual). Used for JE booking, period-end revaluation, and realized FX. Spot-only by design.';
+COMMENT ON TABLE __mj_bizappsaccounting."CurrencySpotRate" IS 'Spot FX rate: units of ToCurrency per 1 unit of FromCurrency, on RateDate, from Source (ExchangeRate-API | ECB | OpenExchangeRates | Manual). Used for JE booking, period-end revaluation, and realized FX. Spot-only by design.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."JournalEntryType" IS 'Extensible classification of journal entries (issue #24, BA-D29). Replaces the former closed EntryType CHECK enum. Accounting seeds only the ledger-mechanics types it owns (IsSystem=1, via metadata/journal-entry-types); consuming apps (orders, AP, payroll, ...) seed their own domain types via mj sync push without touching this repo.';
+COMMENT ON TABLE __mj_bizappsaccounting."JournalEntryType" IS 'Extensible classification of journal entries (issue #24, BA-D29). Replaces the former closed EntryType CHECK enum. Accounting seeds only the ledger-mechanics types it owns (IsSystem=1, via metadata/journal-entry-types); consuming apps (orders, AP, payroll, ...) seed their own domain types via mj sync push without touching this repo.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryType"."Code" IS 'Stable machine code for the type (e.g. Manual, Reversal, JournalEntryBatchSummary, OrderBooking). Unique. Referenced by code; display uses Name.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryType"."Code" IS 'Stable machine code for the type (e.g. Manual, Reversal, JournalEntryBatchSummary, OrderBooking). Unique. Referenced by code; display uses Name.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryType"."Name" IS 'Human-readable display name for the type.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryType"."Name" IS 'Human-readable display name for the type.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryType"."Description" IS 'What this entry type classifies and which app owns it.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryType"."Description" IS 'What this entry type classifies and which app owns it.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryType"."IsSystem" IS '1 = accounting''s own ledger-mechanics type (Manual, Reversal, JournalEntryBatchSummary, ...). Consumers must not repurpose or delete IsSystem rows.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryType"."IsSystem" IS '1 = accounting''s own ledger-mechanics type (Manual, Reversal, JournalEntryBatchSummary, ...). Consumers must not repurpose or delete IsSystem rows.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryType"."IsJournalEntryBatchSummary" IS '1 = this type marks a batch''s aggregated summary JE. Batch member/netting/sweep queries exclude JEs of this type via a join on this flag (replaces the former ''JournalEntryBatchSummary'' magic-string match). A filtered unique index allows exactly one flagged row.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryType"."IsJournalEntryBatchSummary" IS '1 = this type marks a batch''s aggregated summary JE. Batch member/netting/sweep queries exclude JEs of this type via a join on this flag (replaces the former ''JournalEntryBatchSummary'' magic-string match). A filtered unique index allows exactly one flagged row.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryType"."IsActive" IS 'Whether this type may be used on NEW journal entries. Inactive types remain for historical rows.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryType"."IsActive" IS 'Whether this type may be used on NEW journal entries. Inactive types remain for historical rows.';
 
 -- Extended property (could not parse)
 -- ---------------------------------------------------------------------------
@@ -37251,369 +37251,369 @@ COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryType"."IsActive" IS 'Whe
 --     @value = N'BizApps Accounting — AR subsidiary ledger of record and journal-entry primitives for the MemberJunction ecosystem. Provides balanced JEs, multi-currency mechanics, dimensions, tax engine integration, and per-Company batch-to-ERP. Not a general ledger; downstream apps emit JEs by calling AccountingService.',
 --     @level0type = N'SCHEMA', @level0name = N'__mj_BizAppsAccounting';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."Dimension" IS 'First-class analytical dimension used to tag JE lines (Department, CostCenter, Project, Region, ...). Optional — deployments with no dimensions defined just have a flat chart.';
+COMMENT ON TABLE __mj_bizappsaccounting."Dimension" IS 'First-class analytical dimension used to tag JE lines (Department, CostCenter, Project, Region, ...). Optional — deployments with no dimensions defined just have a flat chart.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."Dimension"."ID" IS 'Unique identifier (UUID per BA-D3).';
+COMMENT ON COLUMN __mj_bizappsaccounting."Dimension"."ID" IS 'Unique identifier (UUID per BA-D3).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."Dimension"."Code" IS 'Short code for the dimension, e.g. ''Department'', ''CostCenter''.';
+COMMENT ON COLUMN __mj_bizappsaccounting."Dimension"."Code" IS 'Short code for the dimension, e.g. ''Department'', ''CostCenter''.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."Dimension"."Name" IS 'Display name for the dimension.';
+COMMENT ON COLUMN __mj_bizappsaccounting."Dimension"."Name" IS 'Display name for the dimension.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."Dimension"."Description" IS 'Detailed description of what the dimension tracks and how it is intended to be used in reports.';
+COMMENT ON COLUMN __mj_bizappsaccounting."Dimension"."Description" IS 'Detailed description of what the dimension tracks and how it is intended to be used in reports.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."Dimension"."DisplayOrder" IS 'Sort order in dropdowns and report filters. Lower values appear first.';
+COMMENT ON COLUMN __mj_bizappsaccounting."Dimension"."DisplayOrder" IS 'Sort order in dropdowns and report filters. Lower values appear first.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."Dimension"."IsActive" IS 'Whether this dimension is available for new JE-line tagging. Inactive dimensions stay in historical data but are hidden from selection.';
+COMMENT ON COLUMN __mj_bizappsaccounting."Dimension"."IsActive" IS 'Whether this dimension is available for new JE-line tagging. Inactive dimensions stay in historical data but are hidden from selection.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."DimensionValue" IS 'Hierarchical value within a Dimension. ParentDimensionValueID allows e.g. Region → State → City rollups.';
+COMMENT ON TABLE __mj_bizappsaccounting."DimensionValue" IS 'Hierarchical value within a Dimension. ParentDimensionValueID allows e.g. Region → State → City rollups.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."DimensionValue"."ID" IS 'Unique identifier.';
+COMMENT ON COLUMN __mj_bizappsaccounting."DimensionValue"."ID" IS 'Unique identifier.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."DimensionValue"."DimensionID" IS 'Dimension this value belongs to.';
+COMMENT ON COLUMN __mj_bizappsaccounting."DimensionValue"."DimensionID" IS 'Dimension this value belongs to.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."DimensionValue"."Code" IS 'Code for this value (unique within the dimension). E.g. ''Marketing'', ''WestCoast'', ''ProductLaunch2026''.';
+COMMENT ON COLUMN __mj_bizappsaccounting."DimensionValue"."Code" IS 'Code for this value (unique within the dimension). E.g. ''Marketing'', ''WestCoast'', ''ProductLaunch2026''.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."DimensionValue"."Name" IS 'Display name for this value.';
+COMMENT ON COLUMN __mj_bizappsaccounting."DimensionValue"."Name" IS 'Display name for this value.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."DimensionValue"."ParentDimensionValueID" IS 'Parent value for hierarchical dimensions (e.g. Country contains States).';
+COMMENT ON COLUMN __mj_bizappsaccounting."DimensionValue"."ParentDimensionValueID" IS 'Parent value for hierarchical dimensions (e.g. Country contains States).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."DimensionValue"."EffectiveFrom" IS 'Earliest date this value is selectable (NULL = always).';
+COMMENT ON COLUMN __mj_bizappsaccounting."DimensionValue"."EffectiveFrom" IS 'Earliest date this value is selectable (NULL = always).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."DimensionValue"."EffectiveTo" IS 'Last date this value is selectable (NULL = never expires).';
+COMMENT ON COLUMN __mj_bizappsaccounting."DimensionValue"."EffectiveTo" IS 'Last date this value is selectable (NULL = never expires).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."DimensionValue"."IsActive" IS 'Whether this value is available for new tagging.';
+COMMENT ON COLUMN __mj_bizappsaccounting."DimensionValue"."IsActive" IS 'Whether this value is available for new tagging.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."TaxAuthority" IS 'Taxing body — federal, state, or sub-national authority that levies and collects tax. Examples: US-IRS, CA-BOE, EU-VAT-DE.';
+COMMENT ON TABLE __mj_bizappsaccounting."TaxAuthority" IS 'Taxing body — federal, state, or sub-national authority that levies and collects tax. Examples: US-IRS, CA-BOE, EU-VAT-DE.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxAuthority"."ID" IS 'Unique identifier.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxAuthority"."ID" IS 'Unique identifier.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxAuthority"."Code" IS 'Globally unique authority code, e.g. ''US-IRS'', ''CA-BOE'', ''EU-VAT-DE''.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxAuthority"."Code" IS 'Globally unique authority code, e.g. ''US-IRS'', ''CA-BOE'', ''EU-VAT-DE''.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxAuthority"."Name" IS 'Display name for the authority.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxAuthority"."Name" IS 'Display name for the authority.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxAuthority"."CountryCode" IS 'ISO 3166-1 alpha-2 country code for the authority''s primary jurisdiction.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxAuthority"."CountryCode" IS 'ISO 3166-1 alpha-2 country code for the authority''s primary jurisdiction.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxAuthority"."IsActive" IS 'Whether this authority is currently active.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxAuthority"."IsActive" IS 'Whether this authority is currently active.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."TaxJurisdiction" IS 'Geographic scope within a TaxAuthority. May nest (state → county → city) via ParentTaxJurisdictionID. Used to look up the applicable TaxRate for a transaction.';
+COMMENT ON TABLE __mj_bizappsaccounting."TaxJurisdiction" IS 'Geographic scope within a TaxAuthority. May nest (state → county → city) via ParentTaxJurisdictionID. Used to look up the applicable TaxRate for a transaction.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxJurisdiction"."ID" IS 'Unique identifier.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxJurisdiction"."ID" IS 'Unique identifier.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxJurisdiction"."TaxAuthorityID" IS 'TaxAuthority this jurisdiction belongs to.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxJurisdiction"."TaxAuthorityID" IS 'TaxAuthority this jurisdiction belongs to.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxJurisdiction"."Code" IS 'Globally unique jurisdiction code.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxJurisdiction"."Code" IS 'Globally unique jurisdiction code.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxJurisdiction"."Name" IS 'Display name (e.g. ''California State'', ''Los Angeles County'').';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxJurisdiction"."Name" IS 'Display name (e.g. ''California State'', ''Los Angeles County'').';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxJurisdiction"."CountryCode" IS 'ISO 3166-1 alpha-2 country code.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxJurisdiction"."CountryCode" IS 'ISO 3166-1 alpha-2 country code.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxJurisdiction"."RegionCode" IS 'State/province sub-national region, free-form (e.g. ''CA'', ''NSW'', ''Bavaria'').';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxJurisdiction"."RegionCode" IS 'State/province sub-national region, free-form (e.g. ''CA'', ''NSW'', ''Bavaria'').';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxJurisdiction"."PostalCode" IS 'Specific postal code scoping (if exact match required).';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxJurisdiction"."PostalCode" IS 'Specific postal code scoping (if exact match required).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxJurisdiction"."PostalCodeStart" IS 'Start of postal-code range when the jurisdiction covers a contiguous range.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxJurisdiction"."PostalCodeStart" IS 'Start of postal-code range when the jurisdiction covers a contiguous range.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxJurisdiction"."PostalCodeEnd" IS 'End of postal-code range.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxJurisdiction"."PostalCodeEnd" IS 'End of postal-code range.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxJurisdiction"."CityName" IS 'City name scoping (if the jurisdiction is city-specific).';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxJurisdiction"."CityName" IS 'City name scoping (if the jurisdiction is city-specific).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxJurisdiction"."ParentTaxJurisdictionID" IS 'Parent jurisdiction for nested scopes (e.g. county inside state).';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxJurisdiction"."ParentTaxJurisdictionID" IS 'Parent jurisdiction for nested scopes (e.g. county inside state).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxJurisdiction"."IsActive" IS 'Whether this jurisdiction is currently active.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxJurisdiction"."IsActive" IS 'Whether this jurisdiction is currently active.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."TaxRate" IS 'Rate applicable to a jurisdiction × category × effective range. Populated manually for simple cases or auto-synced from Avalara/TaxJar (per BA-D19).';
+COMMENT ON TABLE __mj_bizappsaccounting."TaxRate" IS 'Rate applicable to a jurisdiction × category × effective range. Populated manually for simple cases or auto-synced from Avalara/TaxJar (per BA-D19).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxRate"."ID" IS 'Unique identifier.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxRate"."ID" IS 'Unique identifier.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxRate"."TaxJurisdictionID" IS 'Jurisdiction this rate applies to.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxRate"."TaxJurisdictionID" IS 'Jurisdiction this rate applies to.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxRate"."TaxCategory" IS 'Tax category: Standard | Reduced | Zero | Exempt | Custom.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxRate"."TaxCategory" IS 'Tax category: Standard | Reduced | Zero | Exempt | Custom.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxRate"."Rate" IS 'Rate as a decimal fraction. 0.0825 = 8.25%.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxRate"."Rate" IS 'Rate as a decimal fraction. 0.0825 = 8.25%.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxRate"."EffectiveFrom" IS 'Earliest date this rate is effective.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxRate"."EffectiveFrom" IS 'Earliest date this rate is effective.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxRate"."EffectiveTo" IS 'Last date this rate is effective (NULL = open-ended).';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxRate"."EffectiveTo" IS 'Last date this rate is effective (NULL = open-ended).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxRate"."Source" IS 'Source of the rate: Avalara | TaxJar | Manual.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxRate"."Source" IS 'Source of the rate: Avalara | TaxJar | Manual.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile" IS 'IsA Disjoint child of ${mjSchema}.Company (same UUID as the parent). Holds all Company-attribute extensions required by Accounting: business profile (EntityType, LegalStructure, jurisdiction, tax ID) and accounting-specific settings (functional currency, fiscal year, default GL accounts). MJ core stays minimal; nothing accounting-flavored leaks into it (BA-D9).';
+COMMENT ON TABLE __mj_bizappsaccounting."AccountingCompanyProfile" IS 'IsA Disjoint child of ${mjSchema}.Company (same UUID as the parent). Holds all Company-attribute extensions required by Accounting: business profile (EntityType, LegalStructure, jurisdiction, tax ID) and accounting-specific settings (functional currency, fiscal year, default GL accounts). MJ core stays minimal; nothing accounting-flavored leaks into it (BA-D9).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."ID" IS 'Primary key AND foreign key to ${mjSchema}.Company.ID. Same UUID as the parent Company row — this is the IsA pattern (BA-D9).';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."ID" IS 'Primary key AND foreign key to ${mjSchema}.Company.ID. Same UUID as the parent Company row — this is the IsA pattern (BA-D9).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."EntityType" IS 'What kind of entity this is in the accounting structure: LegalEntity | Subsidiary | Division | Department | Branch | Partner | JointVenture | CostCenter | Other.';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."EntityType" IS 'What kind of entity this is in the accounting structure: LegalEntity | Subsidiary | Division | Department | Branch | Partner | JointVenture | CostCenter | Other.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."LegalStructureType" IS 'Legal structure: LLC | C-Corp | S-Corp | Partnership | SoleProprietorship | NonProfit-501c3 | NonProfit-501c6 | International-Ltd | International-GmbH | International-Pty | International-Other | Other. Only meaningful when EntityType is a legal entity / subsidiary / partner.';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."LegalStructureType" IS 'Legal structure: LLC | C-Corp | S-Corp | Partnership | SoleProprietorship | NonProfit-501c3 | NonProfit-501c6 | International-Ltd | International-GmbH | International-Pty | International-Other | Other. Only meaningful when EntityType is a legal entity / subsidiary / partner.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."IncorporationDate" IS 'Date the entity was legally incorporated/registered.';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."IncorporationDate" IS 'Date the entity was legally incorporated/registered.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."JurisdictionCountry" IS 'ISO 3166-1 alpha-2 country code where this entity is incorporated. Free-form; not FK-constrained to keep dependency on geography modeling clean.';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."JurisdictionCountry" IS 'ISO 3166-1 alpha-2 country code where this entity is incorporated. Free-form; not FK-constrained to keep dependency on geography modeling clean.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."JurisdictionRegion" IS 'State/province sub-national region, free-form.';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."JurisdictionRegion" IS 'State/province sub-national region, free-form.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."FederalTaxID" IS 'Federal tax identifier — EIN (US), ABN (Australia), VAT registration (EU), etc.';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."FederalTaxID" IS 'Federal tax identifier — EIN (US), ABN (Australia), VAT registration (EU), etc.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."OperatingTimeZone" IS 'IANA time-zone name for the company''s operations (e.g. ''America/Chicago''). All timestamps store in UTC/Zulu; period and rev-rec boundaries are evaluated in this zone so a transaction near midnight lands in the right local day/month.';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."OperatingTimeZone" IS 'IANA time-zone name for the company''s operations (e.g. ''America/Chicago''). All timestamps store in UTC/Zulu; period and rev-rec boundaries are evaluated in this zone so a transaction near midnight lands in the right local day/month.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."CompanyCode" IS 'Short code used in JE numbering (''JE-{CompanyCode}-{FY}-{seq}''). Uppercase alphanumeric + dash/underscore. UNIQUE per deployment (BA-D15).';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."CompanyCode" IS 'Short code used in JE numbering (''JE-{CompanyCode}-{FY}-{seq}''). Uppercase alphanumeric + dash/underscore. UNIQUE per deployment (BA-D15).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."FunctionalCurrencyCode" IS 'ISO 4217 currency code (CHAR(3)) for the functional currency. All JEs post in this currency; original-currency triple on JE lines records the source-transaction currency when different (BA-D10).';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."FunctionalCurrencyCode" IS 'ISO 4217 currency code (CHAR(3)) for the functional currency. All JEs post in this currency; original-currency triple on JE lines records the source-transaction currency when different (BA-D10).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."ReportingCurrencyCode" IS 'Reporting currency for consolidation. NULL = same as functional currency.';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."ReportingCurrencyCode" IS 'Reporting currency for consolidation. NULL = same as functional currency.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."FiscalYearStartMonth" IS 'Calendar month (1-12) when the fiscal year begins. Default 1 (Jan-start calendar).';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."FiscalYearStartMonth" IS 'Calendar month (1-12) when the fiscal year begins. Default 1 (Jan-start calendar).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."FiscalYearStartDay" IS 'Calendar day-of-month (1-31) when the fiscal year begins. Default 1.';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."FiscalYearStartDay" IS 'Calendar day-of-month (1-31) when the fiscal year begins. Default 1.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."ParentAccountingCompanyID" IS 'If set, this profile uses the books (COA, periods, JEs) of the referenced profile (consolidated reporting). Chains are forbidden: the referenced profile must NOT itself have a parent (BA-D9; trigger trg_ACP_NoChains).';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."ParentAccountingCompanyID" IS 'If set, this profile uses the books (COA, periods, JEs) of the referenced profile (consolidated reporting). Chains are forbidden: the referenced profile must NOT itself have a parent (BA-D9; trigger trg_ACP_NoChains).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."IsActive" IS 'Whether this profile is currently active. Inactive companies cannot have new JEs.';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."IsActive" IS 'Whether this profile is currently active. Inactive companies cannot have new JEs.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."GLAccount" IS 'Chart-of-accounts entry. Per-Company; mirrors the ERP''s COA so JE lines have a stable internal reference. Hierarchical via ParentGLAccountID for rollup reporting.';
+COMMENT ON TABLE __mj_bizappsaccounting."GLAccount" IS 'Chart-of-accounts entry. Per-Company; mirrors the ERP''s COA so JE lines have a stable internal reference. Hierarchical via ParentGLAccountID for rollup reporting.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."ID" IS 'Unique identifier.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccount"."ID" IS 'Unique identifier.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."CompanyID" IS 'Company that owns this account. UNIQUE (CompanyID, Code) — each company has its own chart.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccount"."CompanyID" IS 'Company that owns this account. UNIQUE (CompanyID, Code) — each company has its own chart.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."Code" IS 'Account code matching the ERP COA, e.g. ''11201'' or ''40100-SUB''.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccount"."Code" IS 'Account code matching the ERP COA, e.g. ''11201'' or ''40100-SUB''.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."Name" IS 'Display name for the account.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccount"."Name" IS 'Display name for the account.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."AccountType" IS 'High-level type: Asset | Liability | Equity | Revenue | Expense (AM-3 five-value enum; contra/statistical variants may return later as a sub-classification).';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccount"."AccountType" IS 'High-level type: Asset | Liability | Equity | Revenue | Expense (AM-3 five-value enum; contra/statistical variants may return later as a sub-classification).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."ParentGLAccountID" IS 'Parent account for hierarchical rollup (NULL = top of chart).';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccount"."ParentGLAccountID" IS 'Parent account for hierarchical rollup (NULL = top of chart).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."CurrencyCode" IS 'Currency denomination of the account (NULL = uses the Company''s functional currency).';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccount"."CurrencyCode" IS 'Currency denomination of the account (NULL = uses the Company''s functional currency).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."ExternalSystem" IS 'External system this account synchronizes to: BusinessCentral | QuickBooks | NetSuite | ... NULL if local-only.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccount"."ExternalSystem" IS 'External system this account synchronizes to: BusinessCentral | QuickBooks | NetSuite | ... NULL if local-only.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."ExternalAccountID" IS 'The external system''s identifier for this account, used by sync.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccount"."ExternalAccountID" IS 'The external system''s identifier for this account, used by sync.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."IsActive" IS 'Whether the account is available for new JE lines. Inactive accounts retain historical data.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccount"."IsActive" IS 'Whether the account is available for new JE lines. Inactive accounts retain historical data.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."IsSystemSeeded" IS 'TRUE if the account was created by spSeedDefaultChartOfAccounts. Lets reports distinguish platform-shipped accounts from deployment customizations.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccount"."IsSystemSeeded" IS 'TRUE if the account was created by spSeedDefaultChartOfAccounts. Lets reports distinguish platform-shipped accounts from deployment customizations.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."Description" IS 'Optional description for the account.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccount"."Description" IS 'Optional description for the account.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."JournalEntryBatch" IS 'Aggregation event that ships Pending JEs to the external ERP for the period. Per BA-D16, batching IS the locking event — JEs cannot be modified after they are referenced by a Batched row.';
+COMMENT ON TABLE __mj_bizappsaccounting."JournalEntryBatch" IS 'Aggregation event that ships Pending JEs to the external ERP for the period. Per BA-D16, batching IS the locking event — JEs cannot be modified after they are referenced by a Batched row.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."ID" IS 'Unique identifier.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."ID" IS 'Unique identifier.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."JournalEntryBatchNumber" IS 'Gap-free batch number assigned by spAssignNextJournalEntryBatchNumber. Format ''BATCH-{CompanyCode}-{seq:000000}''.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."JournalEntryBatchNumber" IS 'Gap-free batch number assigned by spAssignNextJournalEntryBatchNumber. Format ''BATCH-{CompanyCode}-{seq:000000}''.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."TargetSystem" IS 'Target ERP for this batch: BusinessCentral | QuickBooks | NetSuite | Sage | Xero | Other.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."TargetSystem" IS 'Target ERP for this batch: BusinessCentral | QuickBooks | NetSuite | Sage | Xero | Other.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."BatchedAt" IS 'When the batch was created (Pending JEs flipped to Batched).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."BatchedAt" IS 'When the batch was created (Pending JEs flipped to Batched).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."BatchedByUserID" IS 'User (or system identity for scheduled runs) that performed the batch.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."BatchedByUserID" IS 'User (or system identity for scheduled runs) that performed the batch.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."Status" IS 'Lifecycle: Pending | Approved | Sent | Posted | Failed | Cancelled. Pending is mutable/deletable; Approved locks content (human sign-off); Posted = the ERP confirmed posting; Failed triggers retry + escalation; Cancelled is terminal from Pending or unsent Approved (trg_JournalEntryBatch_Immutability).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."Status" IS 'Lifecycle: Pending | Approved | Sent | Posted | Failed | Cancelled. Pending is mutable/deletable; Approved locks content (human sign-off); Posted = the ERP confirmed posting; Failed triggers retry + escalation; Cancelled is terminal from Pending or unsent Approved (trg_JournalEntryBatch_Immutability).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."TotalEntries" IS 'Count of JE rows in this batch (denormalized for fast batch dashboards).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."TotalEntries" IS 'Count of JE rows in this batch (denormalized for fast batch dashboards).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."TotalDebits" IS 'Sum of debits across all JE lines in the batch (functional currency).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."TotalDebits" IS 'Sum of debits across all JE lines in the batch (functional currency).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."TotalCredits" IS 'Sum of credits across all JE lines in the batch (functional currency).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."TotalCredits" IS 'Sum of credits across all JE lines in the batch (functional currency).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."ExternalJournalEntryBatchRef" IS 'ERP''s reference returned on send (used to correlate the consolidated JE posted in the ERP).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."ExternalJournalEntryBatchRef" IS 'ERP''s reference returned on send (used to correlate the consolidated JE posted in the ERP).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."SentAt" IS 'When the batch was sent to the ERP.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."SentAt" IS 'When the batch was sent to the ERP.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."ErrorMessage" IS 'Error message from a Failed send. JEs revert to Pending for retry.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."ErrorMessage" IS 'Error message from a Failed send. JEs revert to Pending for retry.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."JournalEntry" IS 'Top-level ledger row. Balanced (Sum Debits = Sum Credits) at the lock event. Immutable after Status transitions to Batched/GLPosted. Lifecycle: Pending → Batched → GLPosted (BA-D6). Reversals happen via NEW Pending JEs with ReversesJournalEntryID set, never by modifying historical rows.';
+COMMENT ON TABLE __mj_bizappsaccounting."JournalEntry" IS 'Top-level ledger row. Balanced (Sum Debits = Sum Credits) at the lock event. Immutable after Status transitions to Batched/GLPosted. Lifecycle: Pending → Batched → GLPosted (BA-D6). Reversals happen via NEW Pending JEs with ReversesJournalEntryID set, never by modifying historical rows.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."ID" IS 'Unique identifier (UUID per BA-D3).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."ID" IS 'Unique identifier (UUID per BA-D3).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."EntryNumber" IS 'Gap-free entry number ''JE-{CompanyCode}-{FY}-{seq:000000}'' assigned by spAssignNextJournalEntryNumber (BA-D15).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."EntryNumber" IS 'Gap-free entry number ''JE-{CompanyCode}-{FY}-{seq:000000}'' assigned by spAssignNextJournalEntryNumber (BA-D15).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."EffectiveDate" IS 'Accounting date for the entry (the ERP assigns its own period at posting).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."EffectiveDate" IS 'Accounting date for the entry (the ERP assigns its own period at posting).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."EntryTypeID" IS 'The JournalEntryType classifying this entry (issue #24, BA-D29). Accounting seeds its own ledger-mechanics types; consuming apps seed their domain types as rows.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."EntryTypeID" IS 'The JournalEntryType classifying this entry (issue #24, BA-D29). Accounting seeds its own ledger-mechanics types; consuming apps seed their domain types as rows.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."Status" IS 'Lifecycle state: Pending | Batched | GLPosted (BA-D6). Locked after Batched; only GLPosted transition and GL-roundtrip fields may change.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."Status" IS 'Lifecycle state: Pending | Batched | GLPosted (BA-D6). Locked after Batched; only GLPosted transition and GL-roundtrip fields may change.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."Description" IS 'Free-form human description of the entry.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."Description" IS 'Free-form human description of the entry.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."LinkedEntityID" IS 'Polymorphic origin part 1 (plan D25): the MJ Entity of the single causal source record for this JE (OrderLine for booking/rev-rec entries, Payment for receipts/refunds, ...). FK to ${mjSchema}.Entity. NULL (with LinkedRecordID) = manual JE.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."LinkedEntityID" IS 'Polymorphic origin part 1 (plan D25): the MJ Entity of the single causal source record for this JE (OrderLine for booking/rev-rec entries, Payment for receipts/refunds, ...). FK to ${mjSchema}.Entity. NULL (with LinkedRecordID) = manual JE.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."LinkedRecordID" IS 'Polymorphic origin part 2: the source record''s primary key (VARCHAR(400) supports stringified composite keys). Soft by nature — the record lives in a downstream app''s schema. Set and NULL together with LinkedEntityID (CK_JournalEntry_LinkedPair).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."LinkedRecordID" IS 'Polymorphic origin part 2: the source record''s primary key (VARCHAR(400) supports stringified composite keys). Soft by nature — the record lives in a downstream app''s schema. Set and NULL together with LinkedEntityID (CK_JournalEntry_LinkedPair).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."ReversesJournalEntryID" IS 'When set, this JE is a reversal of the referenced original JE. Its JournalEntryType Code MUST be ''Reversal'' (trg_JE_ReversalConsistency).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."ReversesJournalEntryID" IS 'When set, this JE is a reversal of the referenced original JE. Its JournalEntryType Code MUST be ''Reversal'' (trg_JE_ReversalConsistency).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."ReversedByJournalEntryID" IS 'Back-pointer set on the original JE when a reversal is emitted against it.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."ReversedByJournalEntryID" IS 'Back-pointer set on the original JE when a reversal is emitted against it.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."JournalEntryBatchID" IS 'Batch that locked this JE (set when Status transitions to Batched).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."JournalEntryBatchID" IS 'Batch that locked this JE (set when Status transitions to Batched).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."GLPostedAt" IS 'When the ERP acknowledged the consolidated batch (Status transitions to GLPosted).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."GLPostedAt" IS 'When the ERP acknowledged the consolidated batch (Status transitions to GLPosted).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."GLReferenceID" IS 'ERP''s reference back to us for this JE (within the consolidated batch posting).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."GLReferenceID" IS 'ERP''s reference back to us for this JE (within the consolidated batch posting).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."FileID" IS 'Optional attached source document (vendor bill PDF, signed contract, supporting workpaper). FK to ${mjSchema}.File.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."FileID" IS 'Optional attached source document (vendor bill PDF, signed contract, supporting workpaper). FK to ${mjSchema}.File.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."JournalEntryLine" IS 'A debit or credit line under a JournalEntry. Exactly one of DebitAmount/CreditAmount is set per row (CK_JEL_OneSide). Multi-currency aware: OriginalCurrencyCode/OriginalDebit/OriginalCredit/ExchangeRateUsed capture the source-transaction currency when different from the Company''s functional currency.';
+COMMENT ON TABLE __mj_bizappsaccounting."JournalEntryLine" IS 'A debit or credit line under a JournalEntry. Exactly one of DebitAmount/CreditAmount is set per row (CK_JEL_OneSide). Multi-currency aware: OriginalCurrencyCode/OriginalDebit/OriginalCredit/ExchangeRateUsed capture the source-transaction currency when different from the Company''s functional currency.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLine"."ID" IS 'Unique identifier.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLine"."ID" IS 'Unique identifier.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLine"."JournalEntryID" IS 'Parent JournalEntry.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLine"."JournalEntryID" IS 'Parent JournalEntry.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLine"."LineNumber" IS '1-based ordering of lines within the parent JE.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLine"."LineNumber" IS '1-based ordering of lines within the parent JE.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLine"."GLAccountID" IS 'GLAccount this line posts to.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLine"."GLAccountID" IS 'GLAccount this line posts to.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLine"."DebitAmount" IS 'Debit amount in the Company''s FUNCTIONAL currency. Mutually exclusive with CreditAmount (CK_JEL_OneSide).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLine"."DebitAmount" IS 'Debit amount in the Company''s FUNCTIONAL currency. Mutually exclusive with CreditAmount (CK_JEL_OneSide).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLine"."CreditAmount" IS 'Credit amount in the Company''s FUNCTIONAL currency. Mutually exclusive with DebitAmount.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLine"."CreditAmount" IS 'Credit amount in the Company''s FUNCTIONAL currency. Mutually exclusive with DebitAmount.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLine"."OriginalCurrencyCode" IS 'ISO 4217 code of the SOURCE-transaction currency (the customer-facing one). NULL when the source is already the functional currency.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLine"."OriginalCurrencyCode" IS 'ISO 4217 code of the SOURCE-transaction currency (the customer-facing one). NULL when the source is already the functional currency.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLine"."OriginalDebitAmount" IS 'Debit amount in the original currency (paired with OriginalCurrencyCode + ExchangeRateUsed).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLine"."OriginalDebitAmount" IS 'Debit amount in the original currency (paired with OriginalCurrencyCode + ExchangeRateUsed).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLine"."OriginalCreditAmount" IS 'Credit amount in the original currency.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLine"."OriginalCreditAmount" IS 'Credit amount in the original currency.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLine"."ExchangeRateUsed" IS 'Exchange rate (functional per 1 original) used at booking time. Required when an original amount is present.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLine"."ExchangeRateUsed" IS 'Exchange rate (functional per 1 original) used at booking time. Required when an original amount is present.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLine"."Description" IS 'Free-form description of the line (memo).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLine"."Description" IS 'Free-form description of the line (memo).';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."JournalEntryLineDimension" IS 'Many-to-many between JournalEntryLine and (Dimension, DimensionValue). Optional — lines without any dimension rows are simply un-tagged. Reports filter and group by dimension via this table.';
+COMMENT ON TABLE __mj_bizappsaccounting."JournalEntryLineDimension" IS 'Many-to-many between JournalEntryLine and (Dimension, DimensionValue). Optional — lines without any dimension rows are simply un-tagged. Reports filter and group by dimension via this table.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLineDimension"."ID" IS 'Unique identifier.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLineDimension"."ID" IS 'Unique identifier.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLineDimension"."JournalEntryLineID" IS 'JE line being tagged.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLineDimension"."JournalEntryLineID" IS 'JE line being tagged.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLineDimension"."DimensionID" IS 'Dimension being applied. UNIQUE per (Line, Dimension) so a line cannot have two values for the same dimension.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLineDimension"."DimensionID" IS 'Dimension being applied. UNIQUE per (Line, Dimension) so a line cannot have two values for the same dimension.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryLineDimension"."DimensionValueID" IS 'Value chosen for the dimension on this line.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryLineDimension"."DimensionValueID" IS 'Value chosen for the dimension on this line.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."TaxLiability" IS 'Open tax liability balance per (Company × Authority × Jurisdiction × Period). Accrued from JE postings; remitted to the authority in the ERP (no remittance table here — ERP/GL concern).';
+COMMENT ON TABLE __mj_bizappsaccounting."TaxLiability" IS 'Open tax liability balance per (Company × Authority × Jurisdiction × Period). Accrued from JE postings; remitted to the authority in the ERP (no remittance table here — ERP/GL concern).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxLiability"."ID" IS 'Unique identifier.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxLiability"."ID" IS 'Unique identifier.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxLiability"."CompanyID" IS 'Company this liability belongs to.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxLiability"."CompanyID" IS 'Company this liability belongs to.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxLiability"."TaxAuthorityID" IS 'TaxAuthority owed.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxLiability"."TaxAuthorityID" IS 'TaxAuthority owed.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxLiability"."TaxJurisdictionID" IS 'TaxJurisdiction the liability is scoped to.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxLiability"."TaxJurisdictionID" IS 'TaxJurisdiction the liability is scoped to.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxLiability"."AccruedAmount" IS 'Total tax accrued during the period (in functional currency).';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxLiability"."AccruedAmount" IS 'Total tax accrued during the period (in functional currency).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxLiability"."RemittedAmount" IS 'Total amount remitted against this liability so far.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxLiability"."RemittedAmount" IS 'Total amount remitted against this liability so far.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxLiability"."Status" IS 'Lifecycle: Open | Filed | Paid | PartiallyPaid.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxLiability"."Status" IS 'Lifecycle: Open | Filed | Paid | PartiallyPaid.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxLiability"."DueDate" IS 'Statutory due date for filing/remittance.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxLiability"."DueDate" IS 'Statutory due date for filing/remittance.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."TaxLiability"."FilingFrequency" IS 'Filing cadence: Monthly | Quarterly | SemiAnnual | Annual | OnDemand.';
+COMMENT ON COLUMN __mj_bizappsaccounting."TaxLiability"."FilingFrequency" IS 'Filing cadence: Monthly | Quarterly | SemiAnnual | Annual | OnDemand.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."CompanyTaxNexus" IS 'Where THIS company must collect tax. Nexus is a property of our own legal entity''s registrations, which is why it lives with Company rather than with the order. The mirror question - whether a BUYER is exempt - is CustomerTaxExemption in bizapps-orders. Both must hold to charge: the seller has nexus AND the buyer is not exempt AND the product is taxable there.';
+COMMENT ON TABLE __mj_bizappsaccounting."CompanyTaxNexus" IS 'Where THIS company must collect tax. Nexus is a property of our own legal entity''s registrations, which is why it lives with Company rather than with the order. The mirror question - whether a BUYER is exempt - is CustomerTaxExemption in bizapps-orders. Both must hold to charge: the seller has nexus AND the buyer is not exempt AND the product is taxable there.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."CompanyTaxNexus"."CompanyID" IS 'The legal entity with the obligation.';
+COMMENT ON COLUMN __mj_bizappsaccounting."CompanyTaxNexus"."CompanyID" IS 'The legal entity with the obligation.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."CompanyTaxNexus"."TaxJurisdictionID" IS 'The jurisdiction it must collect for.';
+COMMENT ON COLUMN __mj_bizappsaccounting."CompanyTaxNexus"."TaxJurisdictionID" IS 'The jurisdiction it must collect for.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."CompanyTaxNexus"."NexusType" IS 'WHY the obligation exists: Economic (crossed a revenue or transaction threshold), Physical (people, property or inventory in the state), Marketplace (a facilitator law attributes it) or Voluntary (registered without being required).';
+COMMENT ON COLUMN __mj_bizappsaccounting."CompanyTaxNexus"."NexusType" IS 'WHY the obligation exists: Economic (crossed a revenue or transaction threshold), Physical (people, property or inventory in the state), Marketplace (a facilitator law attributes it) or Voluntary (registered without being required).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."CompanyTaxNexus"."RegistrationNumber" IS 'The permit or registration number issued by the jurisdiction.';
+COMMENT ON COLUMN __mj_bizappsaccounting."CompanyTaxNexus"."RegistrationNumber" IS 'The permit or registration number issued by the jurisdiction.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."CompanyTaxNexus"."RegisteredFrom" IS 'When the registration took effect.';
+COMMENT ON COLUMN __mj_bizappsaccounting."CompanyTaxNexus"."RegisteredFrom" IS 'When the registration took effect.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."CompanyTaxNexus"."RegisteredTo" IS 'When the REGISTRATION ended - not when the activity stopped. Registration is a one-way door: you must keep filing, including zero returns, until the account is formally closed, and a state will not close one with open periods.';
+COMMENT ON COLUMN __mj_bizappsaccounting."CompanyTaxNexus"."RegisteredTo" IS 'When the REGISTRATION ended - not when the activity stopped. Registration is a one-way door: you must keep filing, including zero returns, until the account is formally closed, and a state will not close one with open periods.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."CompanyTaxNexus"."ObligationEndsAt" IS 'When the duty to COLLECT ends, which routinely outlasts the activity that created it. California holds a seller through the nexus year plus the whole following calendar year; Colorado, Washington, Wisconsin, Iowa and Michigan through the following calendar year; Texas until twelve consecutive months below the threshold. Separate from RegisteredTo because collapsing the two would end the obligation early.';
+COMMENT ON COLUMN __mj_bizappsaccounting."CompanyTaxNexus"."ObligationEndsAt" IS 'When the duty to COLLECT ends, which routinely outlasts the activity that created it. California holds a seller through the nexus year plus the whole following calendar year; Colorado, Washington, Wisconsin, Iowa and Michigan through the following calendar year; Texas until twelve consecutive months below the threshold. Separate from RegisteredTo because collapsing the two would end the obligation early.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."CompanyTaxNexus"."Status" IS 'Active | Inactive. A closed registration is retained rather than deleted - it is the evidence of what was true during an audited period.';
+COMMENT ON COLUMN __mj_bizappsaccounting."CompanyTaxNexus"."Status" IS 'Active | Inactive. A closed registration is retained rather than deleted - it is the evidence of what was true during an audited period.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."CompanyTaxNexus"."Comments" IS 'Free-text note, typically the nexus study or ruling that established the obligation.';
+COMMENT ON COLUMN __mj_bizappsaccounting."CompanyTaxNexus"."Comments" IS 'Free-text note, typically the nexus study or ruling that established the obligation.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."GLAccountRole" IS 'The JOB a GL account plays for a linked record (Cash, Accounts Receivable, Inventory, Cost of Goods Sold, Sales, Sales Discounts, Sales Returns and Allowances, Deferred Revenue). Lookup table so roles are additive at runtime; seeded via metadata sync (metadata/gl-account-roles), never SQL. AM-2.';
+COMMENT ON TABLE __mj_bizappsaccounting."GLAccountRole" IS 'The JOB a GL account plays for a linked record (Cash, Accounts Receivable, Inventory, Cost of Goods Sold, Sales, Sales Discounts, Sales Returns and Allowances, Deferred Revenue). Lookup table so roles are additive at runtime; seeded via metadata sync (metadata/gl-account-roles), never SQL. AM-2.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountRole"."Name" IS 'Display name of the role; unique.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountRole"."Name" IS 'Display name of the role; unique.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountRole"."Description" IS 'What entries this role is used for and any guidance for pickers.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountRole"."Description" IS 'What entries this role is used for and any guidance for pickers.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountRole"."Status" IS 'Active roles are offered in pickers; Inactive roles are retained for history but not selectable.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountRole"."Status" IS 'Active roles are offered in pickers; Inactive roles are retained for history but not selectable.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountRole"."Sequence" IS 'Intentional display order in pickers (ascending).';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountRole"."Sequence" IS 'Intentional display order in pickers (ascending).';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."GLAccountLink" IS 'Polymorphic, role-based, date-effective mapping from ANY record (Company defaults, Product Category, Product, future types) to a GL account. Replaces the ProductGLAccount / ProductCategoryGLAccount / AccountingCompanyProfileGLAccount trio (AM-5). Resolution filters Status=Active and StartedAt/EndedAt covering the as-of date; the caller (e.g. the Orders resolver) walks product -> category tree -> company default.';
+COMMENT ON TABLE __mj_bizappsaccounting."GLAccountLink" IS 'Polymorphic, role-based, date-effective mapping from ANY record (Company defaults, Product Category, Product, future types) to a GL account. Replaces the ProductGLAccount / ProductCategoryGLAccount / AccountingCompanyProfileGLAccount trio (AM-5). Resolution filters Status=Active and StartedAt/EndedAt covering the as-of date; the caller (e.g. the Orders resolver) walks product -> category tree -> company default.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountLink"."GLAccountID" IS 'The GL account this link maps its target record to.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountLink"."GLAccountID" IS 'The GL account this link maps its target record to.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountLink"."GLAccountRoleID" IS 'The role the account plays for the target record (Sales, AR, ...). Assumed correction OQ-G: absent from the 07-03 field list but required to tell a record''s Revenue link from its AR link.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountLink"."GLAccountRoleID" IS 'The role the account plays for the target record (Sales, AR, ...). Assumed correction OQ-G: absent from the 07-03 field list but required to tell a record''s Revenue link from its AR link.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountLink"."EntityID" IS 'Polymorphic reference part 1: the MJ Entity of the target record (references ${mjSchema}.Entity). Same TaggedItem-style pattern as JournalEntry.LinkedEntityID/LinkedRecordID (plan D25).';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountLink"."EntityID" IS 'Polymorphic reference part 1: the MJ Entity of the target record (references ${mjSchema}.Entity). Same TaggedItem-style pattern as JournalEntry.LinkedEntityID/LinkedRecordID (plan D25).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountLink"."RecordID" IS 'Polymorphic reference part 2: the target record''s primary key (VARCHAR(400) supports stringified composite keys).';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountLink"."RecordID" IS 'Polymorphic reference part 2: the target record''s primary key (VARCHAR(400) supports stringified composite keys).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountLink"."Status" IS 'Pending = entered but not yet in force; Active = used by resolution; Disabled = ignored.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountLink"."Status" IS 'Pending = entered but not yet in force; Active = used by resolution; Disabled = ignored.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountLink"."StartedAt" IS 'Start of the date-effective window (NULL = open start). Enables Amith''s "new chart of accounts effective Aug 1" pre-entry: resolution flips automatically on the date; historical JEs are never touched.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountLink"."StartedAt" IS 'Start of the date-effective window (NULL = open start). Enables Amith''s "new chart of accounts effective Aug 1" pre-entry: resolution flips automatically on the date; historical JEs are never touched.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountLink"."EndedAt" IS 'End of the date-effective window (NULL = open end).';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountLink"."EndedAt" IS 'End of the date-effective window (NULL = open end).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountLink"."Comments" IS 'Free-text note on why this mapping exists / changed.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountLink"."Comments" IS 'Free-text note on why this mapping exists / changed.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."GLAccountLinkDimension" IS 'Which analytical Dimensions apply to journal-entry lines resolved through a GLAccountLink, in display order. Carries the Dimension only — VALUES are supplied from the calling context at entry-build time (OQ-I).';
+COMMENT ON TABLE __mj_bizappsaccounting."GLAccountLinkDimension" IS 'Which analytical Dimensions apply to journal-entry lines resolved through a GLAccountLink, in display order. Carries the Dimension only — VALUES are supplied from the calling context at entry-build time (OQ-I).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountLinkDimension"."GLAccountLinkID" IS 'The link this dimension requirement belongs to.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountLinkDimension"."GLAccountLinkID" IS 'The link this dimension requirement belongs to.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountLinkDimension"."DimensionID" IS 'The Dimension that applies (validate-only vocabulary — never invented here).';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountLinkDimension"."DimensionID" IS 'The Dimension that applies (validate-only vocabulary — never invented here).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountLinkDimension"."Sequence" IS 'Ordering of the dimensions for this link (ascending).';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountLinkDimension"."Sequence" IS 'Ordering of the dimensions for this link (ascending).';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatch" IS 'The Due To / Due From GL account pair for an ORDERED company pair. Read a row as: Source collected cash on Target''s behalf, so Source owes Target. Money flowing the other way is a separate row with the companies swapped, because the two directions routinely use different accounts. Date-effective: resolution picks the Active row whose window covers the as-of date, latest StartedAt winning.';
+COMMENT ON TABLE __mj_bizappsaccounting."IntercompanyAccountMatch" IS 'The Due To / Due From GL account pair for an ORDERED company pair. Read a row as: Source collected cash on Target''s behalf, so Source owes Target. Money flowing the other way is a separate row with the companies swapped, because the two directions routinely use different accounts. Date-effective: resolution picks the Active row whose window covers the as-of date, latest StartedAt winning.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."IntercompanyAccountMatch"."SourceCompanyID" IS 'The company that COLLECTED the cash and therefore owes — the Due To liability sits on its books.';
+COMMENT ON COLUMN __mj_bizappsaccounting."IntercompanyAccountMatch"."SourceCompanyID" IS 'The company that COLLECTED the cash and therefore owes — the Due To liability sits on its books.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."IntercompanyAccountMatch"."TargetCompanyID" IS 'The company that is OWED because it owns the line the cash settled — the Due From receivable sits on its books.';
+COMMENT ON COLUMN __mj_bizappsaccounting."IntercompanyAccountMatch"."TargetCompanyID" IS 'The company that is OWED because it owns the line the cash settled — the Due From receivable sits on its books.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."IntercompanyAccountMatch"."DueToGLAccountID" IS 'The intercompany PAYABLE on the source company''s books. Must be a Liability account belonging to SourceCompanyID (enforced by trigger, not merely by convention: a backwards pair still balances).';
+COMMENT ON COLUMN __mj_bizappsaccounting."IntercompanyAccountMatch"."DueToGLAccountID" IS 'The intercompany PAYABLE on the source company''s books. Must be a Liability account belonging to SourceCompanyID (enforced by trigger, not merely by convention: a backwards pair still balances).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."IntercompanyAccountMatch"."DueFromGLAccountID" IS 'The intercompany RECEIVABLE on the target company''s books. Must be an Asset account belonging to TargetCompanyID.';
+COMMENT ON COLUMN __mj_bizappsaccounting."IntercompanyAccountMatch"."DueFromGLAccountID" IS 'The intercompany RECEIVABLE on the target company''s books. Must be an Asset account belonging to TargetCompanyID.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."IntercompanyAccountMatch"."Status" IS 'Pending | Active | Disabled. Only Active rows resolve; a pair is never deleted once it has been used.';
+COMMENT ON COLUMN __mj_bizappsaccounting."IntercompanyAccountMatch"."Status" IS 'Pending | Active | Disabled. Only Active rows resolve; a pair is never deleted once it has been used.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."IntercompanyAccountMatch"."StartedAt" IS 'Start of the effective window (inclusive). NULL means open-ended in the past.';
+COMMENT ON COLUMN __mj_bizappsaccounting."IntercompanyAccountMatch"."StartedAt" IS 'Start of the effective window (inclusive). NULL means open-ended in the past.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."IntercompanyAccountMatch"."EndedAt" IS 'End of the effective window (inclusive). NULL means open-ended. Supersede a mapping by closing this and adding a new row, never by editing history.';
+COMMENT ON COLUMN __mj_bizappsaccounting."IntercompanyAccountMatch"."EndedAt" IS 'End of the effective window (inclusive). NULL means open-ended. Supersede a mapping by closing this and adding a new row, never by editing history.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."IntercompanyAccountMatch"."Comments" IS 'Free-text note on why this mapping exists — typically the intercompany agreement it implements.';
+COMMENT ON COLUMN __mj_bizappsaccounting."IntercompanyAccountMatch"."Comments" IS 'Free-text note on why this mapping exists — typically the intercompany agreement it implements.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" IS 'The analytical Dimensions, and optionally their fixed VALUES, to stamp on each leg of an intercompany pair. Unlike GLAccountLinkDimension this can pin a value, because an intercompany leg is raised to balance another company''s revenue and has no originating record to read a value from.';
+COMMENT ON TABLE __mj_bizappsaccounting."IntercompanyAccountMatchDimension" IS 'The analytical Dimensions, and optionally their fixed VALUES, to stamp on each leg of an intercompany pair. Unlike GLAccountLinkDimension this can pin a value, because an intercompany leg is raised to balance another company''s revenue and has no originating record to read a value from.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"."IntercompanyAccountMatchID" IS 'The account pair this dimension requirement belongs to.';
+COMMENT ON COLUMN __mj_bizappsaccounting."IntercompanyAccountMatchDimension"."IntercompanyAccountMatchID" IS 'The account pair this dimension requirement belongs to.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"."Side" IS 'Which leg the requirement applies to: DueTo (source company''s liability) or DueFrom (target company''s receivable). The two legs sit on different companies'' books and routinely carry different values for the same Dimension.';
+COMMENT ON COLUMN __mj_bizappsaccounting."IntercompanyAccountMatchDimension"."Side" IS 'Which leg the requirement applies to: DueTo (source company''s liability) or DueFrom (target company''s receivable). The two legs sit on different companies'' books and routinely carry different values for the same Dimension.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"."DimensionID" IS 'The Dimension that applies (validate-only vocabulary — never invented here).';
+COMMENT ON COLUMN __mj_bizappsaccounting."IntercompanyAccountMatchDimension"."DimensionID" IS 'The Dimension that applies (validate-only vocabulary — never invented here).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"."DimensionValueID" IS 'Optional fixed value to stamp. NULL keeps the GLAccountLink behaviour of taking the value from the calling context. Must belong to DimensionID (enforced by trigger).';
+COMMENT ON COLUMN __mj_bizappsaccounting."IntercompanyAccountMatchDimension"."DimensionValueID" IS 'Optional fixed value to stamp. NULL keeps the GLAccountLink behaviour of taking the value from the calling context. Must belong to DimensionID (enforced by trigger).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"."Sequence" IS 'Ordering of the dimensions for this side (ascending).';
+COMMENT ON COLUMN __mj_bizappsaccounting."IntercompanyAccountMatchDimension"."Sequence" IS 'Ordering of the dimensions for this side (ascending).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."ApprovedAt" IS 'When a human approved the batch for dispatch (locks its content; the new Approved status).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."ApprovedAt" IS 'When a human approved the batch for dispatch (locks its content; the new Approved status).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."ApprovedByUserID" IS 'The user who approved the batch (see AccountingCompanyProfile.ApprovalCFOUserID / the bizapps-tasks approval gate).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."ApprovedByUserID" IS 'The user who approved the batch (see AccountingCompanyProfile.ApprovalCFOUserID / the bizapps-tasks approval gate).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."PostedAt" IS 'When the ERP confirmed it posted the batch (Status=Posted; renames the old AcknowledgedAt).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."PostedAt" IS 'When the ERP confirmed it posted the batch (Status=Posted; renames the old AcknowledgedAt).';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."JournalEntrySequence" IS 'PER-COMPANY per-fiscal-year counter backing gap-free JournalEntry numbering JE-{CompanyCode}-{FY}-{seq} (plan D19). Consumed only by spAssignNextJournalEntryNumber.';
+COMMENT ON TABLE __mj_bizappsaccounting."JournalEntrySequence" IS 'PER-COMPANY per-fiscal-year counter backing gap-free JournalEntry numbering JE-{CompanyCode}-{FY}-{seq} (plan D19). Consumed only by spAssignNextJournalEntryNumber.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."JournalEntryBatchSequence" IS 'GLOBAL singleton counter backing gap-free JournalEntryBatch numbering (plan D19: batch numbering stays global). One row, ID = 1. Consumed only by spAssignNextJournalEntryBatchNumber.';
+COMMENT ON TABLE __mj_bizappsaccounting."JournalEntryBatchSequence" IS 'GLOBAL singleton counter backing gap-free JournalEntryBatch numbering (plan D19: batch numbering stays global). One row, ID = 1. Consumed only by spAssignNextJournalEntryBatchNumber.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."CompanyID" IS 'The single company this journal entry belongs to (plan D3). Every line''s GLAccount must belong to this company (trigger-enforced).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."CompanyID" IS 'The single company this journal entry belongs to (plan D3). Every line''s GLAccount must belong to this company (trigger-enforced).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."CompanyID" IS 'The single company this batch belongs to (plan D7). One batch per company per run; the batch gathers ONLY this company''s Pending JEs.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."CompanyID" IS 'The single company this batch belongs to (plan D7). One batch per company per run; the batch gathers ONLY this company''s Pending JEs.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."PostingDate" IS 'Singular, accountant-set posting date chosen at batch build (plan D8). Carried to the GL''s posting date and must match between systems; drives the ERP period. Document dates stay informational.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."PostingDate" IS 'Singular, accountant-set posting date chosen at batch build (plan D8). Carried to the GL''s posting date and must match between systems; drives the ERP period. Document dates stay informational.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."SummaryJournalEntryID" IS 'The aggregated summary JournalEntry (its JournalEntryType flagged IsJournalEntryBatchSummary, EffectiveDate=PostingDate) that posts to the GL for this batch (plan D9). Its lines net debits/credits per GLAccount x dimension-combo. The summary carries this batch''s JournalEntryBatchID (same derived lock machinery as members) but is excluded from member/netting/sweep queries via its type''s IsJournalEntryBatchSummary flag.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."SummaryJournalEntryID" IS 'The aggregated summary JournalEntry (its JournalEntryType flagged IsJournalEntryBatchSummary, EffectiveDate=PostingDate) that posts to the GL for this batch (plan D9). Its lines net debits/credits per GLAccount x dimension-combo. The summary carries this batch''s JournalEntryBatchID (same derived lock machinery as members) but is excluded from member/netting/sweep queries via its type''s IsJournalEntryBatchSummary flag.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."ApprovalTaskID" IS 'The bizapps-tasks approval Task raised for this batch (plan D10). Real FK to __mj_BizAppsTasks.Task (#22) — cross-app references point UP the dependency graph, and tasks installs before this app. Stamped together with ApprovalTaskRaisedAt in the task-raise transaction (both-or-neither CHECK). NULL = task not yet raised (retryable state).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."ApprovalTaskID" IS 'The bizapps-tasks approval Task raised for this batch (plan D10). Real FK to __mj_BizAppsTasks.Task (#22) — cross-app references point UP the dependency graph, and tasks installs before this app. Stamped together with ApprovalTaskRaisedAt in the task-raise transaction (both-or-neither CHECK). NULL = task not yet raised (retryable state).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."ApprovalTaskRaisedAt" IS 'When the approval task was raised; set together with ApprovalTaskID (both-or-neither CHECK).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."ApprovalTaskRaisedAt" IS 'When the approval task was raised; set together with ApprovalTaskID (both-or-neither CHECK).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."ApprovalCFOUserID" IS 'The CFO (an ${mjSchema}.User — a security identity) who must approve a Journal Entry Batch for this company before it dispatches to the ERP. Resolved by the bizapps-tasks approval gate. Nullable: companies without a configured CFO fall back to the role-based resolver.';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."ApprovalCFOUserID" IS 'The CFO (an ${mjSchema}.User — a security identity) who must approve a Journal Entry Batch for this company before it dispatches to the ERP. Resolved by the bizapps-tasks approval gate. Nullable: companies without a configured CFO fall back to the role-based resolver.';
 
 
 -- ===================== Other =====================
@@ -37825,14 +37825,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateAccountingCompanyProfile'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile"(
     p_id UUID DEFAULT NULL,
     p_entitytype varchar(30) DEFAULT NULL,
     p_legalstructuretype_clear boolean DEFAULT false,
@@ -37858,12 +37858,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyPr
     p_approvalcfouserid_clear boolean DEFAULT false,
     p_approvalcfouserid UUID DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwAccountingCompanyProfiles" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+    INSERT INTO __mj_bizappsaccounting."AccountingCompanyProfile"
         (
             "ID",
             "EntityType",
@@ -37904,16 +37904,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles"
+    SELECT * FROM __mj_bizappsaccounting."vwAccountingCompanyProfiles"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Accounting Company Profiles */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -- ============================================================
@@ -37931,14 +37931,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateAccountingCompanyProfile'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile"(
     p_id UUID,
     p_entitytype varchar(30) DEFAULT NULL,
     p_legalstructuretype_clear boolean DEFAULT false,
@@ -37964,11 +37964,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyPr
     p_approvalcfouserid_clear boolean DEFAULT false,
     p_approvalcfouserid UUID DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwAccountingCompanyProfiles" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+    UPDATE __mj_bizappsaccounting."AccountingCompanyProfile"
     SET
         "EntityType" = COALESCE(p_entitytype, "EntityType"),
         "LegalStructureType" = CASE WHEN p_legalstructuretype_clear = true THEN NULL ELSE COALESCE(p_legalstructuretype, "LegalStructureType") END,
@@ -37997,18 +37997,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles"
+    SELECT * FROM __mj_bizappsaccounting."vwAccountingCompanyProfiles"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the AccountingCompanyProfile table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_accounting_company_profile"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_accounting_company_profile"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -38016,16 +38016,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_accounting_company_profile" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile";
+DROP TRIGGER IF EXISTS "trg_update_accounting_company_profile" ON __mj_bizappsaccounting."AccountingCompanyProfile";
 
 CREATE TRIGGER "trg_update_accounting_company_profile"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+BEFORE UPDATE ON __mj_bizappsaccounting."AccountingCompanyProfile"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_accounting_company_profile"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_accounting_company_profile"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Accounting Company Profiles */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -- ============================================================
@@ -38043,14 +38043,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteAccountingCompanyProfile'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -38058,7 +38058,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+    DELETE FROM __mj_bizappsaccounting."AccountingCompanyProfile"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -38070,12 +38070,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Accounting Company Profiles */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for CompanyTaxNexus */
 -- ============================================================
@@ -38084,10 +38084,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccounti
 -- Generated at: 2026-12-09T18:03:42.993Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_company_tax_nexus_company_id"
-    ON "__mj_BizAppsAccounting"."CompanyTaxNexus" ("CompanyID");
+    ON __mj_bizappsaccounting."CompanyTaxNexus" ("CompanyID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_company_tax_nexus_tax_jurisdiction_id"
-    ON "__mj_BizAppsAccounting"."CompanyTaxNexus" ("TaxJurisdictionID");
+    ON __mj_bizappsaccounting."CompanyTaxNexus" ("TaxJurisdictionID");
 
 /* SQL text to update entity field related entity name field map for entity field ID 4b1d17d9-bd7b-4392-aa2b-47f77e468e7a */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => '4b1d17d9-bd7b-4392-aa2b-47f77e468e7a', p_RelatedEntityNameFieldMap => 'Company');
@@ -38110,20 +38110,20 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwCompanyTaxNexus"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwCompanyTaxNexus"
 AS
 SELECT
     c.*,
     MJCompany_CompanyID."Name" AS "Company",
     mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID."Name" AS "TaxJurisdiction"
 FROM
-    "__mj_BizAppsAccounting"."CompanyTaxNexus" AS c
+    __mj_bizappsaccounting."CompanyTaxNexus" AS c
 INNER JOIN
     ${mjSchema}."Company" AS MJCompany_CompanyID
   ON
     "c"."CompanyID" = MJCompany_CompanyID."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."TaxJurisdiction" AS mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID
+    __mj_bizappsaccounting."TaxJurisdiction" AS mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID
   ON
     "c"."TaxJurisdictionID" = mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID."ID"
 $vsql$;
@@ -38168,7 +38168,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwCompanyTaxNexus'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -38269,7 +38269,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwCompanyTaxNexus'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -38279,7 +38279,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwCompanyTaxNexus" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwCompanyTaxNexus" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -38327,9 +38327,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCompanyTaxNexus" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCompanyTaxNexus" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCompanyTaxNexus" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwCompanyTaxNexus" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwCompanyTaxNexus" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwCompanyTaxNexus" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Company Tax Nexus */
 -- ============================================================
@@ -38337,9 +38337,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwCompanyTaxNexus" TO "cdp_Integration
 -- Item: Permissions for vwCompanyTaxNexus
 -- Generated at: 2026-12-09T18:03:42.995Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCompanyTaxNexus" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCompanyTaxNexus" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCompanyTaxNexus" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwCompanyTaxNexus" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwCompanyTaxNexus" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwCompanyTaxNexus" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Company Tax Nexus */
 -- ============================================================
@@ -38357,14 +38357,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateCompanyTaxNexus'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateCompanyTaxNexus"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateCompanyTaxNexus"(
     p_id UUID DEFAULT NULL,
     p_companyid UUID DEFAULT NULL,
     p_taxjurisdictionid UUID DEFAULT NULL,
@@ -38379,12 +38379,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateCompanyTaxNexus"(
     p_status varchar(10) DEFAULT NULL,
     p_comments_clear boolean DEFAULT false,
     p_comments TEXT DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwCompanyTaxNexus" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwCompanyTaxNexus" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."CompanyTaxNexus"
+    INSERT INTO __mj_bizappsaccounting."CompanyTaxNexus"
         (
             "ID",
             "CompanyID",
@@ -38413,16 +38413,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwCompanyTaxNexus"
+    SELECT * FROM __mj_bizappsaccounting."vwCompanyTaxNexus"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCompanyTaxNexus" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCompanyTaxNexus" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCompanyTaxNexus" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCompanyTaxNexus" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Company Tax Nexus */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCompanyTaxNexus" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCompanyTaxNexus" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCompanyTaxNexus" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCompanyTaxNexus" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Company Tax Nexus */
 -- ============================================================
@@ -38440,14 +38440,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateCompanyTaxNexus'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateCompanyTaxNexus"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateCompanyTaxNexus"(
     p_id UUID,
     p_companyid UUID DEFAULT NULL,
     p_taxjurisdictionid UUID DEFAULT NULL,
@@ -38462,11 +38462,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateCompanyTaxNexus"(
     p_status varchar(10) DEFAULT NULL,
     p_comments_clear boolean DEFAULT false,
     p_comments TEXT DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwCompanyTaxNexus" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwCompanyTaxNexus" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."CompanyTaxNexus"
+    UPDATE __mj_bizappsaccounting."CompanyTaxNexus"
     SET
         "CompanyID" = COALESCE(p_companyid, "CompanyID"),
         "TaxJurisdictionID" = COALESCE(p_taxjurisdictionid, "TaxJurisdictionID"),
@@ -38489,18 +38489,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwCompanyTaxNexus"
+    SELECT * FROM __mj_bizappsaccounting."vwCompanyTaxNexus"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCompanyTaxNexus" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCompanyTaxNexus" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCompanyTaxNexus" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCompanyTaxNexus" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the CompanyTaxNexus table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_company_tax_nexus"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_company_tax_nexus"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -38508,16 +38508,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_company_tax_nexus" ON "__mj_BizAppsAccounting"."CompanyTaxNexus";
+DROP TRIGGER IF EXISTS "trg_update_company_tax_nexus" ON __mj_bizappsaccounting."CompanyTaxNexus";
 
 CREATE TRIGGER "trg_update_company_tax_nexus"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."CompanyTaxNexus"
+BEFORE UPDATE ON __mj_bizappsaccounting."CompanyTaxNexus"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_company_tax_nexus"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_company_tax_nexus"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Company Tax Nexus */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCompanyTaxNexus" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCompanyTaxNexus" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCompanyTaxNexus" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCompanyTaxNexus" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Company Tax Nexus */
 -- ============================================================
@@ -38535,14 +38535,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteCompanyTaxNexus'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteCompanyTaxNexus"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteCompanyTaxNexus"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -38550,7 +38550,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."CompanyTaxNexus"
+    DELETE FROM __mj_bizappsaccounting."CompanyTaxNexus"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -38562,12 +38562,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCompanyTaxNexus" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCompanyTaxNexus" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCompanyTaxNexus" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCompanyTaxNexus" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Company Tax Nexus */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCompanyTaxNexus" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCompanyTaxNexus" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCompanyTaxNexus" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCompanyTaxNexus" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for Currency */
 -- ============================================================
@@ -38591,12 +38591,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCompanyT
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwCurrencies"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwCurrencies"
 AS
 SELECT
     c.*
 FROM
-    "__mj_BizAppsAccounting"."Currency" AS c
+    __mj_bizappsaccounting."Currency" AS c
 $vsql$;
   rec RECORD;
 BEGIN
@@ -38639,7 +38639,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwCurrencies'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -38740,7 +38740,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwCurrencies'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -38750,7 +38750,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwCurrencies" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwCurrencies" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -38798,9 +38798,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencies" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencies" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencies" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwCurrencies" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwCurrencies" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwCurrencies" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Currencies */
 -- ============================================================
@@ -38808,9 +38808,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencies" TO "cdp_Integration";
 -- Item: Permissions for vwCurrencies
 -- Generated at: 2026-12-09T18:03:43.000Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencies" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencies" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencies" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwCurrencies" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwCurrencies" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwCurrencies" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Currencies */
 -- ============================================================
@@ -38828,14 +38828,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateCurrency'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateCurrency"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateCurrency"(
     p_id UUID DEFAULT NULL,
     p_code char(3) DEFAULT NULL,
     p_name varchar(80) DEFAULT NULL,
@@ -38843,12 +38843,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateCurrency"(
     p_symbol varchar(10) DEFAULT NULL,
     p_decimalplaces smallint DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwCurrencies" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwCurrencies" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."Currency"
+    INSERT INTO __mj_bizappsaccounting."Currency"
         (
             "ID",
             "Code",
@@ -38869,16 +38869,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwCurrencies"
+    SELECT * FROM __mj_bizappsaccounting."vwCurrencies"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrency" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrency" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCurrency" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCurrency" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Currencies */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrency" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrency" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCurrency" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCurrency" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Currencies */
 -- ============================================================
@@ -38896,14 +38896,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateCurrency'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrency"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateCurrency"(
     p_id UUID,
     p_code char(3) DEFAULT NULL,
     p_name varchar(80) DEFAULT NULL,
@@ -38911,11 +38911,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrency"(
     p_symbol varchar(10) DEFAULT NULL,
     p_decimalplaces smallint DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwCurrencies" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwCurrencies" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."Currency"
+    UPDATE __mj_bizappsaccounting."Currency"
     SET
         "Code" = COALESCE(p_code, "Code"),
         "Name" = COALESCE(p_name, "Name"),
@@ -38934,18 +38934,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwCurrencies"
+    SELECT * FROM __mj_bizappsaccounting."vwCurrencies"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrency" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrency" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCurrency" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCurrency" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the Currency table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_currency"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_currency"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -38953,16 +38953,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_currency" ON "__mj_BizAppsAccounting"."Currency";
+DROP TRIGGER IF EXISTS "trg_update_currency" ON __mj_bizappsaccounting."Currency";
 
 CREATE TRIGGER "trg_update_currency"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."Currency"
+BEFORE UPDATE ON __mj_bizappsaccounting."Currency"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_currency"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_currency"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Currencies */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrency" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrency" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCurrency" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCurrency" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Currencies */
 -- ============================================================
@@ -38980,14 +38980,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteCurrency'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrency"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteCurrency"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -38995,7 +38995,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."Currency"
+    DELETE FROM __mj_bizappsaccounting."Currency"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -39007,12 +39007,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrency" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrency" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCurrency" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCurrency" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Currencies */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrency" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrency" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCurrency" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCurrency" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for CurrencySpotRate */
 -- ============================================================
@@ -39021,10 +39021,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrency
 -- Generated at: 2026-12-09T18:03:43.003Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_currency_spot_rate_from_currency_code"
-    ON "__mj_BizAppsAccounting"."CurrencySpotRate" ("FromCurrencyCode");
+    ON __mj_bizappsaccounting."CurrencySpotRate" ("FromCurrencyCode");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_currency_spot_rate_to_currency_code"
-    ON "__mj_BizAppsAccounting"."CurrencySpotRate" ("ToCurrencyCode");
+    ON __mj_bizappsaccounting."CurrencySpotRate" ("ToCurrencyCode");
 
 /* SQL text to update entity field related entity name field map for entity field ID 38e437dd-d602-4838-8805-e4f152cdc658 */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => '38e437dd-d602-4838-8805-e4f152cdc658', p_RelatedEntityNameFieldMap => 'FromCurrencyCode_Virtual');
@@ -39047,20 +39047,20 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwCurrencySpotRates"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwCurrencySpotRates"
 AS
 SELECT
     c.*,
     mjBizAppsAccountingCurrency_FromCurrencyCode."Name" AS "FromCurrencyCode_Virtual",
     mjBizAppsAccountingCurrency_ToCurrencyCode."Name" AS "ToCurrencyCode_Virtual"
 FROM
-    "__mj_BizAppsAccounting"."CurrencySpotRate" AS c
+    __mj_bizappsaccounting."CurrencySpotRate" AS c
 INNER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS mjBizAppsAccountingCurrency_FromCurrencyCode
+    __mj_bizappsaccounting."Currency" AS mjBizAppsAccountingCurrency_FromCurrencyCode
   ON
     "c"."FromCurrencyCode" = mjBizAppsAccountingCurrency_FromCurrencyCode."Code"
 INNER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS mjBizAppsAccountingCurrency_ToCurrencyCode
+    __mj_bizappsaccounting."Currency" AS mjBizAppsAccountingCurrency_ToCurrencyCode
   ON
     "c"."ToCurrencyCode" = mjBizAppsAccountingCurrency_ToCurrencyCode."Code"
 $vsql$;
@@ -39105,7 +39105,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwCurrencySpotRates'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -39206,7 +39206,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwCurrencySpotRates'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -39216,7 +39216,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwCurrencySpotRates" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwCurrencySpotRates" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -39264,9 +39264,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencySpotRates" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencySpotRates" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencySpotRates" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwCurrencySpotRates" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwCurrencySpotRates" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwCurrencySpotRates" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Currency Spot Rates */
 -- ============================================================
@@ -39274,9 +39274,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencySpotRates" TO "cdp_Integrati
 -- Item: Permissions for vwCurrencySpotRates
 -- Generated at: 2026-12-09T18:03:43.004Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencySpotRates" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencySpotRates" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwCurrencySpotRates" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwCurrencySpotRates" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwCurrencySpotRates" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwCurrencySpotRates" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Currency Spot Rates */
 -- ============================================================
@@ -39294,14 +39294,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateCurrencySpotRate'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateCurrencySpotRate"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateCurrencySpotRate"(
     p_id UUID DEFAULT NULL,
     p_fromcurrencycode char(3) DEFAULT NULL,
     p_tocurrencycode char(3) DEFAULT NULL,
@@ -39309,12 +39309,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateCurrencySpotRate"(
     p_rate decimal(18, 8) DEFAULT NULL,
     p_source varchar(50) DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwCurrencySpotRates" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwCurrencySpotRates" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."CurrencySpotRate"
+    INSERT INTO __mj_bizappsaccounting."CurrencySpotRate"
         (
             "ID",
             "FromCurrencyCode",
@@ -39337,16 +39337,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwCurrencySpotRates"
+    SELECT * FROM __mj_bizappsaccounting."vwCurrencySpotRates"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrencySpotRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrencySpotRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCurrencySpotRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCurrencySpotRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Currency Spot Rates */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrencySpotRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateCurrencySpotRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCurrencySpotRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateCurrencySpotRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Currency Spot Rates */
 -- ============================================================
@@ -39364,14 +39364,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateCurrencySpotRate'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrencySpotRate"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateCurrencySpotRate"(
     p_id UUID,
     p_fromcurrencycode char(3) DEFAULT NULL,
     p_tocurrencycode char(3) DEFAULT NULL,
@@ -39379,11 +39379,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrencySpotRate"(
     p_rate decimal(18, 8) DEFAULT NULL,
     p_source varchar(50) DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwCurrencySpotRates" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwCurrencySpotRates" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."CurrencySpotRate"
+    UPDATE __mj_bizappsaccounting."CurrencySpotRate"
     SET
         "FromCurrencyCode" = COALESCE(p_fromcurrencycode, "FromCurrencyCode"),
         "ToCurrencyCode" = COALESCE(p_tocurrencycode, "ToCurrencyCode"),
@@ -39403,18 +39403,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwCurrencySpotRates"
+    SELECT * FROM __mj_bizappsaccounting."vwCurrencySpotRates"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrencySpotRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrencySpotRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCurrencySpotRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCurrencySpotRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the CurrencySpotRate table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_currency_spot_rate"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_currency_spot_rate"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -39422,16 +39422,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_currency_spot_rate" ON "__mj_BizAppsAccounting"."CurrencySpotRate";
+DROP TRIGGER IF EXISTS "trg_update_currency_spot_rate" ON __mj_bizappsaccounting."CurrencySpotRate";
 
 CREATE TRIGGER "trg_update_currency_spot_rate"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."CurrencySpotRate"
+BEFORE UPDATE ON __mj_bizappsaccounting."CurrencySpotRate"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_currency_spot_rate"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_currency_spot_rate"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Currency Spot Rates */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrencySpotRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateCurrencySpotRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCurrencySpotRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateCurrencySpotRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Currency Spot Rates */
 -- ============================================================
@@ -39449,14 +39449,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteCurrencySpotRate'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrencySpotRate"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteCurrencySpotRate"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -39464,7 +39464,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."CurrencySpotRate"
+    DELETE FROM __mj_bizappsaccounting."CurrencySpotRate"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -39476,12 +39476,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrencySpotRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrencySpotRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCurrencySpotRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCurrencySpotRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Currency Spot Rates */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrencySpotRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrencySpotRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCurrencySpotRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteCurrencySpotRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for DimensionValue */
 -- ============================================================
@@ -39490,10 +39490,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteCurrency
 -- Generated at: 2026-12-09T18:03:43.008Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_dimension_value_dimension_id"
-    ON "__mj_BizAppsAccounting"."DimensionValue" ("DimensionID");
+    ON __mj_bizappsaccounting."DimensionValue" ("DimensionID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_dimension_value_parent_dimension_value_id"
-    ON "__mj_BizAppsAccounting"."DimensionValue" ("ParentDimensionValueID");
+    ON __mj_bizappsaccounting."DimensionValue" ("ParentDimensionValueID");
 
 /* SQL text to update entity field related entity name field map for entity field ID 7b4365d2-85e1-416c-b0d2-5dd222deba33 */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => '7b4365d2-85e1-416c-b0d2-5dd222deba33', p_RelatedEntityNameFieldMap => 'Dimension');
@@ -39508,7 +39508,7 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 ----- HIERARCHY METADATA FUNCTION FOR: DimensionValue.ParentDimensionValueID
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_dimension_value_id_get_hierarchy_meta"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_dimension_value_parent_dimension_value_id_get_hierarchy_meta"(
     p_record_id UUID,
     p_parent_id UUID
 ) RETURNS TABLE (
@@ -39525,7 +39525,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_d
             0 AS depth,
             '/' || "ID"::TEXT || '/' AS path
         FROM
-            "__mj_BizAppsAccounting"."DimensionValue"
+            __mj_bizappsaccounting."DimensionValue"
         WHERE
             "ID" = p_record_id
 
@@ -39537,7 +39537,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_d
             c.depth + 1 AS depth,
             '/' || p."ID"::TEXT || c.path AS path
         FROM
-            "__mj_BizAppsAccounting"."DimensionValue" p
+            __mj_bizappsaccounting."DimensionValue" p
         INNER JOIN
             cte_ancestors c ON p."ID" = c."ParentDimensionValueID"
         WHERE
@@ -39547,8 +39547,8 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_d
         a."ID" AS "RootID",
         (SELECT MAX(depth) FROM cte_ancestors)::INTEGER AS "Depth",
         (SELECT path FROM cte_ancestors ORDER BY depth DESC LIMIT 1)::TEXT AS "Path",
-        (NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."DimensionValue" WHERE "ParentDimensionValueID" = p_record_id))::BOOLEAN AS "IsLeaf",
-        (SELECT COUNT(1)::INTEGER FROM "__mj_BizAppsAccounting"."DimensionValue" WHERE "ParentDimensionValueID" = p_record_id) AS "ChildCount"
+        (NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."DimensionValue" WHERE "ParentDimensionValueID" = p_record_id))::BOOLEAN AS "IsLeaf",
+        (SELECT COUNT(1)::INTEGER FROM __mj_bizappsaccounting."DimensionValue" WHERE "ParentDimensionValueID" = p_record_id) AS "ChildCount"
     FROM
         cte_ancestors a
     WHERE
@@ -39568,7 +39568,7 @@ $$ LANGUAGE sql STABLE;
 ------------------------------------------------------------
 ----- DESCENDANTS FUNCTION FOR: DimensionValue.ParentDimensionValueID
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_dimension_value_id_get_descendants"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_dimension_value_parent_dimension_value_id_get_descendants"(
     p_root_id UUID,
     p_max_depth INTEGER DEFAULT NULL
 ) RETURNS TABLE (
@@ -39585,7 +39585,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_d
             0 AS relative_depth,
             '/' || "ID"::TEXT || '/' AS path
         FROM
-            "__mj_BizAppsAccounting"."DimensionValue"
+            __mj_bizappsaccounting."DimensionValue"
         WHERE
             "ID" = p_root_id
 
@@ -39597,7 +39597,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_d
             p.relative_depth + 1 AS relative_depth,
             p.path || c."ID"::TEXT || '/' AS path
         FROM
-            "__mj_BizAppsAccounting"."DimensionValue" c
+            __mj_bizappsaccounting."DimensionValue" c
         INNER JOIN
             cte_descendants p ON c."ParentDimensionValueID" = p."ID"
         WHERE
@@ -39608,8 +39608,8 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_d
         d."ID" AS "ID",
         d.relative_depth AS "Depth",
         d.path AS "Path",
-        (NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."DimensionValue" WHERE "ParentDimensionValueID" = d."ID"))::BOOLEAN AS "IsLeaf",
-        (SELECT COUNT(1)::INTEGER FROM "__mj_BizAppsAccounting"."DimensionValue" WHERE "ParentDimensionValueID" = d."ID") AS "ChildCount"
+        (NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."DimensionValue" WHERE "ParentDimensionValueID" = d."ID"))::BOOLEAN AS "IsLeaf",
+        (SELECT COUNT(1)::INTEGER FROM __mj_bizappsaccounting."DimensionValue" WHERE "ParentDimensionValueID" = d."ID") AS "ChildCount"
     FROM
         cte_descendants d;
 $$ LANGUAGE sql STABLE;
@@ -39624,7 +39624,7 @@ $$ LANGUAGE sql STABLE;
 ------------------------------------------------------------
 ----- ANCESTORS FUNCTION FOR: DimensionValue.ParentDimensionValueID
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_dimension_value_id_get_ancestors"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_dimension_value_parent_dimension_value_id_get_ancestors"(
     p_record_id UUID
 ) RETURNS TABLE (
     "ID" UUID,
@@ -39638,7 +39638,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_d
             0 AS level_up,
             '/' || "ID"::TEXT || '/' AS path
         FROM
-            "__mj_BizAppsAccounting"."DimensionValue"
+            __mj_bizappsaccounting."DimensionValue"
         WHERE
             "ID" = p_record_id
 
@@ -39650,7 +39650,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_d
             c.level_up + 1 AS level_up,
             '/' || p."ID"::TEXT || c.path AS path
         FROM
-            "__mj_BizAppsAccounting"."DimensionValue" p
+            __mj_bizappsaccounting."DimensionValue" p
         INNER JOIN
             cte_ancestors c ON p."ID" = c."ParentDimensionValueID"
         WHERE
@@ -39674,7 +39674,7 @@ $$ LANGUAGE sql STABLE;
 ------------------------------------------------------------
 ----- ROOT ID FUNCTION FOR: DimensionValue.ParentDimensionValueID
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_dimension_value_id_get_root_id"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_dimension_value_parent_dimension_value_id_get_root_id"(
     p_record_id UUID,
     p_parent_id UUID
 ) RETURNS UUID AS $$
@@ -39686,7 +39686,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_d
             "ID" AS root_parent_id,
             0 AS depth
         FROM
-            "__mj_BizAppsAccounting"."DimensionValue"
+            __mj_bizappsaccounting."DimensionValue"
         WHERE
             "ID" = COALESCE(p_parent_id, p_record_id)
 
@@ -39699,7 +39699,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_dimension_value_parent_d
             c."ID" AS root_parent_id,
             p.depth + 1 AS depth
         FROM
-            "__mj_BizAppsAccounting"."DimensionValue" c
+            __mj_bizappsaccounting."DimensionValue" c
         INNER JOIN
             cte_root_parent p ON c."ID" = p."ParentDimensionValueID"
         WHERE
@@ -39727,7 +39727,7 @@ $$ LANGUAGE sql STABLE;
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwDimensionValues"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwDimensionValues"
 AS
 SELECT
     d.*,
@@ -39739,17 +39739,17 @@ SELECT
     hier_ParentDimensionValueID."IsLeaf" AS "ParentDimensionValueIDIsLeaf",
     hier_ParentDimensionValueID."ChildCount" AS "ParentDimensionValueIDChildCount"
 FROM
-    "__mj_BizAppsAccounting"."DimensionValue" AS d
+    __mj_bizappsaccounting."DimensionValue" AS d
 INNER JOIN
-    "__mj_BizAppsAccounting"."Dimension" AS mjBizAppsAccountingDimension_DimensionID
+    __mj_bizappsaccounting."Dimension" AS mjBizAppsAccountingDimension_DimensionID
   ON
     "d"."DimensionID" = mjBizAppsAccountingDimension_DimensionID."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."DimensionValue" AS mjBizAppsAccountingDimensionValue_ParentDimensionValueID
+    __mj_bizappsaccounting."DimensionValue" AS mjBizAppsAccountingDimensionValue_ParentDimensionValueID
   ON
     "d"."ParentDimensionValueID" = mjBizAppsAccountingDimensionValue_ParentDimensionValueID."ID"
 
-LEFT JOIN LATERAL "__mj_BizAppsAccounting"."fn_dimension_value_parent_dimension_value_id_get_hierarchy_meta"(d."ID", d."ParentDimensionValueID") AS hier_ParentDimensionValueID ON true
+LEFT JOIN LATERAL __mj_bizappsaccounting."fn_dimension_value_parent_dimension_value_id_get_hierarchy_meta"(d."ID", d."ParentDimensionValueID") AS hier_ParentDimensionValueID ON true
 $vsql$;
   rec RECORD;
 BEGIN
@@ -39792,7 +39792,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwDimensionValues'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -39893,7 +39893,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwDimensionValues'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -39903,7 +39903,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwDimensionValues" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwDimensionValues" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -39951,9 +39951,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensionValues" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensionValues" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensionValues" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwDimensionValues" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwDimensionValues" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwDimensionValues" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Dimension Values */
 -- ============================================================
@@ -39961,9 +39961,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensionValues" TO "cdp_Integration
 -- Item: Permissions for vwDimensionValues
 -- Generated at: 2026-12-09T18:03:43.009Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensionValues" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensionValues" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensionValues" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwDimensionValues" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwDimensionValues" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwDimensionValues" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Dimension Values */
 -- ============================================================
@@ -39981,14 +39981,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateDimensionValue'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateDimensionValue"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateDimensionValue"(
     p_id UUID DEFAULT NULL,
     p_dimensionid UUID DEFAULT NULL,
     p_code varchar(80) DEFAULT NULL,
@@ -40000,12 +40000,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateDimensionValue"(
     p_effectiveto_clear boolean DEFAULT false,
     p_effectiveto date DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwDimensionValues" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwDimensionValues" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."DimensionValue"
+    INSERT INTO __mj_bizappsaccounting."DimensionValue"
         (
             "ID",
             "DimensionID",
@@ -40030,16 +40030,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwDimensionValues"
+    SELECT * FROM __mj_bizappsaccounting."vwDimensionValues"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimensionValue" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimensionValue" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateDimensionValue" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateDimensionValue" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Dimension Values */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimensionValue" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimensionValue" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateDimensionValue" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateDimensionValue" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Dimension Values */
 -- ============================================================
@@ -40057,14 +40057,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateDimensionValue'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateDimensionValue"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateDimensionValue"(
     p_id UUID,
     p_dimensionid UUID DEFAULT NULL,
     p_code varchar(80) DEFAULT NULL,
@@ -40076,11 +40076,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateDimensionValue"(
     p_effectiveto_clear boolean DEFAULT false,
     p_effectiveto date DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwDimensionValues" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwDimensionValues" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."DimensionValue"
+    UPDATE __mj_bizappsaccounting."DimensionValue"
     SET
         "DimensionID" = COALESCE(p_dimensionid, "DimensionID"),
         "Code" = COALESCE(p_code, "Code"),
@@ -40101,18 +40101,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwDimensionValues"
+    SELECT * FROM __mj_bizappsaccounting."vwDimensionValues"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimensionValue" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimensionValue" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateDimensionValue" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateDimensionValue" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the DimensionValue table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_dimension_value"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_dimension_value"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -40120,16 +40120,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_dimension_value" ON "__mj_BizAppsAccounting"."DimensionValue";
+DROP TRIGGER IF EXISTS "trg_update_dimension_value" ON __mj_bizappsaccounting."DimensionValue";
 
 CREATE TRIGGER "trg_update_dimension_value"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."DimensionValue"
+BEFORE UPDATE ON __mj_bizappsaccounting."DimensionValue"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_dimension_value"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_dimension_value"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Dimension Values */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimensionValue" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimensionValue" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateDimensionValue" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateDimensionValue" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Dimension Values */
 -- ============================================================
@@ -40147,14 +40147,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteDimensionValue'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteDimensionValue"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteDimensionValue"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -40162,7 +40162,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."DimensionValue"
+    DELETE FROM __mj_bizappsaccounting."DimensionValue"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -40174,12 +40174,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimensionValue" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimensionValue" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteDimensionValue" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteDimensionValue" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Dimension Values */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimensionValue" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimensionValue" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteDimensionValue" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteDimensionValue" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for Dimension */
 -- ============================================================
@@ -40203,12 +40203,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimensio
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwDimensions"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwDimensions"
 AS
 SELECT
     d.*
 FROM
-    "__mj_BizAppsAccounting"."Dimension" AS d
+    __mj_bizappsaccounting."Dimension" AS d
 $vsql$;
   rec RECORD;
 BEGIN
@@ -40251,7 +40251,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwDimensions'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -40352,7 +40352,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwDimensions'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -40362,7 +40362,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwDimensions" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwDimensions" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -40410,9 +40410,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensions" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensions" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensions" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwDimensions" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwDimensions" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwDimensions" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Dimensions */
 -- ============================================================
@@ -40420,9 +40420,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensions" TO "cdp_Integration";
 -- Item: Permissions for vwDimensions
 -- Generated at: 2026-12-09T18:03:43.013Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensions" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensions" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwDimensions" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwDimensions" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwDimensions" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwDimensions" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Dimensions */
 -- ============================================================
@@ -40440,14 +40440,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateDimension'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateDimension"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateDimension"(
     p_id UUID DEFAULT NULL,
     p_code varchar(40) DEFAULT NULL,
     p_name varchar(100) DEFAULT NULL,
@@ -40455,12 +40455,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateDimension"(
     p_description TEXT DEFAULT NULL,
     p_displayorder int DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwDimensions" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwDimensions" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."Dimension"
+    INSERT INTO __mj_bizappsaccounting."Dimension"
         (
             "ID",
             "Code",
@@ -40481,16 +40481,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwDimensions"
+    SELECT * FROM __mj_bizappsaccounting."vwDimensions"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Dimensions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Dimensions */
 -- ============================================================
@@ -40508,14 +40508,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateDimension'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateDimension"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateDimension"(
     p_id UUID,
     p_code varchar(40) DEFAULT NULL,
     p_name varchar(100) DEFAULT NULL,
@@ -40523,11 +40523,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateDimension"(
     p_description TEXT DEFAULT NULL,
     p_displayorder int DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwDimensions" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwDimensions" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."Dimension"
+    UPDATE __mj_bizappsaccounting."Dimension"
     SET
         "Code" = COALESCE(p_code, "Code"),
         "Name" = COALESCE(p_name, "Name"),
@@ -40546,18 +40546,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwDimensions"
+    SELECT * FROM __mj_bizappsaccounting."vwDimensions"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the Dimension table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_dimension"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_dimension"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -40565,16 +40565,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_dimension" ON "__mj_BizAppsAccounting"."Dimension";
+DROP TRIGGER IF EXISTS "trg_update_dimension" ON __mj_bizappsaccounting."Dimension";
 
 CREATE TRIGGER "trg_update_dimension"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."Dimension"
+BEFORE UPDATE ON __mj_bizappsaccounting."Dimension"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_dimension"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_dimension"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Dimensions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Dimensions */
 -- ============================================================
@@ -40592,14 +40592,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteDimension'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteDimension"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteDimension"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -40607,7 +40607,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."Dimension"
+    DELETE FROM __mj_bizappsaccounting."Dimension"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -40619,12 +40619,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Dimensions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for GLAccountLinkDimension */
 -- ============================================================
@@ -40633,10 +40633,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteDimensio
 -- Generated at: 2026-12-09T18:03:43.016Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_gl_account_link_dimension_gl_account_link_id"
-    ON "__mj_BizAppsAccounting"."GLAccountLinkDimension" ("GLAccountLinkID");
+    ON __mj_bizappsaccounting."GLAccountLinkDimension" ("GLAccountLinkID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_gl_account_link_dimension_dimension_id"
-    ON "__mj_BizAppsAccounting"."GLAccountLinkDimension" ("DimensionID");
+    ON __mj_bizappsaccounting."GLAccountLinkDimension" ("DimensionID");
 
 /* SQL text to update entity field related entity name field map for entity field ID 9d4183c2-2a0a-4293-81d6-e5a06d688cd2 */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => '9d4183c2-2a0a-4293-81d6-e5a06d688cd2', p_RelatedEntityNameFieldMap => 'Dimension');
@@ -40656,15 +40656,15 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwGLAccountLinkDimensions"
 AS
 SELECT
     g.*,
     mjBizAppsAccountingDimension_DimensionID."Name" AS "Dimension"
 FROM
-    "__mj_BizAppsAccounting"."GLAccountLinkDimension" AS g
+    __mj_bizappsaccounting."GLAccountLinkDimension" AS g
 INNER JOIN
-    "__mj_BizAppsAccounting"."Dimension" AS mjBizAppsAccountingDimension_DimensionID
+    __mj_bizappsaccounting."Dimension" AS mjBizAppsAccountingDimension_DimensionID
   ON
     "g"."DimensionID" = mjBizAppsAccountingDimension_DimensionID."ID"
 $vsql$;
@@ -40709,7 +40709,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwGLAccountLinkDimensions'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -40810,7 +40810,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwGLAccountLinkDimensions'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -40820,7 +40820,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwGLAccountLinkDimensions" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -40868,9 +40868,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinkDimensions" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinkDimensions" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinkDimensions" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: GL Account Link Dimensions */
 -- ============================================================
@@ -40878,9 +40878,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions" TO "cdp_Int
 -- Item: Permissions for vwGLAccountLinkDimensions
 -- Generated at: 2026-12-09T18:03:43.017Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinkDimensions" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinkDimensions" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinkDimensions" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: GL Account Link Dimensions */
 -- ============================================================
@@ -40898,24 +40898,24 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateGLAccountLinkDimension'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLinkDimension"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateGLAccountLinkDimension"(
     p_id UUID DEFAULT NULL,
     p_glaccountlinkid UUID DEFAULT NULL,
     p_dimensionid UUID DEFAULT NULL,
     p_sequence int DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwGLAccountLinkDimensions" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."GLAccountLinkDimension"
+    INSERT INTO __mj_bizappsaccounting."GLAccountLinkDimension"
         (
             "ID",
             "GLAccountLinkID",
@@ -40932,16 +40932,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions"
+    SELECT * FROM __mj_bizappsaccounting."vwGLAccountLinkDimensions"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLinkDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLinkDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountLinkDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountLinkDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: GL Account Link Dimensions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLinkDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLinkDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountLinkDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountLinkDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: GL Account Link Dimensions */
 -- ============================================================
@@ -40959,23 +40959,23 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateGLAccountLinkDimension'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLinkDimension"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLinkDimension"(
     p_id UUID,
     p_glaccountlinkid UUID DEFAULT NULL,
     p_dimensionid UUID DEFAULT NULL,
     p_sequence int DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwGLAccountLinkDimensions" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."GLAccountLinkDimension"
+    UPDATE __mj_bizappsaccounting."GLAccountLinkDimension"
     SET
         "GLAccountLinkID" = COALESCE(p_glaccountlinkid, "GLAccountLinkID"),
         "DimensionID" = COALESCE(p_dimensionid, "DimensionID"),
@@ -40992,18 +40992,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccountLinkDimensions"
+    SELECT * FROM __mj_bizappsaccounting."vwGLAccountLinkDimensions"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLinkDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLinkDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLinkDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLinkDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the GLAccountLinkDimension table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_gl_account_link_dimension"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_gl_account_link_dimension"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -41011,16 +41011,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_gl_account_link_dimension" ON "__mj_BizAppsAccounting"."GLAccountLinkDimension";
+DROP TRIGGER IF EXISTS "trg_update_gl_account_link_dimension" ON __mj_bizappsaccounting."GLAccountLinkDimension";
 
 CREATE TRIGGER "trg_update_gl_account_link_dimension"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."GLAccountLinkDimension"
+BEFORE UPDATE ON __mj_bizappsaccounting."GLAccountLinkDimension"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_gl_account_link_dimension"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_gl_account_link_dimension"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: GL Account Link Dimensions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLinkDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLinkDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLinkDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLinkDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: GL Account Link Dimensions */
 -- ============================================================
@@ -41038,14 +41038,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteGLAccountLinkDimension'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLinkDimension"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLinkDimension"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -41053,7 +41053,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."GLAccountLinkDimension"
+    DELETE FROM __mj_bizappsaccounting."GLAccountLinkDimension"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -41065,12 +41065,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLinkDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLinkDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLinkDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLinkDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: GL Account Link Dimensions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLinkDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLinkDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLinkDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLinkDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for GLAccountLink */
 -- ============================================================
@@ -41079,13 +41079,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccoun
 -- Generated at: 2026-12-09T18:03:43.020Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_gl_account_link_gl_account_id"
-    ON "__mj_BizAppsAccounting"."GLAccountLink" ("GLAccountID");
+    ON __mj_bizappsaccounting."GLAccountLink" ("GLAccountID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_gl_account_link_gl_account_role_id"
-    ON "__mj_BizAppsAccounting"."GLAccountLink" ("GLAccountRoleID");
+    ON __mj_bizappsaccounting."GLAccountLink" ("GLAccountRoleID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_gl_account_link_entity_id"
-    ON "__mj_BizAppsAccounting"."GLAccountLink" ("EntityID");
+    ON __mj_bizappsaccounting."GLAccountLink" ("EntityID");
 
 /* SQL text to update entity field related entity name field map for entity field ID 3e558b77-2a09-44cc-aae3-29165568d839 */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => '3e558b77-2a09-44cc-aae3-29165568d839', p_RelatedEntityNameFieldMap => 'GLAccount');
@@ -41111,7 +41111,7 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwGLAccountLinks"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwGLAccountLinks"
 AS
 SELECT
     g.*,
@@ -41119,13 +41119,13 @@ SELECT
     mjBizAppsAccountingGLAccountRole_GLAccountRoleID."Name" AS "GLAccountRole",
     MJEntity_EntityID."Name" AS "Entity"
 FROM
-    "__mj_BizAppsAccounting"."GLAccountLink" AS g
+    __mj_bizappsaccounting."GLAccountLink" AS g
 INNER JOIN
-    "__mj_BizAppsAccounting"."GLAccount" AS mjBizAppsAccountingGLAccount_GLAccountID
+    __mj_bizappsaccounting."GLAccount" AS mjBizAppsAccountingGLAccount_GLAccountID
   ON
     "g"."GLAccountID" = mjBizAppsAccountingGLAccount_GLAccountID."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."GLAccountRole" AS mjBizAppsAccountingGLAccountRole_GLAccountRoleID
+    __mj_bizappsaccounting."GLAccountRole" AS mjBizAppsAccountingGLAccountRole_GLAccountRoleID
   ON
     "g"."GLAccountRoleID" = mjBizAppsAccountingGLAccountRole_GLAccountRoleID."ID"
 INNER JOIN
@@ -41174,7 +41174,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwGLAccountLinks'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -41275,7 +41275,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwGLAccountLinks'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -41285,7 +41285,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwGLAccountLinks" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwGLAccountLinks" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -41333,9 +41333,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinks" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinks" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinks" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinks" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinks" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinks" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: GL Account Links */
 -- ============================================================
@@ -41343,9 +41343,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinks" TO "cdp_Integration"
 -- Item: Permissions for vwGLAccountLinks
 -- Generated at: 2026-12-09T18:03:43.022Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinks" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinks" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountLinks" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinks" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinks" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountLinks" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: GL Account Links */
 -- ============================================================
@@ -41363,14 +41363,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateGLAccountLink'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLink"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateGLAccountLink"(
     p_id UUID DEFAULT NULL,
     p_glaccountid UUID DEFAULT NULL,
     p_glaccountroleid UUID DEFAULT NULL,
@@ -41383,12 +41383,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLink"(
     p_endedat TIMESTAMPTZ DEFAULT NULL,
     p_comments_clear boolean DEFAULT false,
     p_comments TEXT DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccountLinks" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwGLAccountLinks" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."GLAccountLink"
+    INSERT INTO __mj_bizappsaccounting."GLAccountLink"
         (
             "ID",
             "GLAccountID",
@@ -41415,16 +41415,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccountLinks"
+    SELECT * FROM __mj_bizappsaccounting."vwGLAccountLinks"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLink" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLink" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountLink" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountLink" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: GL Account Links */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLink" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountLink" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountLink" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountLink" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: GL Account Links */
 -- ============================================================
@@ -41442,14 +41442,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateGLAccountLink'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLink"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLink"(
     p_id UUID,
     p_glaccountid UUID DEFAULT NULL,
     p_glaccountroleid UUID DEFAULT NULL,
@@ -41462,11 +41462,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLink"(
     p_endedat TIMESTAMPTZ DEFAULT NULL,
     p_comments_clear boolean DEFAULT false,
     p_comments TEXT DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccountLinks" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwGLAccountLinks" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."GLAccountLink"
+    UPDATE __mj_bizappsaccounting."GLAccountLink"
     SET
         "GLAccountID" = COALESCE(p_glaccountid, "GLAccountID"),
         "GLAccountRoleID" = COALESCE(p_glaccountroleid, "GLAccountRoleID"),
@@ -41488,18 +41488,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccountLinks"
+    SELECT * FROM __mj_bizappsaccounting."vwGLAccountLinks"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLink" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLink" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLink" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLink" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the GLAccountLink table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_gl_account_link"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_gl_account_link"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -41507,16 +41507,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_gl_account_link" ON "__mj_BizAppsAccounting"."GLAccountLink";
+DROP TRIGGER IF EXISTS "trg_update_gl_account_link" ON __mj_bizappsaccounting."GLAccountLink";
 
 CREATE TRIGGER "trg_update_gl_account_link"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."GLAccountLink"
+BEFORE UPDATE ON __mj_bizappsaccounting."GLAccountLink"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_gl_account_link"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_gl_account_link"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: GL Account Links */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLink" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountLink" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLink" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountLink" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: GL Account Links */
 -- ============================================================
@@ -41534,14 +41534,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteGLAccountLink'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLink"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLink"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -41549,7 +41549,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."GLAccountLink"
+    DELETE FROM __mj_bizappsaccounting."GLAccountLink"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -41561,12 +41561,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLink" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLink" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLink" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLink" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: GL Account Links */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLink" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountLink" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLink" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountLink" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for GLAccountRole */
 -- ============================================================
@@ -41590,12 +41590,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccoun
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwGLAccountRoles"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwGLAccountRoles"
 AS
 SELECT
     g.*
 FROM
-    "__mj_BizAppsAccounting"."GLAccountRole" AS g
+    __mj_bizappsaccounting."GLAccountRole" AS g
 $vsql$;
   rec RECORD;
 BEGIN
@@ -41638,7 +41638,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwGLAccountRoles'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -41739,7 +41739,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwGLAccountRoles'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -41749,7 +41749,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwGLAccountRoles" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwGLAccountRoles" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -41797,9 +41797,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountRoles" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountRoles" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountRoles" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: GL Account Roles */
 -- ============================================================
@@ -41807,9 +41807,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_Integration"
 -- Item: Permissions for vwGLAccountRoles
 -- Generated at: 2026-12-09T18:03:43.026Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountRoles" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountRoles" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountRoles" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: GL Account Roles */
 -- ============================================================
@@ -41827,26 +41827,26 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateGLAccountRole'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountRole"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateGLAccountRole"(
     p_id UUID DEFAULT NULL,
     p_name varchar(100) DEFAULT NULL,
     p_description_clear boolean DEFAULT false,
     p_description TEXT DEFAULT NULL,
     p_status varchar(10) DEFAULT NULL,
     p_sequence int DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccountRoles" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwGLAccountRoles" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."GLAccountRole"
+    INSERT INTO __mj_bizappsaccounting."GLAccountRole"
         (
             "ID",
             "Name",
@@ -41865,16 +41865,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccountRoles"
+    SELECT * FROM __mj_bizappsaccounting."vwGLAccountRoles"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountRole" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountRole" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountRole" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountRole" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: GL Account Roles */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountRole" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountRole" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountRole" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountRole" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: GL Account Roles */
 -- ============================================================
@@ -41892,25 +41892,25 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateGLAccountRole'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountRole"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateGLAccountRole"(
     p_id UUID,
     p_name varchar(100) DEFAULT NULL,
     p_description_clear boolean DEFAULT false,
     p_description TEXT DEFAULT NULL,
     p_status varchar(10) DEFAULT NULL,
     p_sequence int DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccountRoles" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwGLAccountRoles" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."GLAccountRole"
+    UPDATE __mj_bizappsaccounting."GLAccountRole"
     SET
         "Name" = COALESCE(p_name, "Name"),
         "Description" = CASE WHEN p_description_clear = true THEN NULL ELSE COALESCE(p_description, "Description") END,
@@ -41928,18 +41928,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccountRoles"
+    SELECT * FROM __mj_bizappsaccounting."vwGLAccountRoles"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountRole" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountRole" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountRole" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountRole" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the GLAccountRole table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_gl_account_role"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_gl_account_role"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -41947,16 +41947,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_gl_account_role" ON "__mj_BizAppsAccounting"."GLAccountRole";
+DROP TRIGGER IF EXISTS "trg_update_gl_account_role" ON __mj_bizappsaccounting."GLAccountRole";
 
 CREATE TRIGGER "trg_update_gl_account_role"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."GLAccountRole"
+BEFORE UPDATE ON __mj_bizappsaccounting."GLAccountRole"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_gl_account_role"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_gl_account_role"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: GL Account Roles */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountRole" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountRole" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountRole" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountRole" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: GL Account Roles */
 -- ============================================================
@@ -41974,14 +41974,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteGLAccountRole'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountRole"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteGLAccountRole"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -41989,7 +41989,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."GLAccountRole"
+    DELETE FROM __mj_bizappsaccounting."GLAccountRole"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -42001,12 +42001,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountRole" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountRole" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountRole" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountRole" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: GL Account Roles */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountRole" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountRole" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountRole" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountRole" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for GLAccount */
 -- ============================================================
@@ -42015,13 +42015,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccoun
 -- Generated at: 2026-12-09T18:03:43.028Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_gl_account_company_id"
-    ON "__mj_BizAppsAccounting"."GLAccount" ("CompanyID");
+    ON __mj_bizappsaccounting."GLAccount" ("CompanyID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_gl_account_parent_gl_account_id"
-    ON "__mj_BizAppsAccounting"."GLAccount" ("ParentGLAccountID");
+    ON __mj_bizappsaccounting."GLAccount" ("ParentGLAccountID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_gl_account_currency_code"
-    ON "__mj_BizAppsAccounting"."GLAccount" ("CurrencyCode");
+    ON __mj_bizappsaccounting."GLAccount" ("CurrencyCode");
 
 /* SQL text to update entity field related entity name field map for entity field ID 92625ac1-6efb-4a5c-8867-d80abc042533 */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => '92625ac1-6efb-4a5c-8867-d80abc042533', p_RelatedEntityNameFieldMap => 'Company');
@@ -42039,7 +42039,7 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 ----- HIERARCHY METADATA FUNCTION FOR: GLAccount.ParentGLAccountID
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_account_id_get_hierarchy_meta"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_gl_account_parent_gl_account_id_get_hierarchy_meta"(
     p_record_id UUID,
     p_parent_id UUID
 ) RETURNS TABLE (
@@ -42056,7 +42056,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_acc
             0 AS depth,
             '/' || "ID"::TEXT || '/' AS path
         FROM
-            "__mj_BizAppsAccounting"."GLAccount"
+            __mj_bizappsaccounting."GLAccount"
         WHERE
             "ID" = p_record_id
 
@@ -42068,7 +42068,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_acc
             c.depth + 1 AS depth,
             '/' || p."ID"::TEXT || c.path AS path
         FROM
-            "__mj_BizAppsAccounting"."GLAccount" p
+            __mj_bizappsaccounting."GLAccount" p
         INNER JOIN
             cte_ancestors c ON p."ID" = c."ParentGLAccountID"
         WHERE
@@ -42078,8 +42078,8 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_acc
         a."ID" AS "RootID",
         (SELECT MAX(depth) FROM cte_ancestors)::INTEGER AS "Depth",
         (SELECT path FROM cte_ancestors ORDER BY depth DESC LIMIT 1)::TEXT AS "Path",
-        (NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = p_record_id))::BOOLEAN AS "IsLeaf",
-        (SELECT COUNT(1)::INTEGER FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = p_record_id) AS "ChildCount"
+        (NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."GLAccount" WHERE "ParentGLAccountID" = p_record_id))::BOOLEAN AS "IsLeaf",
+        (SELECT COUNT(1)::INTEGER FROM __mj_bizappsaccounting."GLAccount" WHERE "ParentGLAccountID" = p_record_id) AS "ChildCount"
     FROM
         cte_ancestors a
     WHERE
@@ -42099,7 +42099,7 @@ $$ LANGUAGE sql STABLE;
 ------------------------------------------------------------
 ----- DESCENDANTS FUNCTION FOR: GLAccount.ParentGLAccountID
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_account_id_get_descendants"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_gl_account_parent_gl_account_id_get_descendants"(
     p_root_id UUID,
     p_max_depth INTEGER DEFAULT NULL
 ) RETURNS TABLE (
@@ -42116,7 +42116,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_acc
             0 AS relative_depth,
             '/' || "ID"::TEXT || '/' AS path
         FROM
-            "__mj_BizAppsAccounting"."GLAccount"
+            __mj_bizappsaccounting."GLAccount"
         WHERE
             "ID" = p_root_id
 
@@ -42128,7 +42128,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_acc
             p.relative_depth + 1 AS relative_depth,
             p.path || c."ID"::TEXT || '/' AS path
         FROM
-            "__mj_BizAppsAccounting"."GLAccount" c
+            __mj_bizappsaccounting."GLAccount" c
         INNER JOIN
             cte_descendants p ON c."ParentGLAccountID" = p."ID"
         WHERE
@@ -42139,8 +42139,8 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_acc
         d."ID" AS "ID",
         d.relative_depth AS "Depth",
         d.path AS "Path",
-        (NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = d."ID"))::BOOLEAN AS "IsLeaf",
-        (SELECT COUNT(1)::INTEGER FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = d."ID") AS "ChildCount"
+        (NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."GLAccount" WHERE "ParentGLAccountID" = d."ID"))::BOOLEAN AS "IsLeaf",
+        (SELECT COUNT(1)::INTEGER FROM __mj_bizappsaccounting."GLAccount" WHERE "ParentGLAccountID" = d."ID") AS "ChildCount"
     FROM
         cte_descendants d;
 $$ LANGUAGE sql STABLE;
@@ -42155,7 +42155,7 @@ $$ LANGUAGE sql STABLE;
 ------------------------------------------------------------
 ----- ANCESTORS FUNCTION FOR: GLAccount.ParentGLAccountID
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_account_id_get_ancestors"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_gl_account_parent_gl_account_id_get_ancestors"(
     p_record_id UUID
 ) RETURNS TABLE (
     "ID" UUID,
@@ -42169,7 +42169,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_acc
             0 AS level_up,
             '/' || "ID"::TEXT || '/' AS path
         FROM
-            "__mj_BizAppsAccounting"."GLAccount"
+            __mj_bizappsaccounting."GLAccount"
         WHERE
             "ID" = p_record_id
 
@@ -42181,7 +42181,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_acc
             c.level_up + 1 AS level_up,
             '/' || p."ID"::TEXT || c.path AS path
         FROM
-            "__mj_BizAppsAccounting"."GLAccount" p
+            __mj_bizappsaccounting."GLAccount" p
         INNER JOIN
             cte_ancestors c ON p."ID" = c."ParentGLAccountID"
         WHERE
@@ -42205,7 +42205,7 @@ $$ LANGUAGE sql STABLE;
 ------------------------------------------------------------
 ----- ROOT ID FUNCTION FOR: GLAccount.ParentGLAccountID
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_account_id_get_root_id"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_gl_account_parent_gl_account_id_get_root_id"(
     p_record_id UUID,
     p_parent_id UUID
 ) RETURNS UUID AS $$
@@ -42217,7 +42217,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_acc
             "ID" AS root_parent_id,
             0 AS depth
         FROM
-            "__mj_BizAppsAccounting"."GLAccount"
+            __mj_bizappsaccounting."GLAccount"
         WHERE
             "ID" = COALESCE(p_parent_id, p_record_id)
 
@@ -42230,7 +42230,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_acc
             c."ID" AS root_parent_id,
             p.depth + 1 AS depth
         FROM
-            "__mj_BizAppsAccounting"."GLAccount" c
+            __mj_bizappsaccounting."GLAccount" c
         INNER JOIN
             cte_root_parent p ON c."ID" = p."ParentGLAccountID"
         WHERE
@@ -42258,7 +42258,7 @@ $$ LANGUAGE sql STABLE;
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwGLAccounts"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwGLAccounts"
 AS
 SELECT
     g.*,
@@ -42271,21 +42271,21 @@ SELECT
     hier_ParentGLAccountID."IsLeaf" AS "ParentGLAccountIDIsLeaf",
     hier_ParentGLAccountID."ChildCount" AS "ParentGLAccountIDChildCount"
 FROM
-    "__mj_BizAppsAccounting"."GLAccount" AS g
+    __mj_bizappsaccounting."GLAccount" AS g
 INNER JOIN
     ${mjSchema}."Company" AS MJCompany_CompanyID
   ON
     "g"."CompanyID" = MJCompany_CompanyID."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."GLAccount" AS mjBizAppsAccountingGLAccount_ParentGLAccountID
+    __mj_bizappsaccounting."GLAccount" AS mjBizAppsAccountingGLAccount_ParentGLAccountID
   ON
     "g"."ParentGLAccountID" = mjBizAppsAccountingGLAccount_ParentGLAccountID."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS mjBizAppsAccountingCurrency_CurrencyCode
+    __mj_bizappsaccounting."Currency" AS mjBizAppsAccountingCurrency_CurrencyCode
   ON
     "g"."CurrencyCode" = mjBizAppsAccountingCurrency_CurrencyCode."Code"
 
-LEFT JOIN LATERAL "__mj_BizAppsAccounting"."fn_gl_account_parent_gl_account_id_get_hierarchy_meta"(g."ID", g."ParentGLAccountID") AS hier_ParentGLAccountID ON true
+LEFT JOIN LATERAL __mj_bizappsaccounting."fn_gl_account_parent_gl_account_id_get_hierarchy_meta"(g."ID", g."ParentGLAccountID") AS hier_ParentGLAccountID ON true
 $vsql$;
   rec RECORD;
 BEGIN
@@ -42328,7 +42328,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwGLAccounts'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -42429,7 +42429,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwGLAccounts'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -42439,7 +42439,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwGLAccounts" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwGLAccounts" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -42487,9 +42487,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccounts" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccounts" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccounts" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: GL Accounts */
 -- ============================================================
@@ -42497,9 +42497,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_Integration";
 -- Item: Permissions for vwGLAccounts
 -- Generated at: 2026-12-09T18:03:43.030Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccounts" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccounts" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwGLAccounts" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: GL Accounts */
 -- ============================================================
@@ -42517,14 +42517,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateGLAccount'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateGLAccount"(
     p_id UUID DEFAULT NULL,
     p_companyid UUID DEFAULT NULL,
     p_code varchar(40) DEFAULT NULL,
@@ -42542,12 +42542,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount"(
     p_issystemseeded BOOLEAN DEFAULT NULL,
     p_description_clear boolean DEFAULT false,
     p_description TEXT DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccounts" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwGLAccounts" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."GLAccount"
+    INSERT INTO __mj_bizappsaccounting."GLAccount"
         (
             "ID",
             "CompanyID",
@@ -42580,16 +42580,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccounts"
+    SELECT * FROM __mj_bizappsaccounting."vwGLAccounts"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccount" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccount" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: GL Accounts */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccount" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccount" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: GL Accounts */
 -- ============================================================
@@ -42607,14 +42607,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateGLAccount'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateGLAccount"(
     p_id UUID,
     p_companyid UUID DEFAULT NULL,
     p_code varchar(40) DEFAULT NULL,
@@ -42632,11 +42632,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount"(
     p_issystemseeded BOOLEAN DEFAULT NULL,
     p_description_clear boolean DEFAULT false,
     p_description TEXT DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccounts" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwGLAccounts" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."GLAccount"
+    UPDATE __mj_bizappsaccounting."GLAccount"
     SET
         "CompanyID" = COALESCE(p_companyid, "CompanyID"),
         "Code" = COALESCE(p_code, "Code"),
@@ -42661,18 +42661,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccounts"
+    SELECT * FROM __mj_bizappsaccounting."vwGLAccounts"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccount" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccount" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the GLAccount table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_gl_account"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_gl_account"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -42680,16 +42680,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_gl_account" ON "__mj_BizAppsAccounting"."GLAccount";
+DROP TRIGGER IF EXISTS "trg_update_gl_account" ON __mj_bizappsaccounting."GLAccount";
 
 CREATE TRIGGER "trg_update_gl_account"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."GLAccount"
+BEFORE UPDATE ON __mj_bizappsaccounting."GLAccount"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_gl_account"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_gl_account"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: GL Accounts */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccount" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccount" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: GL Accounts */
 -- ============================================================
@@ -42707,14 +42707,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteGLAccount'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccount"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteGLAccount"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -42722,7 +42722,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."GLAccount"
+    DELETE FROM __mj_bizappsaccounting."GLAccount"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -42734,12 +42734,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccount" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccount" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccount" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccount" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: GL Accounts */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccount" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccount" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccount" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccount" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for IntercompanyAccountMatchDimension */
 -- ============================================================
@@ -42748,13 +42748,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccoun
 -- Generated at: 2026-12-09T18:03:43.034Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_intercompany_account_match_dimension_intercomp"
-    ON "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" ("IntercompanyAccountMatchID");
+    ON __mj_bizappsaccounting."IntercompanyAccountMatchDimension" ("IntercompanyAccountMatchID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_intercompany_account_match_dimension_dimension"
-    ON "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" ("DimensionID");
+    ON __mj_bizappsaccounting."IntercompanyAccountMatchDimension" ("DimensionID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_intercompany_account_match_dimension_dimension"
-    ON "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" ("DimensionValueID");
+    ON __mj_bizappsaccounting."IntercompanyAccountMatchDimension" ("DimensionValueID");
 
 /* SQL text to update entity field related entity name field map for entity field ID a26b4fd6-1eec-4e45-844b-b114e3635477 */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => 'a26b4fd6-1eec-4e45-844b-b114e3635477', p_RelatedEntityNameFieldMap => 'Dimension');
@@ -42777,20 +42777,20 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions"
 AS
 SELECT
     i.*,
     mjBizAppsAccountingDimension_DimensionID."Name" AS "Dimension",
     mjBizAppsAccountingDimensionValue_DimensionValueID."Name" AS "DimensionValue"
 FROM
-    "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension" AS i
+    __mj_bizappsaccounting."IntercompanyAccountMatchDimension" AS i
 INNER JOIN
-    "__mj_BizAppsAccounting"."Dimension" AS mjBizAppsAccountingDimension_DimensionID
+    __mj_bizappsaccounting."Dimension" AS mjBizAppsAccountingDimension_DimensionID
   ON
     "i"."DimensionID" = mjBizAppsAccountingDimension_DimensionID."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."DimensionValue" AS mjBizAppsAccountingDimensionValue_DimensionValueID
+    __mj_bizappsaccounting."DimensionValue" AS mjBizAppsAccountingDimensionValue_DimensionValueID
   ON
     "i"."DimensionValueID" = mjBizAppsAccountingDimensionValue_DimensionValueID."ID"
 $vsql$;
@@ -42835,7 +42835,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwIntercompanyAccountMatchDimensions'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -42936,7 +42936,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwIntercompanyAccountMatchDimensions'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -42946,7 +42946,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -42994,9 +42994,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Intercompany Account Match Dimensions */
 -- ============================================================
@@ -43004,9 +43004,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions" 
 -- Item: Permissions for vwIntercompanyAccountMatchDimensions
 -- Generated at: 2026-12-09T18:03:43.035Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Intercompany Account Match Dimensions */
 -- ============================================================
@@ -43024,14 +43024,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateIntercompanyAccountMatchDimension'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatchDimension"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatchDimension"(
     p_id UUID DEFAULT NULL,
     p_intercompanyaccountmatchid UUID DEFAULT NULL,
     p_side varchar(10) DEFAULT NULL,
@@ -43039,12 +43039,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccount
     p_dimensionvalueid_clear boolean DEFAULT false,
     p_dimensionvalueid UUID DEFAULT NULL,
     p_sequence int DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"
+    INSERT INTO __mj_bizappsaccounting."IntercompanyAccountMatchDimension"
         (
             "ID",
             "IntercompanyAccountMatchID",
@@ -43065,16 +43065,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions"
+    SELECT * FROM __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatchDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatchDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatchDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatchDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Intercompany Account Match Dimensions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatchDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatchDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatchDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatchDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Intercompany Account Match Dimensions */
 -- ============================================================
@@ -43092,14 +43092,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateIntercompanyAccountMatchDimension'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatchDimension"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatchDimension"(
     p_id UUID,
     p_intercompanyaccountmatchid UUID DEFAULT NULL,
     p_side varchar(10) DEFAULT NULL,
@@ -43107,11 +43107,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccount
     p_dimensionvalueid_clear boolean DEFAULT false,
     p_dimensionvalueid UUID DEFAULT NULL,
     p_sequence int DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"
+    UPDATE __mj_bizappsaccounting."IntercompanyAccountMatchDimension"
     SET
         "IntercompanyAccountMatchID" = COALESCE(p_intercompanyaccountmatchid, "IntercompanyAccountMatchID"),
         "Side" = COALESCE(p_side, "Side"),
@@ -43130,18 +43130,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwIntercompanyAccountMatchDimensions"
+    SELECT * FROM __mj_bizappsaccounting."vwIntercompanyAccountMatchDimensions"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatchDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatchDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatchDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatchDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the IntercompanyAccountMatchDimension table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_intercompany_account_match_dimension"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_intercompany_account_match_dimension"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -43149,16 +43149,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_intercompany_account_match_dimension" ON "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension";
+DROP TRIGGER IF EXISTS "trg_update_intercompany_account_match_dimension" ON __mj_bizappsaccounting."IntercompanyAccountMatchDimension";
 
 CREATE TRIGGER "trg_update_intercompany_account_match_dimension"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"
+BEFORE UPDATE ON __mj_bizappsaccounting."IntercompanyAccountMatchDimension"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_intercompany_account_match_dimension"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_intercompany_account_match_dimension"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Intercompany Account Match Dimensions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatchDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatchDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatchDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatchDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Intercompany Account Match Dimensions */
 -- ============================================================
@@ -43176,14 +43176,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteIntercompanyAccountMatchDimension'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatchDimension"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatchDimension"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -43191,7 +43191,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"
+    DELETE FROM __mj_bizappsaccounting."IntercompanyAccountMatchDimension"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -43203,12 +43203,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatchDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatchDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatchDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatchDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Intercompany Account Match Dimensions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatchDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatchDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatchDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatchDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for IntercompanyAccountMatch */
 -- ============================================================
@@ -43217,16 +43217,16 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercom
 -- Generated at: 2026-12-09T18:03:43.038Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_intercompany_account_match_source_company_id"
-    ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch" ("SourceCompanyID");
+    ON __mj_bizappsaccounting."IntercompanyAccountMatch" ("SourceCompanyID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_intercompany_account_match_target_company_id"
-    ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch" ("TargetCompanyID");
+    ON __mj_bizappsaccounting."IntercompanyAccountMatch" ("TargetCompanyID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_intercompany_account_match_due_to_gl_account_i"
-    ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch" ("DueToGLAccountID");
+    ON __mj_bizappsaccounting."IntercompanyAccountMatch" ("DueToGLAccountID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_intercompany_account_match_due_from_gl_account"
-    ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch" ("DueFromGLAccountID");
+    ON __mj_bizappsaccounting."IntercompanyAccountMatch" ("DueFromGLAccountID");
 
 /* SQL text to update entity field related entity name field map for entity field ID f7a027d1-ee45-4481-8316-4c7b5731dc76 */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => 'f7a027d1-ee45-4481-8316-4c7b5731dc76', p_RelatedEntityNameFieldMap => 'SourceCompany');
@@ -43255,7 +43255,7 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwIntercompanyAccountMatches"
 AS
 SELECT
     i.*,
@@ -43264,7 +43264,7 @@ SELECT
     mjBizAppsAccountingGLAccount_DueToGLAccountID."Name" AS "DueToGLAccount",
     mjBizAppsAccountingGLAccount_DueFromGLAccountID."Name" AS "DueFromGLAccount"
 FROM
-    "__mj_BizAppsAccounting"."IntercompanyAccountMatch" AS i
+    __mj_bizappsaccounting."IntercompanyAccountMatch" AS i
 INNER JOIN
     ${mjSchema}."Company" AS MJCompany_SourceCompanyID
   ON
@@ -43274,11 +43274,11 @@ INNER JOIN
   ON
     "i"."TargetCompanyID" = MJCompany_TargetCompanyID."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."GLAccount" AS mjBizAppsAccountingGLAccount_DueToGLAccountID
+    __mj_bizappsaccounting."GLAccount" AS mjBizAppsAccountingGLAccount_DueToGLAccountID
   ON
     "i"."DueToGLAccountID" = mjBizAppsAccountingGLAccount_DueToGLAccountID."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."GLAccount" AS mjBizAppsAccountingGLAccount_DueFromGLAccountID
+    __mj_bizappsaccounting."GLAccount" AS mjBizAppsAccountingGLAccount_DueFromGLAccountID
   ON
     "i"."DueFromGLAccountID" = mjBizAppsAccountingGLAccount_DueFromGLAccountID."ID"
 $vsql$;
@@ -43323,7 +43323,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwIntercompanyAccountMatches'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -43424,7 +43424,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwIntercompanyAccountMatches'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -43434,7 +43434,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwIntercompanyAccountMatches" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -43482,9 +43482,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatches" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatches" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatches" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Intercompany Account Matches */
 -- ============================================================
@@ -43492,9 +43492,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches" TO "cdp_
 -- Item: Permissions for vwIntercompanyAccountMatches
 -- Generated at: 2026-12-09T18:03:43.040Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatches" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatches" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwIntercompanyAccountMatches" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Intercompany Account Matches */
 -- ============================================================
@@ -43512,14 +43512,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateIntercompanyAccountMatch'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatch"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatch"(
     p_id UUID DEFAULT NULL,
     p_sourcecompanyid UUID DEFAULT NULL,
     p_targetcompanyid UUID DEFAULT NULL,
@@ -43532,12 +43532,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccount
     p_endedat TIMESTAMPTZ DEFAULT NULL,
     p_comments_clear boolean DEFAULT false,
     p_comments TEXT DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwIntercompanyAccountMatches" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+    INSERT INTO __mj_bizappsaccounting."IntercompanyAccountMatch"
         (
             "ID",
             "SourceCompanyID",
@@ -43564,16 +43564,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches"
+    SELECT * FROM __mj_bizappsaccounting."vwIntercompanyAccountMatches"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Intercompany Account Matches */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateIntercompanyAccountMatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateIntercompanyAccountMatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Intercompany Account Matches */
 -- ============================================================
@@ -43591,14 +43591,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateIntercompanyAccountMatch'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatch"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatch"(
     p_id UUID,
     p_sourcecompanyid UUID DEFAULT NULL,
     p_targetcompanyid UUID DEFAULT NULL,
@@ -43611,11 +43611,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccount
     p_endedat TIMESTAMPTZ DEFAULT NULL,
     p_comments_clear boolean DEFAULT false,
     p_comments TEXT DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwIntercompanyAccountMatches" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+    UPDATE __mj_bizappsaccounting."IntercompanyAccountMatch"
     SET
         "SourceCompanyID" = COALESCE(p_sourcecompanyid, "SourceCompanyID"),
         "TargetCompanyID" = COALESCE(p_targetcompanyid, "TargetCompanyID"),
@@ -43637,18 +43637,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwIntercompanyAccountMatches"
+    SELECT * FROM __mj_bizappsaccounting."vwIntercompanyAccountMatches"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the IntercompanyAccountMatch table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_intercompany_account_match"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_intercompany_account_match"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -43656,16 +43656,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_intercompany_account_match" ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch";
+DROP TRIGGER IF EXISTS "trg_update_intercompany_account_match" ON __mj_bizappsaccounting."IntercompanyAccountMatch";
 
 CREATE TRIGGER "trg_update_intercompany_account_match"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+BEFORE UPDATE ON __mj_bizappsaccounting."IntercompanyAccountMatch"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_intercompany_account_match"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_intercompany_account_match"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Intercompany Account Matches */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateIntercompanyAccountMatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateIntercompanyAccountMatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Intercompany Account Matches */
 -- ============================================================
@@ -43683,14 +43683,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteIntercompanyAccountMatch'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatch"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatch"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -43698,7 +43698,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+    DELETE FROM __mj_bizappsaccounting."IntercompanyAccountMatch"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -43710,12 +43710,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Intercompany Account Matches */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercompanyAccountMatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteIntercompanyAccountMatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for JournalEntry */
 -- ============================================================
@@ -43724,25 +43724,25 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteIntercom
 -- Generated at: 2026-12-09T18:03:43.044Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_company_id"
-    ON "__mj_BizAppsAccounting"."JournalEntry" ("CompanyID");
+    ON __mj_bizappsaccounting."JournalEntry" ("CompanyID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_entry_type_id"
-    ON "__mj_BizAppsAccounting"."JournalEntry" ("EntryTypeID");
+    ON __mj_bizappsaccounting."JournalEntry" ("EntryTypeID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_linked_entity_id"
-    ON "__mj_BizAppsAccounting"."JournalEntry" ("LinkedEntityID");
+    ON __mj_bizappsaccounting."JournalEntry" ("LinkedEntityID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_reverses_journal_entry_id"
-    ON "__mj_BizAppsAccounting"."JournalEntry" ("ReversesJournalEntryID");
+    ON __mj_bizappsaccounting."JournalEntry" ("ReversesJournalEntryID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_reversed_by_journal_entry_id"
-    ON "__mj_BizAppsAccounting"."JournalEntry" ("ReversedByJournalEntryID");
+    ON __mj_bizappsaccounting."JournalEntry" ("ReversedByJournalEntryID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_journal_entry_batch_id"
-    ON "__mj_BizAppsAccounting"."JournalEntry" ("JournalEntryBatchID");
+    ON __mj_bizappsaccounting."JournalEntry" ("JournalEntryBatchID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_file_id"
-    ON "__mj_BizAppsAccounting"."JournalEntry" ("FileID");
+    ON __mj_bizappsaccounting."JournalEntry" ("FileID");
 
 /* SQL text to update entity field related entity name field map for entity field ID 6a178469-bd95-4905-ba99-022d64d4b8b3 */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => '6a178469-bd95-4905-ba99-022d64d4b8b3', p_RelatedEntityNameFieldMap => 'Company');
@@ -43780,7 +43780,7 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntries"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntries"
 AS
 SELECT
     j.*,
@@ -43792,13 +43792,13 @@ SELECT
     mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID."JournalEntryBatchNumber" AS "JournalEntryBatch",
     MJFile_FileID."Name" AS "File"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntry" AS j
+    __mj_bizappsaccounting."JournalEntry" AS j
 INNER JOIN
     ${mjSchema}."Company" AS MJCompany_CompanyID
   ON
     "j"."CompanyID" = MJCompany_CompanyID."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."JournalEntryType" AS mjBizAppsAccountingJournalEntryType_EntryTypeID
+    __mj_bizappsaccounting."JournalEntryType" AS mjBizAppsAccountingJournalEntryType_EntryTypeID
   ON
     "j"."EntryTypeID" = mjBizAppsAccountingJournalEntryType_EntryTypeID."ID"
 LEFT OUTER JOIN
@@ -43806,15 +43806,15 @@ LEFT OUTER JOIN
   ON
     "j"."LinkedEntityID" = MJEntity_LinkedEntityID."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS mjBizAppsAccountingJournalEntry_ReversesJournalEntryID
+    __mj_bizappsaccounting."JournalEntry" AS mjBizAppsAccountingJournalEntry_ReversesJournalEntryID
   ON
     "j"."ReversesJournalEntryID" = mjBizAppsAccountingJournalEntry_ReversesJournalEntryID."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS mjBizAppsAccountingJournalEntry_ReversedByJournalEntryID
+    __mj_bizappsaccounting."JournalEntry" AS mjBizAppsAccountingJournalEntry_ReversedByJournalEntryID
   ON
     "j"."ReversedByJournalEntryID" = mjBizAppsAccountingJournalEntry_ReversedByJournalEntryID."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntryBatch" AS mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID
+    __mj_bizappsaccounting."JournalEntryBatch" AS mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID
   ON
     "j"."JournalEntryBatchID" = mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID."ID"
 LEFT OUTER JOIN
@@ -43863,7 +43863,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwJournalEntries'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -43964,7 +43964,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwJournalEntries'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -43974,7 +43974,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwJournalEntries" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwJournalEntries" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -44022,9 +44022,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntries" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntries" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntries" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entries */
 -- ============================================================
@@ -44032,9 +44032,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_Integration"
 -- Item: Permissions for vwJournalEntries
 -- Generated at: 2026-12-09T18:03:43.048Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntries" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntries" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntries" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entries */
 -- ============================================================
@@ -44052,14 +44052,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateJournalEntry'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateJournalEntry"(
     p_id UUID DEFAULT NULL,
     p_entrynumber varchar(40) DEFAULT NULL,
     p_companyid UUID DEFAULT NULL,
@@ -44084,12 +44084,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry"(
     p_glreferenceid varchar(100) DEFAULT NULL,
     p_fileid_clear boolean DEFAULT false,
     p_fileid UUID DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntries" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntries" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."JournalEntry"
+    INSERT INTO __mj_bizappsaccounting."JournalEntry"
         (
             "ID",
             "EntryNumber",
@@ -44128,16 +44128,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntries"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntries"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entries */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entries */
 -- ============================================================
@@ -44155,14 +44155,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateJournalEntry'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry"(
     p_id UUID,
     p_entrynumber varchar(40) DEFAULT NULL,
     p_companyid UUID DEFAULT NULL,
@@ -44187,11 +44187,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry"(
     p_glreferenceid varchar(100) DEFAULT NULL,
     p_fileid_clear boolean DEFAULT false,
     p_fileid UUID DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntries" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntries" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."JournalEntry"
+    UPDATE __mj_bizappsaccounting."JournalEntry"
     SET
         "EntryNumber" = COALESCE(p_entrynumber, "EntryNumber"),
         "CompanyID" = COALESCE(p_companyid, "CompanyID"),
@@ -44219,18 +44219,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntries"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntries"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the JournalEntry table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -44238,16 +44238,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_journal_entry" ON "__mj_BizAppsAccounting"."JournalEntry";
+DROP TRIGGER IF EXISTS "trg_update_journal_entry" ON __mj_bizappsaccounting."JournalEntry";
 
 CREATE TRIGGER "trg_update_journal_entry"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."JournalEntry"
+BEFORE UPDATE ON __mj_bizappsaccounting."JournalEntry"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Journal Entries */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entries */
 -- ============================================================
@@ -44265,14 +44265,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteJournalEntry'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -44280,7 +44280,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."JournalEntry"
+    DELETE FROM __mj_bizappsaccounting."JournalEntry"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -44292,12 +44292,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entries */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for JournalEntryBatchSequence */
 -- ============================================================
@@ -44321,12 +44321,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalE
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryBatchSequences"
 AS
 SELECT
     j.*
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryBatchSequence" AS j
+    __mj_bizappsaccounting."JournalEntryBatchSequence" AS j
 $vsql$;
   rec RECORD;
 BEGIN
@@ -44369,7 +44369,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwJournalEntryBatchSequences'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -44470,7 +44470,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwJournalEntryBatchSequences'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -44480,7 +44480,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwJournalEntryBatchSequences" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -44528,9 +44528,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatchSequences" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatchSequences" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatchSequences" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Batch Sequences */
 -- ============================================================
@@ -44538,9 +44538,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences" TO "cdp_
 -- Item: Permissions for vwJournalEntryBatchSequences
 -- Generated at: 2026-12-09T18:03:43.152Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatchSequences" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatchSequences" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatchSequences" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Batch Sequences */
 -- ============================================================
@@ -44558,21 +44558,21 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateJournalEntryBatchSequence'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatchSequence"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatchSequence"(
     p_id int DEFAULT NULL,
     p_nextsequencenumber int DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryBatchSequences" AS $$
 DECLARE
     v_new_id int;
 BEGIN
-    INSERT INTO "__mj_BizAppsAccounting"."JournalEntryBatchSequence"
+    INSERT INTO __mj_bizappsaccounting."JournalEntryBatchSequence"
         (
             "ID",
                 "NextSequenceNumber"
@@ -44585,16 +44585,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryBatchSequences"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatchSequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatchSequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatchSequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatchSequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Batch Sequences */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatchSequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatchSequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatchSequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatchSequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Batch Sequences */
 -- ============================================================
@@ -44612,21 +44612,21 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateJournalEntryBatchSequence'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatchSequence"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatchSequence"(
     p_id int,
     p_nextsequencenumber int DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryBatchSequences" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."JournalEntryBatchSequence"
+    UPDATE __mj_bizappsaccounting."JournalEntryBatchSequence"
     SET
         "NextSequenceNumber" = COALESCE(p_nextsequencenumber, "NextSequenceNumber")
     WHERE
@@ -44641,18 +44641,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryBatchSequences"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryBatchSequences"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatchSequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatchSequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatchSequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatchSequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the JournalEntryBatchSequence table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry_batch_sequence"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry_batch_sequence"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -44660,16 +44660,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_journal_entry_batch_sequence" ON "__mj_BizAppsAccounting"."JournalEntryBatchSequence";
+DROP TRIGGER IF EXISTS "trg_update_journal_entry_batch_sequence" ON __mj_bizappsaccounting."JournalEntryBatchSequence";
 
 CREATE TRIGGER "trg_update_journal_entry_batch_sequence"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."JournalEntryBatchSequence"
+BEFORE UPDATE ON __mj_bizappsaccounting."JournalEntryBatchSequence"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry_batch_sequence"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry_batch_sequence"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Journal Entry Batch Sequences */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatchSequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatchSequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatchSequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatchSequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Batch Sequences */
 -- ============================================================
@@ -44687,14 +44687,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteJournalEntryBatchSequence'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatchSequence"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatchSequence"(
     p_id int
 ) RETURNS TABLE("ID" int) AS $$
 #variable_conflict use_column
@@ -44702,7 +44702,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."JournalEntryBatchSequence"
+    DELETE FROM __mj_bizappsaccounting."JournalEntryBatchSequence"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -44714,12 +44714,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatchSequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatchSequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatchSequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatchSequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Batch Sequences */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatchSequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatchSequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatchSequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatchSequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for JournalEntryBatch */
 -- ============================================================
@@ -44728,19 +44728,19 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalE
 -- Generated at: 2026-12-09T18:03:43.155Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_batch_company_id"
-    ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("CompanyID");
+    ON __mj_bizappsaccounting."JournalEntryBatch" ("CompanyID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_batch_summary_journal_entry_id"
-    ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("SummaryJournalEntryID");
+    ON __mj_bizappsaccounting."JournalEntryBatch" ("SummaryJournalEntryID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_batch_batched_by_user_id"
-    ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("BatchedByUserID");
+    ON __mj_bizappsaccounting."JournalEntryBatch" ("BatchedByUserID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_batch_approved_by_user_id"
-    ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("ApprovedByUserID");
+    ON __mj_bizappsaccounting."JournalEntryBatch" ("ApprovedByUserID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_batch_approval_task_id"
-    ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("ApprovalTaskID");
+    ON __mj_bizappsaccounting."JournalEntryBatch" ("ApprovalTaskID");
 
 /* SQL text to update entity field related entity name field map for entity field ID 26d4f833-5a61-44ce-9fd4-bd8b951a77ee */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => '26d4f833-5a61-44ce-9fd4-bd8b951a77ee', p_RelatedEntityNameFieldMap => 'Company');
@@ -44772,7 +44772,7 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryBatches"
 AS
 SELECT
     j.*,
@@ -44782,13 +44782,13 @@ SELECT
     MJUser_ApprovedByUserID."Name" AS "ApprovedByUser",
     mjBizAppsTasksTask_ApprovalTaskID."Name" AS "ApprovalTask"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryBatch" AS j
+    __mj_bizappsaccounting."JournalEntryBatch" AS j
 INNER JOIN
     ${mjSchema}."Company" AS MJCompany_CompanyID
   ON
     "j"."CompanyID" = MJCompany_CompanyID."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS mjBizAppsAccountingJournalEntry_SummaryJournalEntryID
+    __mj_bizappsaccounting."JournalEntry" AS mjBizAppsAccountingJournalEntry_SummaryJournalEntryID
   ON
     "j"."SummaryJournalEntryID" = mjBizAppsAccountingJournalEntry_SummaryJournalEntryID."ID"
 INNER JOIN
@@ -44845,7 +44845,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwJournalEntryBatches'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -44946,7 +44946,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwJournalEntryBatches'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -44956,7 +44956,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwJournalEntryBatches" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwJournalEntryBatches" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -45004,9 +45004,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -- ============================================================
@@ -45014,9 +45014,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_Integra
 -- Item: Permissions for vwJournalEntryBatches
 -- Generated at: 2026-12-09T18:03:43.158Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -- ============================================================
@@ -45034,14 +45034,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateJournalEntryBatch'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch"(
     p_id UUID DEFAULT NULL,
     p_journalentrybatchnumber varchar(40) DEFAULT NULL,
     p_companyid UUID DEFAULT NULL,
@@ -45071,12 +45071,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch"(
     p_approvaltaskid UUID DEFAULT NULL,
     p_approvaltaskraisedat_clear boolean DEFAULT false,
     p_approvaltaskraisedat TIMESTAMPTZ DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryBatches" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryBatches" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."JournalEntryBatch"
+    INSERT INTO __mj_bizappsaccounting."JournalEntryBatch"
         (
             "ID",
             "JournalEntryBatchNumber",
@@ -45125,16 +45125,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryBatches"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -- ============================================================
@@ -45152,14 +45152,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateJournalEntryBatch'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch"(
     p_id UUID,
     p_journalentrybatchnumber varchar(40) DEFAULT NULL,
     p_companyid UUID DEFAULT NULL,
@@ -45189,11 +45189,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch"(
     p_approvaltaskid UUID DEFAULT NULL,
     p_approvaltaskraisedat_clear boolean DEFAULT false,
     p_approvaltaskraisedat TIMESTAMPTZ DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryBatches" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryBatches" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."JournalEntryBatch"
+    UPDATE __mj_bizappsaccounting."JournalEntryBatch"
     SET
         "JournalEntryBatchNumber" = COALESCE(p_journalentrybatchnumber, "JournalEntryBatchNumber"),
         "CompanyID" = COALESCE(p_companyid, "CompanyID"),
@@ -45226,18 +45226,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryBatches"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the JournalEntryBatch table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry_batch"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry_batch"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -45245,16 +45245,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_journal_entry_batch" ON "__mj_BizAppsAccounting"."JournalEntryBatch";
+DROP TRIGGER IF EXISTS "trg_update_journal_entry_batch" ON __mj_bizappsaccounting."JournalEntryBatch";
 
 CREATE TRIGGER "trg_update_journal_entry_batch"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."JournalEntryBatch"
+BEFORE UPDATE ON __mj_bizappsaccounting."JournalEntryBatch"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry_batch"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry_batch"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -- ============================================================
@@ -45272,14 +45272,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteJournalEntryBatch'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -45287,7 +45287,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."JournalEntryBatch"
+    DELETE FROM __mj_bizappsaccounting."JournalEntryBatch"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -45299,12 +45299,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for JournalEntryLineDimension */
 -- ============================================================
@@ -45313,13 +45313,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalE
 -- Generated at: 2026-12-09T18:03:43.163Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_line_dimension_journal_entry_lin"
-    ON "__mj_BizAppsAccounting"."JournalEntryLineDimension" ("JournalEntryLineID");
+    ON __mj_bizappsaccounting."JournalEntryLineDimension" ("JournalEntryLineID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_line_dimension_dimension_id"
-    ON "__mj_BizAppsAccounting"."JournalEntryLineDimension" ("DimensionID");
+    ON __mj_bizappsaccounting."JournalEntryLineDimension" ("DimensionID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_line_dimension_dimension_value_i"
-    ON "__mj_BizAppsAccounting"."JournalEntryLineDimension" ("DimensionValueID");
+    ON __mj_bizappsaccounting."JournalEntryLineDimension" ("DimensionValueID");
 
 /* SQL text to update entity field related entity name field map for entity field ID a493268a-2c85-451a-ad4c-07905e9d19cd */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => 'a493268a-2c85-451a-ad4c-07905e9d19cd', p_RelatedEntityNameFieldMap => 'Dimension');
@@ -45342,20 +45342,20 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryLineDimensions"
 AS
 SELECT
     j.*,
     mjBizAppsAccountingDimension_DimensionID."Name" AS "Dimension",
     mjBizAppsAccountingDimensionValue_DimensionValueID."Name" AS "DimensionValue"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryLineDimension" AS j
+    __mj_bizappsaccounting."JournalEntryLineDimension" AS j
 INNER JOIN
-    "__mj_BizAppsAccounting"."Dimension" AS mjBizAppsAccountingDimension_DimensionID
+    __mj_bizappsaccounting."Dimension" AS mjBizAppsAccountingDimension_DimensionID
   ON
     "j"."DimensionID" = mjBizAppsAccountingDimension_DimensionID."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."DimensionValue" AS mjBizAppsAccountingDimensionValue_DimensionValueID
+    __mj_bizappsaccounting."DimensionValue" AS mjBizAppsAccountingDimensionValue_DimensionValueID
   ON
     "j"."DimensionValueID" = mjBizAppsAccountingDimensionValue_DimensionValueID."ID"
 $vsql$;
@@ -45400,7 +45400,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwJournalEntryLineDimensions'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -45501,7 +45501,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwJournalEntryLineDimensions'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -45511,7 +45511,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwJournalEntryLineDimensions" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -45559,9 +45559,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLineDimensions" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLineDimensions" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLineDimensions" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Line Dimensions */
 -- ============================================================
@@ -45569,9 +45569,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions" TO "cdp_
 -- Item: Permissions for vwJournalEntryLineDimensions
 -- Generated at: 2026-12-09T18:03:43.164Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLineDimensions" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLineDimensions" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLineDimensions" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Line Dimensions */
 -- ============================================================
@@ -45589,24 +45589,24 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateJournalEntryLineDimension'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLineDimension"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLineDimension"(
     p_id UUID DEFAULT NULL,
     p_journalentrylineid UUID DEFAULT NULL,
     p_dimensionid UUID DEFAULT NULL,
     p_dimensionvalueid UUID DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryLineDimensions" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."JournalEntryLineDimension"
+    INSERT INTO __mj_bizappsaccounting."JournalEntryLineDimension"
         (
             "ID",
             "JournalEntryLineID",
@@ -45623,16 +45623,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryLineDimensions"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLineDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLineDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLineDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLineDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Line Dimensions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLineDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLineDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLineDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLineDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Line Dimensions */
 -- ============================================================
@@ -45650,23 +45650,23 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateJournalEntryLineDimension'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLineDimension"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLineDimension"(
     p_id UUID,
     p_journalentrylineid UUID DEFAULT NULL,
     p_dimensionid UUID DEFAULT NULL,
     p_dimensionvalueid UUID DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryLineDimensions" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."JournalEntryLineDimension"
+    UPDATE __mj_bizappsaccounting."JournalEntryLineDimension"
     SET
         "JournalEntryLineID" = COALESCE(p_journalentrylineid, "JournalEntryLineID"),
         "DimensionID" = COALESCE(p_dimensionid, "DimensionID"),
@@ -45683,18 +45683,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryLineDimensions"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryLineDimensions"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLineDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLineDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLineDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLineDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the JournalEntryLineDimension table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry_line_dimension"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry_line_dimension"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -45702,16 +45702,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_journal_entry_line_dimension" ON "__mj_BizAppsAccounting"."JournalEntryLineDimension";
+DROP TRIGGER IF EXISTS "trg_update_journal_entry_line_dimension" ON __mj_bizappsaccounting."JournalEntryLineDimension";
 
 CREATE TRIGGER "trg_update_journal_entry_line_dimension"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."JournalEntryLineDimension"
+BEFORE UPDATE ON __mj_bizappsaccounting."JournalEntryLineDimension"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry_line_dimension"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry_line_dimension"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Journal Entry Line Dimensions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLineDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLineDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLineDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLineDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Line Dimensions */
 -- ============================================================
@@ -45729,14 +45729,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteJournalEntryLineDimension'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLineDimension"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLineDimension"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -45744,7 +45744,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."JournalEntryLineDimension"
+    DELETE FROM __mj_bizappsaccounting."JournalEntryLineDimension"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -45756,12 +45756,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLineDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLineDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLineDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLineDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Line Dimensions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLineDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLineDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLineDimension" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLineDimension" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for JournalEntryLine */
 -- ============================================================
@@ -45770,13 +45770,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalE
 -- Generated at: 2026-12-09T18:03:43.167Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_line_journal_entry_id"
-    ON "__mj_BizAppsAccounting"."JournalEntryLine" ("JournalEntryID");
+    ON __mj_bizappsaccounting."JournalEntryLine" ("JournalEntryID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_line_gl_account_id"
-    ON "__mj_BizAppsAccounting"."JournalEntryLine" ("GLAccountID");
+    ON __mj_bizappsaccounting."JournalEntryLine" ("GLAccountID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_journal_entry_line_original_currency_code"
-    ON "__mj_BizAppsAccounting"."JournalEntryLine" ("OriginalCurrencyCode");
+    ON __mj_bizappsaccounting."JournalEntryLine" ("OriginalCurrencyCode");
 
 /* SQL text to update entity field related entity name field map for entity field ID 6a324835-bcc0-4086-9d13-ec5a566863b5 */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => '6a324835-bcc0-4086-9d13-ec5a566863b5', p_RelatedEntityNameFieldMap => 'JournalEntry');
@@ -45802,7 +45802,7 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryLines"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryLines"
 AS
 SELECT
     j.*,
@@ -45810,17 +45810,17 @@ SELECT
     mjBizAppsAccountingGLAccount_GLAccountID."Name" AS "GLAccount",
     mjBizAppsAccountingCurrency_OriginalCurrencyCode."Name" AS "OriginalCurrencyCode_Virtual"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryLine" AS j
+    __mj_bizappsaccounting."JournalEntryLine" AS j
 INNER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS mjBizAppsAccountingJournalEntry_JournalEntryID
+    __mj_bizappsaccounting."JournalEntry" AS mjBizAppsAccountingJournalEntry_JournalEntryID
   ON
     "j"."JournalEntryID" = mjBizAppsAccountingJournalEntry_JournalEntryID."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."GLAccount" AS mjBizAppsAccountingGLAccount_GLAccountID
+    __mj_bizappsaccounting."GLAccount" AS mjBizAppsAccountingGLAccount_GLAccountID
   ON
     "j"."GLAccountID" = mjBizAppsAccountingGLAccount_GLAccountID."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS mjBizAppsAccountingCurrency_OriginalCurrencyCode
+    __mj_bizappsaccounting."Currency" AS mjBizAppsAccountingCurrency_OriginalCurrencyCode
   ON
     "j"."OriginalCurrencyCode" = mjBizAppsAccountingCurrency_OriginalCurrencyCode."Code"
 $vsql$;
@@ -45865,7 +45865,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwJournalEntryLines'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -45966,7 +45966,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwJournalEntryLines'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -45976,7 +45976,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwJournalEntryLines" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwJournalEntryLines" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -46024,9 +46024,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLines" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLines" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLines" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Lines */
 -- ============================================================
@@ -46034,9 +46034,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "cdp_Integrati
 -- Item: Permissions for vwJournalEntryLines
 -- Generated at: 2026-12-09T18:03:43.169Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryLines" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLines" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLines" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryLines" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Lines */
 -- ============================================================
@@ -46054,14 +46054,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateJournalEntryLine'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLine"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLine"(
     p_id UUID DEFAULT NULL,
     p_journalentryid UUID DEFAULT NULL,
     p_linenumber int DEFAULT NULL,
@@ -46080,12 +46080,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLine"(
     p_exchangerateused decimal(18, 8) DEFAULT NULL,
     p_description_clear boolean DEFAULT false,
     p_description TEXT DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryLines" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryLines" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."JournalEntryLine"
+    INSERT INTO __mj_bizappsaccounting."JournalEntryLine"
         (
             "ID",
             "JournalEntryID",
@@ -46116,16 +46116,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryLines"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryLines"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLine" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLine" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLine" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLine" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Lines */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLine" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryLine" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLine" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryLine" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Lines */
 -- ============================================================
@@ -46143,14 +46143,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateJournalEntryLine'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLine"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLine"(
     p_id UUID,
     p_journalentryid UUID DEFAULT NULL,
     p_linenumber int DEFAULT NULL,
@@ -46169,11 +46169,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLine"(
     p_exchangerateused decimal(18, 8) DEFAULT NULL,
     p_description_clear boolean DEFAULT false,
     p_description TEXT DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryLines" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryLines" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."JournalEntryLine"
+    UPDATE __mj_bizappsaccounting."JournalEntryLine"
     SET
         "JournalEntryID" = COALESCE(p_journalentryid, "JournalEntryID"),
         "LineNumber" = COALESCE(p_linenumber, "LineNumber"),
@@ -46197,18 +46197,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryLines"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryLines"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLine" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLine" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLine" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLine" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the JournalEntryLine table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry_line"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry_line"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -46216,16 +46216,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_journal_entry_line" ON "__mj_BizAppsAccounting"."JournalEntryLine";
+DROP TRIGGER IF EXISTS "trg_update_journal_entry_line" ON __mj_bizappsaccounting."JournalEntryLine";
 
 CREATE TRIGGER "trg_update_journal_entry_line"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."JournalEntryLine"
+BEFORE UPDATE ON __mj_bizappsaccounting."JournalEntryLine"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry_line"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry_line"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Journal Entry Lines */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLine" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryLine" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLine" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryLine" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Lines */
 -- ============================================================
@@ -46243,14 +46243,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteJournalEntryLine'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLine"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLine"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -46258,7 +46258,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."JournalEntryLine"
+    DELETE FROM __mj_bizappsaccounting."JournalEntryLine"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -46270,12 +46270,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLine" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLine" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLine" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLine" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Lines */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLine" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryLine" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLine" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryLine" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for JournalEntrySequence */
 -- ============================================================
@@ -46302,13 +46302,13 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntrySequences"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntrySequences"
 AS
 SELECT
     j.*,
     MJCompany_CompanyID."Name" AS "Company"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntrySequence" AS j
+    __mj_bizappsaccounting."JournalEntrySequence" AS j
 INNER JOIN
     ${mjSchema}."Company" AS MJCompany_CompanyID
   ON
@@ -46355,7 +46355,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwJournalEntrySequences'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -46456,7 +46456,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwJournalEntrySequences'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -46466,7 +46466,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwJournalEntrySequences" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwJournalEntrySequences" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -46514,9 +46514,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntrySequences" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntrySequences" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntrySequences" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntrySequences" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntrySequences" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntrySequences" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Sequences */
 -- ============================================================
@@ -46524,9 +46524,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntrySequences" TO "cdp_Integ
 -- Item: Permissions for vwJournalEntrySequences
 -- Generated at: 2026-12-09T18:03:43.173Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntrySequences" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntrySequences" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntrySequences" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntrySequences" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntrySequences" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntrySequences" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Sequences */
 -- ============================================================
@@ -46544,22 +46544,22 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateJournalEntrySequence'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntrySequence"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateJournalEntrySequence"(
     p_companyid UUID DEFAULT NULL,
     p_fiscalyear int DEFAULT NULL,
     p_nextsequencenumber int DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntrySequences" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntrySequences" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
-    INSERT INTO "__mj_BizAppsAccounting"."JournalEntrySequence"
+    INSERT INTO __mj_bizappsaccounting."JournalEntrySequence"
         (
             "CompanyID",
             "FiscalYear",
@@ -46574,16 +46574,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntrySequences"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntrySequences"
     WHERE "CompanyID" = p_companyid AND "FiscalYear" = p_fiscalyear;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntrySequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntrySequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntrySequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntrySequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Sequences */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntrySequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntrySequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntrySequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntrySequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Sequences */
 -- ============================================================
@@ -46601,22 +46601,22 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateJournalEntrySequence'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntrySequence"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateJournalEntrySequence"(
     p_companyid UUID,
     p_fiscalyear int,
     p_nextsequencenumber int DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntrySequences" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntrySequences" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."JournalEntrySequence"
+    UPDATE __mj_bizappsaccounting."JournalEntrySequence"
     SET
         "NextSequenceNumber" = COALESCE(p_nextsequencenumber, "NextSequenceNumber")
     WHERE
@@ -46631,18 +46631,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntrySequences"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntrySequences"
     WHERE "CompanyID" = p_companyid AND "FiscalYear" = p_fiscalyear;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntrySequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntrySequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntrySequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntrySequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the JournalEntrySequence table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry_sequence"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry_sequence"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -46650,16 +46650,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_journal_entry_sequence" ON "__mj_BizAppsAccounting"."JournalEntrySequence";
+DROP TRIGGER IF EXISTS "trg_update_journal_entry_sequence" ON __mj_bizappsaccounting."JournalEntrySequence";
 
 CREATE TRIGGER "trg_update_journal_entry_sequence"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."JournalEntrySequence"
+BEFORE UPDATE ON __mj_bizappsaccounting."JournalEntrySequence"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry_sequence"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry_sequence"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Journal Entry Sequences */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntrySequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntrySequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntrySequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntrySequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Sequences */
 -- ============================================================
@@ -46677,14 +46677,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteJournalEntrySequence'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntrySequence"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteJournalEntrySequence"(
     p_companyid UUID,
     p_fiscalyear int
 ) RETURNS TABLE("CompanyID" UUID, "FiscalYear" int) AS $$
@@ -46693,7 +46693,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."JournalEntrySequence"
+    DELETE FROM __mj_bizappsaccounting."JournalEntrySequence"
     WHERE "CompanyID" = p_companyid AND "FiscalYear" = p_fiscalyear;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -46705,12 +46705,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntrySequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntrySequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntrySequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntrySequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Sequences */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntrySequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntrySequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntrySequence" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntrySequence" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for JournalEntryType */
 -- ============================================================
@@ -46734,12 +46734,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalE
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryTypes"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryTypes"
 AS
 SELECT
     j.*
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryType" AS j
+    __mj_bizappsaccounting."JournalEntryType" AS j
 $vsql$;
   rec RECORD;
 BEGIN
@@ -46782,7 +46782,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwJournalEntryTypes'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -46883,7 +46883,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwJournalEntryTypes'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -46893,7 +46893,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwJournalEntryTypes" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwJournalEntryTypes" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -46941,9 +46941,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryTypes" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryTypes" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryTypes" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryTypes" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryTypes" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryTypes" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Types */
 -- ============================================================
@@ -46951,9 +46951,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryTypes" TO "cdp_Integrati
 -- Item: Permissions for vwJournalEntryTypes
 -- Generated at: 2026-12-09T18:03:43.176Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryTypes" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryTypes" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryTypes" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryTypes" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryTypes" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryTypes" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Types */
 -- ============================================================
@@ -46971,14 +46971,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateJournalEntryType'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryType"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateJournalEntryType"(
     p_id UUID DEFAULT NULL,
     p_code varchar(40) DEFAULT NULL,
     p_name varchar(100) DEFAULT NULL,
@@ -46987,12 +46987,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryType"(
     p_issystem BOOLEAN DEFAULT NULL,
     p_isjournalentrybatchsummary BOOLEAN DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryTypes" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryTypes" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."JournalEntryType"
+    INSERT INTO __mj_bizappsaccounting."JournalEntryType"
         (
             "ID",
             "Code",
@@ -47015,16 +47015,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryTypes"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryTypes"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryType" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryType" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryType" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryType" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Types */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryType" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryType" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryType" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryType" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Types */
 -- ============================================================
@@ -47042,14 +47042,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateJournalEntryType'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryType"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryType"(
     p_id UUID,
     p_code varchar(40) DEFAULT NULL,
     p_name varchar(100) DEFAULT NULL,
@@ -47058,11 +47058,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryType"(
     p_issystem BOOLEAN DEFAULT NULL,
     p_isjournalentrybatchsummary BOOLEAN DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryTypes" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryTypes" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."JournalEntryType"
+    UPDATE __mj_bizappsaccounting."JournalEntryType"
     SET
         "Code" = COALESCE(p_code, "Code"),
         "Name" = COALESCE(p_name, "Name"),
@@ -47082,18 +47082,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryTypes"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryTypes"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryType" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryType" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryType" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryType" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the JournalEntryType table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry_type"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry_type"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -47101,16 +47101,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_journal_entry_type" ON "__mj_BizAppsAccounting"."JournalEntryType";
+DROP TRIGGER IF EXISTS "trg_update_journal_entry_type" ON __mj_bizappsaccounting."JournalEntryType";
 
 CREATE TRIGGER "trg_update_journal_entry_type"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."JournalEntryType"
+BEFORE UPDATE ON __mj_bizappsaccounting."JournalEntryType"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_journal_entry_type"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_journal_entry_type"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Journal Entry Types */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryType" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryType" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryType" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryType" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Types */
 -- ============================================================
@@ -47128,14 +47128,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteJournalEntryType'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryType"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryType"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -47143,7 +47143,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."JournalEntryType"
+    DELETE FROM __mj_bizappsaccounting."JournalEntryType"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -47155,12 +47155,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryType" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryType" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryType" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryType" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Types */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryType" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryType" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryType" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryType" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for TaxAuthority */
 -- ============================================================
@@ -47184,13 +47184,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalE
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwTaxAuthorities"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwTaxAuthorities"
 AS
 SELECT
     t.*,    __mj_rgc."Latitude" AS "__mj_Latitude",
     __mj_rgc."Longitude" AS "__mj_Longitude"
 FROM
-    "__mj_BizAppsAccounting"."TaxAuthority" AS t
+    __mj_bizappsaccounting."TaxAuthority" AS t
 LEFT OUTER JOIN
     ${mjSchema}."vwRecordGeoCodes" AS __mj_rgc
   ON
@@ -47239,7 +47239,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwTaxAuthorities'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -47340,7 +47340,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwTaxAuthorities'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -47350,7 +47350,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwTaxAuthorities" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwTaxAuthorities" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -47398,9 +47398,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxAuthorities" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxAuthorities" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxAuthorities" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Tax Authorities */
 -- ============================================================
@@ -47408,9 +47408,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_Integration"
 -- Item: Permissions for vwTaxAuthorities
 -- Generated at: 2026-12-09T18:03:43.179Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxAuthorities" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxAuthorities" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxAuthorities" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxAuthorities" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Tax Authorities */
 -- ============================================================
@@ -47428,26 +47428,26 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateTaxAuthority'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateTaxAuthority"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateTaxAuthority"(
     p_id UUID DEFAULT NULL,
     p_code varchar(40) DEFAULT NULL,
     p_name varchar(200) DEFAULT NULL,
     p_countrycode_clear boolean DEFAULT false,
     p_countrycode char(2) DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwTaxAuthorities" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwTaxAuthorities" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."TaxAuthority"
+    INSERT INTO __mj_bizappsaccounting."TaxAuthority"
         (
             "ID",
             "Code",
@@ -47466,16 +47466,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwTaxAuthorities"
+    SELECT * FROM __mj_bizappsaccounting."vwTaxAuthorities"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxAuthority" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxAuthority" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxAuthority" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxAuthority" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Tax Authorities */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxAuthority" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxAuthority" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxAuthority" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxAuthority" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Tax Authorities */
 -- ============================================================
@@ -47493,25 +47493,25 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateTaxAuthority'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxAuthority"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateTaxAuthority"(
     p_id UUID,
     p_code varchar(40) DEFAULT NULL,
     p_name varchar(200) DEFAULT NULL,
     p_countrycode_clear boolean DEFAULT false,
     p_countrycode char(2) DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwTaxAuthorities" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwTaxAuthorities" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."TaxAuthority"
+    UPDATE __mj_bizappsaccounting."TaxAuthority"
     SET
         "Code" = COALESCE(p_code, "Code"),
         "Name" = COALESCE(p_name, "Name"),
@@ -47529,18 +47529,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwTaxAuthorities"
+    SELECT * FROM __mj_bizappsaccounting."vwTaxAuthorities"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxAuthority" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxAuthority" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxAuthority" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxAuthority" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the TaxAuthority table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_tax_authority"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_tax_authority"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -47548,16 +47548,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_tax_authority" ON "__mj_BizAppsAccounting"."TaxAuthority";
+DROP TRIGGER IF EXISTS "trg_update_tax_authority" ON __mj_bizappsaccounting."TaxAuthority";
 
 CREATE TRIGGER "trg_update_tax_authority"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."TaxAuthority"
+BEFORE UPDATE ON __mj_bizappsaccounting."TaxAuthority"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_tax_authority"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_tax_authority"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Tax Authorities */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxAuthority" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxAuthority" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxAuthority" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxAuthority" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Tax Authorities */
 -- ============================================================
@@ -47575,14 +47575,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteTaxAuthority'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxAuthority"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteTaxAuthority"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -47590,7 +47590,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."TaxAuthority"
+    DELETE FROM __mj_bizappsaccounting."TaxAuthority"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -47602,12 +47602,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxAuthority" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxAuthority" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxAuthority" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxAuthority" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Tax Authorities */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxAuthority" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxAuthority" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxAuthority" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxAuthority" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for TaxJurisdiction */
 -- ============================================================
@@ -47616,10 +47616,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxAutho
 -- Generated at: 2026-12-09T18:03:43.182Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_tax_jurisdiction_tax_authority_id"
-    ON "__mj_BizAppsAccounting"."TaxJurisdiction" ("TaxAuthorityID");
+    ON __mj_bizappsaccounting."TaxJurisdiction" ("TaxAuthorityID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_tax_jurisdiction_parent_tax_jurisdiction_id"
-    ON "__mj_BizAppsAccounting"."TaxJurisdiction" ("ParentTaxJurisdictionID");
+    ON __mj_bizappsaccounting."TaxJurisdiction" ("ParentTaxJurisdictionID");
 
 /* SQL text to update entity field related entity name field map for entity field ID 44a6ec73-844c-456d-ad7d-490ca5210865 */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => '44a6ec73-844c-456d-ad7d-490ca5210865', p_RelatedEntityNameFieldMap => 'TaxAuthority');
@@ -47634,7 +47634,7 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 ----- HIERARCHY METADATA FUNCTION FOR: TaxJurisdiction.ParentTaxJurisdictionID
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_tax_jurisdiction_id_get_hierarchy_meta"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_tax_jurisdiction_parent_tax_jurisdiction_id_get_hierarchy_meta"(
     p_record_id UUID,
     p_parent_id UUID
 ) RETURNS TABLE (
@@ -47651,7 +47651,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_
             0 AS depth,
             '/' || "ID"::TEXT || '/' AS path
         FROM
-            "__mj_BizAppsAccounting"."TaxJurisdiction"
+            __mj_bizappsaccounting."TaxJurisdiction"
         WHERE
             "ID" = p_record_id
 
@@ -47663,7 +47663,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_
             c.depth + 1 AS depth,
             '/' || p."ID"::TEXT || c.path AS path
         FROM
-            "__mj_BizAppsAccounting"."TaxJurisdiction" p
+            __mj_bizappsaccounting."TaxJurisdiction" p
         INNER JOIN
             cte_ancestors c ON p."ID" = c."ParentTaxJurisdictionID"
         WHERE
@@ -47673,8 +47673,8 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_
         a."ID" AS "RootID",
         (SELECT MAX(depth) FROM cte_ancestors)::INTEGER AS "Depth",
         (SELECT path FROM cte_ancestors ORDER BY depth DESC LIMIT 1)::TEXT AS "Path",
-        (NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."TaxJurisdiction" WHERE "ParentTaxJurisdictionID" = p_record_id))::BOOLEAN AS "IsLeaf",
-        (SELECT COUNT(1)::INTEGER FROM "__mj_BizAppsAccounting"."TaxJurisdiction" WHERE "ParentTaxJurisdictionID" = p_record_id) AS "ChildCount"
+        (NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."TaxJurisdiction" WHERE "ParentTaxJurisdictionID" = p_record_id))::BOOLEAN AS "IsLeaf",
+        (SELECT COUNT(1)::INTEGER FROM __mj_bizappsaccounting."TaxJurisdiction" WHERE "ParentTaxJurisdictionID" = p_record_id) AS "ChildCount"
     FROM
         cte_ancestors a
     WHERE
@@ -47694,7 +47694,7 @@ $$ LANGUAGE sql STABLE;
 ------------------------------------------------------------
 ----- DESCENDANTS FUNCTION FOR: TaxJurisdiction.ParentTaxJurisdictionID
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_tax_jurisdiction_id_get_descendants"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_tax_jurisdiction_parent_tax_jurisdiction_id_get_descendants"(
     p_root_id UUID,
     p_max_depth INTEGER DEFAULT NULL
 ) RETURNS TABLE (
@@ -47711,7 +47711,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_
             0 AS relative_depth,
             '/' || "ID"::TEXT || '/' AS path
         FROM
-            "__mj_BizAppsAccounting"."TaxJurisdiction"
+            __mj_bizappsaccounting."TaxJurisdiction"
         WHERE
             "ID" = p_root_id
 
@@ -47723,7 +47723,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_
             p.relative_depth + 1 AS relative_depth,
             p.path || c."ID"::TEXT || '/' AS path
         FROM
-            "__mj_BizAppsAccounting"."TaxJurisdiction" c
+            __mj_bizappsaccounting."TaxJurisdiction" c
         INNER JOIN
             cte_descendants p ON c."ParentTaxJurisdictionID" = p."ID"
         WHERE
@@ -47734,8 +47734,8 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_
         d."ID" AS "ID",
         d.relative_depth AS "Depth",
         d.path AS "Path",
-        (NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."TaxJurisdiction" WHERE "ParentTaxJurisdictionID" = d."ID"))::BOOLEAN AS "IsLeaf",
-        (SELECT COUNT(1)::INTEGER FROM "__mj_BizAppsAccounting"."TaxJurisdiction" WHERE "ParentTaxJurisdictionID" = d."ID") AS "ChildCount"
+        (NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."TaxJurisdiction" WHERE "ParentTaxJurisdictionID" = d."ID"))::BOOLEAN AS "IsLeaf",
+        (SELECT COUNT(1)::INTEGER FROM __mj_bizappsaccounting."TaxJurisdiction" WHERE "ParentTaxJurisdictionID" = d."ID") AS "ChildCount"
     FROM
         cte_descendants d;
 $$ LANGUAGE sql STABLE;
@@ -47750,7 +47750,7 @@ $$ LANGUAGE sql STABLE;
 ------------------------------------------------------------
 ----- ANCESTORS FUNCTION FOR: TaxJurisdiction.ParentTaxJurisdictionID
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_tax_jurisdiction_id_get_ancestors"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_tax_jurisdiction_parent_tax_jurisdiction_id_get_ancestors"(
     p_record_id UUID
 ) RETURNS TABLE (
     "ID" UUID,
@@ -47764,7 +47764,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_
             0 AS level_up,
             '/' || "ID"::TEXT || '/' AS path
         FROM
-            "__mj_BizAppsAccounting"."TaxJurisdiction"
+            __mj_bizappsaccounting."TaxJurisdiction"
         WHERE
             "ID" = p_record_id
 
@@ -47776,7 +47776,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_
             c.level_up + 1 AS level_up,
             '/' || p."ID"::TEXT || c.path AS path
         FROM
-            "__mj_BizAppsAccounting"."TaxJurisdiction" p
+            __mj_bizappsaccounting."TaxJurisdiction" p
         INNER JOIN
             cte_ancestors c ON p."ID" = c."ParentTaxJurisdictionID"
         WHERE
@@ -47800,7 +47800,7 @@ $$ LANGUAGE sql STABLE;
 ------------------------------------------------------------
 ----- ROOT ID FUNCTION FOR: TaxJurisdiction.ParentTaxJurisdictionID
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_tax_jurisdiction_id_get_root_id"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_tax_jurisdiction_parent_tax_jurisdiction_id_get_root_id"(
     p_record_id UUID,
     p_parent_id UUID
 ) RETURNS UUID AS $$
@@ -47812,7 +47812,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_
             "ID" AS root_parent_id,
             0 AS depth
         FROM
-            "__mj_BizAppsAccounting"."TaxJurisdiction"
+            __mj_bizappsaccounting."TaxJurisdiction"
         WHERE
             "ID" = COALESCE(p_parent_id, p_record_id)
 
@@ -47825,7 +47825,7 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_
             c."ID" AS root_parent_id,
             p.depth + 1 AS depth
         FROM
-            "__mj_BizAppsAccounting"."TaxJurisdiction" c
+            __mj_bizappsaccounting."TaxJurisdiction" c
         INNER JOIN
             cte_root_parent p ON c."ID" = p."ParentTaxJurisdictionID"
         WHERE
@@ -47853,7 +47853,7 @@ $$ LANGUAGE sql STABLE;
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwTaxJurisdictions"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwTaxJurisdictions"
 AS
 SELECT
     t.*,
@@ -47867,13 +47867,13 @@ SELECT
     hier_ParentTaxJurisdictionID."IsLeaf" AS "ParentTaxJurisdictionIDIsLeaf",
     hier_ParentTaxJurisdictionID."ChildCount" AS "ParentTaxJurisdictionIDChildCount"
 FROM
-    "__mj_BizAppsAccounting"."TaxJurisdiction" AS t
+    __mj_bizappsaccounting."TaxJurisdiction" AS t
 INNER JOIN
-    "__mj_BizAppsAccounting"."TaxAuthority" AS mjBizAppsAccountingTaxAuthority_TaxAuthorityID
+    __mj_bizappsaccounting."TaxAuthority" AS mjBizAppsAccountingTaxAuthority_TaxAuthorityID
   ON
     "t"."TaxAuthorityID" = mjBizAppsAccountingTaxAuthority_TaxAuthorityID."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."TaxJurisdiction" AS mjBizAppsAccountingTaxJurisdiction_ParentTaxJurisdictionID
+    __mj_bizappsaccounting."TaxJurisdiction" AS mjBizAppsAccountingTaxJurisdiction_ParentTaxJurisdictionID
   ON
     "t"."ParentTaxJurisdictionID" = mjBizAppsAccountingTaxJurisdiction_ParentTaxJurisdictionID."ID"
 LEFT OUTER JOIN
@@ -47883,7 +47883,7 @@ LEFT OUTER JOIN
     AND __mj_rgc."RecordID" = CAST("t"."ID" AS VARCHAR(450))
     AND __mj_rgc."LocationType" = 'Primary'
 
-LEFT JOIN LATERAL "__mj_BizAppsAccounting"."fn_tax_jurisdiction_parent_tax_jurisdiction_id_get_hierarchy_meta"(t."ID", t."ParentTaxJurisdictionID") AS hier_ParentTaxJurisdictionID ON true
+LEFT JOIN LATERAL __mj_bizappsaccounting."fn_tax_jurisdiction_parent_tax_jurisdiction_id_get_hierarchy_meta"(t."ID", t."ParentTaxJurisdictionID") AS hier_ParentTaxJurisdictionID ON true
 $vsql$;
   rec RECORD;
 BEGIN
@@ -47926,7 +47926,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwTaxJurisdictions'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -48027,7 +48027,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwTaxJurisdictions'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -48037,7 +48037,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwTaxJurisdictions" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwTaxJurisdictions" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -48085,9 +48085,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxJurisdictions" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxJurisdictions" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxJurisdictions" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Tax Jurisdictions */
 -- ============================================================
@@ -48095,9 +48095,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cdp_Integratio
 -- Item: Permissions for vwTaxJurisdictions
 -- Generated at: 2026-12-09T18:03:43.184Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxJurisdictions" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxJurisdictions" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxJurisdictions" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxJurisdictions" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Tax Jurisdictions */
 -- ============================================================
@@ -48115,14 +48115,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateTaxJurisdiction'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateTaxJurisdiction"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateTaxJurisdiction"(
     p_id UUID DEFAULT NULL,
     p_taxauthorityid UUID DEFAULT NULL,
     p_code varchar(80) DEFAULT NULL,
@@ -48142,12 +48142,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateTaxJurisdiction"(
     p_parenttaxjurisdictionid_clear boolean DEFAULT false,
     p_parenttaxjurisdictionid UUID DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwTaxJurisdictions" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwTaxJurisdictions" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."TaxJurisdiction"
+    INSERT INTO __mj_bizappsaccounting."TaxJurisdiction"
         (
             "ID",
             "TaxAuthorityID",
@@ -48180,16 +48180,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwTaxJurisdictions"
+    SELECT * FROM __mj_bizappsaccounting."vwTaxJurisdictions"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxJurisdiction" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxJurisdiction" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxJurisdiction" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxJurisdiction" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Tax Jurisdictions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxJurisdiction" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxJurisdiction" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxJurisdiction" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxJurisdiction" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Tax Jurisdictions */
 -- ============================================================
@@ -48207,14 +48207,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateTaxJurisdiction'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxJurisdiction"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateTaxJurisdiction"(
     p_id UUID,
     p_taxauthorityid UUID DEFAULT NULL,
     p_code varchar(80) DEFAULT NULL,
@@ -48234,11 +48234,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxJurisdiction"(
     p_parenttaxjurisdictionid_clear boolean DEFAULT false,
     p_parenttaxjurisdictionid UUID DEFAULT NULL,
     p_isactive BOOLEAN DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwTaxJurisdictions" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwTaxJurisdictions" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."TaxJurisdiction"
+    UPDATE __mj_bizappsaccounting."TaxJurisdiction"
     SET
         "TaxAuthorityID" = COALESCE(p_taxauthorityid, "TaxAuthorityID"),
         "Code" = COALESCE(p_code, "Code"),
@@ -48263,18 +48263,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwTaxJurisdictions"
+    SELECT * FROM __mj_bizappsaccounting."vwTaxJurisdictions"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxJurisdiction" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxJurisdiction" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxJurisdiction" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxJurisdiction" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the TaxJurisdiction table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_tax_jurisdiction"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_tax_jurisdiction"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -48282,16 +48282,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_tax_jurisdiction" ON "__mj_BizAppsAccounting"."TaxJurisdiction";
+DROP TRIGGER IF EXISTS "trg_update_tax_jurisdiction" ON __mj_bizappsaccounting."TaxJurisdiction";
 
 CREATE TRIGGER "trg_update_tax_jurisdiction"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."TaxJurisdiction"
+BEFORE UPDATE ON __mj_bizappsaccounting."TaxJurisdiction"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_tax_jurisdiction"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_tax_jurisdiction"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Tax Jurisdictions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxJurisdiction" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxJurisdiction" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxJurisdiction" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxJurisdiction" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Tax Jurisdictions */
 -- ============================================================
@@ -48309,14 +48309,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteTaxJurisdiction'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxJurisdiction"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteTaxJurisdiction"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -48324,7 +48324,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."TaxJurisdiction"
+    DELETE FROM __mj_bizappsaccounting."TaxJurisdiction"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -48336,12 +48336,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxJurisdiction" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxJurisdiction" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxJurisdiction" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxJurisdiction" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Tax Jurisdictions */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxJurisdiction" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxJurisdiction" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxJurisdiction" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxJurisdiction" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for TaxLiability */
 -- ============================================================
@@ -48350,13 +48350,13 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxJuris
 -- Generated at: 2026-12-09T18:03:43.188Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_tax_liability_company_id"
-    ON "__mj_BizAppsAccounting"."TaxLiability" ("CompanyID");
+    ON __mj_bizappsaccounting."TaxLiability" ("CompanyID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_tax_liability_tax_authority_id"
-    ON "__mj_BizAppsAccounting"."TaxLiability" ("TaxAuthorityID");
+    ON __mj_bizappsaccounting."TaxLiability" ("TaxAuthorityID");
 
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_tax_liability_tax_jurisdiction_id"
-    ON "__mj_BizAppsAccounting"."TaxLiability" ("TaxJurisdictionID");
+    ON __mj_bizappsaccounting."TaxLiability" ("TaxJurisdictionID");
 
 /* SQL text to update entity field related entity name field map for entity field ID caaa7d7c-fa85-4cf2-89bc-d7ddd3f18114 */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => 'caaa7d7c-fa85-4cf2-89bc-d7ddd3f18114', p_RelatedEntityNameFieldMap => 'Company');
@@ -48382,7 +48382,7 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwTaxLiabilities"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwTaxLiabilities"
 AS
 SELECT
     t.*,
@@ -48390,17 +48390,17 @@ SELECT
     mjBizAppsAccountingTaxAuthority_TaxAuthorityID."Name" AS "TaxAuthority",
     mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID."Name" AS "TaxJurisdiction"
 FROM
-    "__mj_BizAppsAccounting"."TaxLiability" AS t
+    __mj_bizappsaccounting."TaxLiability" AS t
 INNER JOIN
     ${mjSchema}."Company" AS MJCompany_CompanyID
   ON
     "t"."CompanyID" = MJCompany_CompanyID."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."TaxAuthority" AS mjBizAppsAccountingTaxAuthority_TaxAuthorityID
+    __mj_bizappsaccounting."TaxAuthority" AS mjBizAppsAccountingTaxAuthority_TaxAuthorityID
   ON
     "t"."TaxAuthorityID" = mjBizAppsAccountingTaxAuthority_TaxAuthorityID."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."TaxJurisdiction" AS mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID
+    __mj_bizappsaccounting."TaxJurisdiction" AS mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID
   ON
     "t"."TaxJurisdictionID" = mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID."ID"
 $vsql$;
@@ -48445,7 +48445,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwTaxLiabilities'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -48546,7 +48546,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwTaxLiabilities'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -48556,7 +48556,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwTaxLiabilities" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwTaxLiabilities" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -48604,9 +48604,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxLiabilities" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxLiabilities" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxLiabilities" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxLiabilities" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxLiabilities" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxLiabilities" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Tax Liabilities */
 -- ============================================================
@@ -48614,9 +48614,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxLiabilities" TO "cdp_Integration"
 -- Item: Permissions for vwTaxLiabilities
 -- Generated at: 2026-12-09T18:03:43.190Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxLiabilities" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxLiabilities" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxLiabilities" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxLiabilities" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxLiabilities" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxLiabilities" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Tax Liabilities */
 -- ============================================================
@@ -48634,14 +48634,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateTaxLiability'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateTaxLiability"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateTaxLiability"(
     p_id UUID DEFAULT NULL,
     p_companyid UUID DEFAULT NULL,
     p_taxauthorityid UUID DEFAULT NULL,
@@ -48653,12 +48653,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateTaxLiability"(
     p_duedate date DEFAULT NULL,
     p_filingfrequency_clear boolean DEFAULT false,
     p_filingfrequency varchar(20) DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwTaxLiabilities" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwTaxLiabilities" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."TaxLiability"
+    INSERT INTO __mj_bizappsaccounting."TaxLiability"
         (
             "ID",
             "CompanyID",
@@ -48685,16 +48685,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwTaxLiabilities"
+    SELECT * FROM __mj_bizappsaccounting."vwTaxLiabilities"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxLiability" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxLiability" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxLiability" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxLiability" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Tax Liabilities */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxLiability" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxLiability" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxLiability" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxLiability" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Tax Liabilities */
 -- ============================================================
@@ -48712,14 +48712,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateTaxLiability'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxLiability"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateTaxLiability"(
     p_id UUID,
     p_companyid UUID DEFAULT NULL,
     p_taxauthorityid UUID DEFAULT NULL,
@@ -48731,11 +48731,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxLiability"(
     p_duedate date DEFAULT NULL,
     p_filingfrequency_clear boolean DEFAULT false,
     p_filingfrequency varchar(20) DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwTaxLiabilities" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwTaxLiabilities" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."TaxLiability"
+    UPDATE __mj_bizappsaccounting."TaxLiability"
     SET
         "CompanyID" = COALESCE(p_companyid, "CompanyID"),
         "TaxAuthorityID" = COALESCE(p_taxauthorityid, "TaxAuthorityID"),
@@ -48757,18 +48757,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwTaxLiabilities"
+    SELECT * FROM __mj_bizappsaccounting."vwTaxLiabilities"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxLiability" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxLiability" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxLiability" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxLiability" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the TaxLiability table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_tax_liability"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_tax_liability"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -48776,16 +48776,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_tax_liability" ON "__mj_BizAppsAccounting"."TaxLiability";
+DROP TRIGGER IF EXISTS "trg_update_tax_liability" ON __mj_bizappsaccounting."TaxLiability";
 
 CREATE TRIGGER "trg_update_tax_liability"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."TaxLiability"
+BEFORE UPDATE ON __mj_bizappsaccounting."TaxLiability"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_tax_liability"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_tax_liability"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Tax Liabilities */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxLiability" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxLiability" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxLiability" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxLiability" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Tax Liabilities */
 -- ============================================================
@@ -48803,14 +48803,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteTaxLiability'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxLiability"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteTaxLiability"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -48818,7 +48818,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."TaxLiability"
+    DELETE FROM __mj_bizappsaccounting."TaxLiability"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -48830,12 +48830,12 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxLiability" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxLiability" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxLiability" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxLiability" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Tax Liabilities */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxLiability" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxLiability" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxLiability" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxLiability" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* Index for Foreign Keys for TaxRate */
 -- ============================================================
@@ -48844,7 +48844,7 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxLiabi
 -- Generated at: 2026-12-09T18:03:43.193Z
 -- ============================================================
 CREATE INDEX IF NOT EXISTS "idx_auto_mj_fkey_tax_rate_tax_jurisdiction_id"
-    ON "__mj_BizAppsAccounting"."TaxRate" ("TaxJurisdictionID");
+    ON __mj_bizappsaccounting."TaxRate" ("TaxJurisdictionID");
 
 /* SQL text to update entity field related entity name field map for entity field ID 92c51c91-22c3-4179-a752-6c6b270865a0 */
 SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_EntityFieldID => '92c51c91-22c3-4179-a752-6c6b270865a0', p_RelatedEntityNameFieldMap => 'TaxJurisdiction');
@@ -48864,15 +48864,15 @@ SELECT * FROM ${mjSchema}."spUpdateEntityFieldRelatedEntityNameFieldMap"(p_Entit
 ------------------------------------------------------------
 DO $vw_regen$
 DECLARE
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwTaxRates"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwTaxRates"
 AS
 SELECT
     t.*,
     mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID."Name" AS "TaxJurisdiction"
 FROM
-    "__mj_BizAppsAccounting"."TaxRate" AS t
+    __mj_bizappsaccounting."TaxRate" AS t
 INNER JOIN
-    "__mj_BizAppsAccounting"."TaxJurisdiction" AS mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID
+    __mj_bizappsaccounting."TaxJurisdiction" AS mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID
   ON
     "t"."TaxJurisdictionID" = mjBizAppsAccountingTaxJurisdiction_TaxJurisdictionID."ID"
 $vsql$;
@@ -48917,7 +48917,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       JOIN pg_class dc ON dc.oid = r.ev_class AND dc.relkind IN ('v', 'm')
       JOIN pg_class tc ON tc.oid = d.refobjid
       JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-      WHERE tn.nspname = '__mj_BizAppsAccounting'
+      WHERE tn.nspname = '__mj_bizappsaccounting'
         AND tc.relname = 'vwTaxRates'
         AND tc.relkind IN ('v', 'm')
         AND dc.oid <> tc.oid
@@ -49018,7 +49018,7 @@ EXCEPTION WHEN invalid_table_definition THEN
       WHERE (c.oid IN (SELECT view_oid FROM _vw_regen_dep_oids)
              OR c.oid = (SELECT tc.oid FROM pg_class tc
                          JOIN pg_namespace tn ON tn.oid = tc.relnamespace
-                         WHERE tn.nspname = '__mj_BizAppsAccounting'
+                         WHERE tn.nspname = '__mj_bizappsaccounting'
                            AND tc.relname = 'vwTaxRates'
                            AND tc.relkind IN ('v', 'm')))
         AND (pp.prorettype = c.reltype
@@ -49028,7 +49028,7 @@ EXCEPTION WHEN invalid_table_definition THEN
                           AND d.refobjid = c.oid))
   );
 
-  DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwTaxRates" CASCADE;
+  DROP VIEW IF EXISTS __mj_bizappsaccounting."vwTaxRates" CASCADE;
   EXECUTE vsql;
 
   -- Replay captured dependents. Best-effort: log + continue on failure.
@@ -49076,9 +49076,9 @@ EXCEPTION WHEN invalid_table_definition THEN
   DROP TABLE _vw_regen_dep_oids;
   DROP TABLE _vw_regen_fn_deps;
 END $vw_regen$;
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxRates" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxRates" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxRates" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxRates" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxRates" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxRates" TO "cdp_Integration";
 
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Tax Rates */
 -- ============================================================
@@ -49086,9 +49086,9 @@ GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxRates" TO "cdp_Integration";
 -- Item: Permissions for vwTaxRates
 -- Generated at: 2026-12-09T18:03:43.194Z
 -- ============================================================
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxRates" TO "cdp_UI";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxRates" TO "cdp_Developer";
-GRANT SELECT ON "__mj_BizAppsAccounting"."vwTaxRates" TO "cdp_Integration";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxRates" TO "cdp_UI";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxRates" TO "cdp_Developer";
+GRANT SELECT ON __mj_bizappsaccounting."vwTaxRates" TO "cdp_Integration";
 
 /* spCreate SQL for MJ_BizApps_Accounting: Tax Rates */
 -- ============================================================
@@ -49106,14 +49106,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateTaxRate'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateTaxRate"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateTaxRate"(
     p_id UUID DEFAULT NULL,
     p_taxjurisdictionid UUID DEFAULT NULL,
     p_taxcategory varchar(50) DEFAULT NULL,
@@ -49122,12 +49122,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateTaxRate"(
     p_effectiveto_clear boolean DEFAULT false,
     p_effectiveto date DEFAULT NULL,
     p_source varchar(50) DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwTaxRates" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwTaxRates" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."TaxRate"
+    INSERT INTO __mj_bizappsaccounting."TaxRate"
         (
             "ID",
             "TaxJurisdictionID",
@@ -49150,16 +49150,16 @@ BEGIN
     ;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwTaxRates"
+    SELECT * FROM __mj_bizappsaccounting."vwTaxRates"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spCreate Permissions for MJ_BizApps_Accounting: Tax Rates */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateTaxRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateTaxRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spUpdate SQL for MJ_BizApps_Accounting: Tax Rates */
 -- ============================================================
@@ -49177,14 +49177,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateTaxRate'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxRate"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateTaxRate"(
     p_id UUID,
     p_taxjurisdictionid UUID DEFAULT NULL,
     p_taxcategory varchar(50) DEFAULT NULL,
@@ -49193,11 +49193,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxRate"(
     p_effectiveto_clear boolean DEFAULT false,
     p_effectiveto date DEFAULT NULL,
     p_source varchar(50) DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwTaxRates" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwTaxRates" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."TaxRate"
+    UPDATE __mj_bizappsaccounting."TaxRate"
     SET
         "TaxJurisdictionID" = COALESCE(p_taxjurisdictionid, "TaxJurisdictionID"),
         "TaxCategory" = COALESCE(p_taxcategory, "TaxCategory"),
@@ -49217,18 +49217,18 @@ BEGIN
 
     -- Return the updated record from the base view
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwTaxRates"
+    SELECT * FROM __mj_bizappsaccounting."vwTaxRates"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 ------------------------------------------------------------
 ----- TRIGGER FOR __mj_UpdatedAt field for the TaxRate table
 ------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_tax_rate"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fn_trg_update_tax_rate"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
@@ -49236,16 +49236,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trg_update_tax_rate" ON "__mj_BizAppsAccounting"."TaxRate";
+DROP TRIGGER IF EXISTS "trg_update_tax_rate" ON __mj_bizappsaccounting."TaxRate";
 
 CREATE TRIGGER "trg_update_tax_rate"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."TaxRate"
+BEFORE UPDATE ON __mj_bizappsaccounting."TaxRate"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."fn_trg_update_tax_rate"();
+EXECUTE FUNCTION __mj_bizappsaccounting."fn_trg_update_tax_rate"();
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: Tax Rates */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateTaxRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateTaxRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete SQL for MJ_BizApps_Accounting: Tax Rates */
 -- ============================================================
@@ -49263,14 +49263,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spDeleteTaxRate'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxRate"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteTaxRate"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
@@ -49278,7 +49278,7 @@ DECLARE
     v_affected_count INTEGER;
 BEGIN
 
-    DELETE FROM "__mj_BizAppsAccounting"."TaxRate"
+    DELETE FROM __mj_bizappsaccounting."TaxRate"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -49290,10 +49290,10 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 /* spDelete Permissions for MJ_BizApps_Accounting: Tax Rates */
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteTaxRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxRate" TO "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteTaxRate" TO "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 

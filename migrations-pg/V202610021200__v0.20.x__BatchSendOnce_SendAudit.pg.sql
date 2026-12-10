@@ -9,9 +9,9 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Schema
 --
--- The schema name is quoted so it keeps its case. `mj migrate --schema` (Skyway) and the Open App
--- installer create the schema quoted, and MJ quotes it in runtime SQL. Unquoted, PostgreSQL folds it
--- to __mj_bizappsaccounting, a different and empty schema.
+-- The schema name is emitted UNQUOTED in lowercase (__mj_bizappsaccounting), matching
+-- Skyway's defaultSchema and other BizApps PostgreSQL schemas so DDL, views, functions,
+-- grants, and migration history all live in the same lowercase schema.
 --
 -- DOWNSTREAM NOTE for the build engineer: a PostgreSQL database that was populated by an EARLIER
 -- converter — one that emitted a quoted, case-preserved name — already holds that mixed-case
@@ -21,8 +21,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -118,38 +118,38 @@ SET standard_conforming_strings = on;
 -- -----------------------------------------------------------------------------
 -- 1. Who sent it, and how many times
 -- -----------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
  ADD COLUMN IF NOT EXISTS "SentByUserID"      UUID NULL,
  ADD COLUMN IF NOT EXISTS "SendAttemptCount"  INTEGER              NOT NULL CONSTRAINT "DF_JournalEntryBatch_SendAttemptCount" DEFAULT 0,
  ADD CONSTRAINT "FK_JournalEntryBatch_SentBy" FOREIGN KEY ("SentByUserID") REFERENCES ${mjSchema}."User"("ID") DEFERRABLE INITIALLY DEFERRED,
  ADD CONSTRAINT "CK_JournalEntryBatch_SendAttemptCount" CHECK ("SendAttemptCount" >= 0);
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_CompanyID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("CompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_CompanyID" ON __mj_bizappsaccounting."JournalEntryBatch" ("CompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_SummaryJournalEntryID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("SummaryJournalEntryID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_SummaryJournalEntryID" ON __mj_bizappsaccounting."JournalEntryBatch" ("SummaryJournalEntryID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_BatchedByUserID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("BatchedByUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_BatchedByUserID" ON __mj_bizappsaccounting."JournalEntryBatch" ("BatchedByUserID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ApprovedByUserID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("ApprovedByUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ApprovedByUserID" ON __mj_bizappsaccounting."JournalEntryBatch" ("ApprovedByUserID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ApprovalTaskID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("ApprovalTaskID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ApprovalTaskID" ON __mj_bizappsaccounting."JournalEntryBatch" ("ApprovalTaskID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ArchivedByUserID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("ArchivedByUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ArchivedByUserID" ON __mj_bizappsaccounting."JournalEntryBatch" ("ArchivedByUserID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_CancelledByUserID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("CancelledByUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_CancelledByUserID" ON __mj_bizappsaccounting."JournalEntryBatch" ("CancelledByUserID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ERPNotPostedConfirm_c6068293" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("ERPNotPostedConfirmedByUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ERPNotPostedConfirm_c6068293" ON __mj_bizappsaccounting."JournalEntryBatch" ("ERPNotPostedConfirmedByUserID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_SentByUserID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("SentByUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_SentByUserID" ON __mj_bizappsaccounting."JournalEntryBatch" ("SentByUserID");
 
 
 -- ===================== Views =====================
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntryBatches';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryBatches"
 AS SELECT
     j.*,
     "MJCompany_CompanyID"."Name" AS "Company",
@@ -162,13 +162,13 @@ AS SELECT
     "MJUser_ERPNotPostedConfirmedByUserID"."Name" AS "ERPNotPostedConfirmedByUser",
     "MJUser_SentByUserID"."Name" AS "SentByUser"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryBatch" AS j
+    __mj_bizappsaccounting."JournalEntryBatch" AS j
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
     j."CompanyID" = "MJCompany_CompanyID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS "mjBizAppsAccountingJournalEntry_SummaryJournalEntryID"
+    __mj_bizappsaccounting."JournalEntry" AS "mjBizAppsAccountingJournalEntry_SummaryJournalEntryID"
   ON
     j."SummaryJournalEntryID" = "mjBizAppsAccountingJournalEntry_SummaryJournalEntryID"."ID"
 INNER JOIN
@@ -289,7 +289,7 @@ $do$;
 -- -- -----------------------------------------------------------------------------
 -- 3. One send at a time, from Approved or Failed, each the count's next value
 -- -------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgUpdateJournalEntryBatch_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgUpdateJournalEntryBatch_func"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" = NOW();
@@ -297,11 +297,11 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trgUpdateJournalEntryBatch" ON "__mj_BizAppsAccounting"."JournalEntryBatch";
+DROP TRIGGER IF EXISTS "trgUpdateJournalEntryBatch" ON __mj_bizappsaccounting."JournalEntryBatch";
 CREATE TRIGGER "trgUpdateJournalEntryBatch"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."JournalEntryBatch"
+BEFORE UPDATE ON __mj_bizappsaccounting."JournalEntryBatch"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgUpdateJournalEntryBatch_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgUpdateJournalEntryBatch_func"();
 
 
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================
@@ -314,7 +314,7 @@ EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgUpdateJournalEntryBatch_func"();
 -- never sent. SentByUserID stays NULL — unknown, not asserted. Runs before the
 -- trigger exists.
 -- -----------------------------------------------------------------------------
-UPDATE "__mj_BizAppsAccounting"."JournalEntryBatch"
+UPDATE __mj_bizappsaccounting."JournalEntryBatch"
 SET "SendAttemptCount" = 1
 WHERE "SentAt" IS NOT NULL;
 
@@ -618,10 +618,10 @@ END $$;
 
 -- ===================== Grants =====================
 
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -632,10 +632,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO 
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -650,14 +650,14 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO 
 ----- CREATE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -672,12 +672,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -692,24 +692,24 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to delete unneeded entity fields (1 scoped entities) */
 
 
 -- ===================== Comments =====================
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."SentAt" IS 'When the batch last entered Sent. A retry overwrites it; SendAttemptCount counts the sends, and ${mjSchema}.RecordChange keeps each earlier value.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."SentAt" IS 'When the batch last entered Sent. A retry overwrites it; SendAttemptCount counts the sends, and ${mjSchema}.RecordChange keeps each earlier value.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."SentByUserID" IS 'User whose dispatch last moved the batch into Sent. Stamped on every send; changes at no other time. NULL for batches sent before this column existed.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."SentByUserID" IS 'User whose dispatch last moved the batch into Sent. Stamped on every send; changes at no other time. NULL for batches sent before this column existed.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."SendAttemptCount" IS 'Dispatch attempts that moved the batch into Sent, including a retry that finds the batch already in the ERP and a first send the pre-flight lookup refuses; neither calls the ERP. A retry refused before Sent is not counted. Each send must advance it by one (trg_JournalEntryBatch_SendOnce). Batches sent before this column existed read 1.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."SendAttemptCount" IS 'Dispatch attempts that moved the batch into Sent, including a retry that finds the batch already in the ERP and a first send the pre-flight lookup refuses; neither calls the ERP. A retry refused before Sent is not counted. Each send must advance it by one (trg_JournalEntryBatch_SendOnce). Batches sent before this column existed read 1.';
 
 
 -- ===================== Other =====================

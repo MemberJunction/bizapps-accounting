@@ -8,8 +8,8 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Schema
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 SET standard_conforming_strings = on;
 

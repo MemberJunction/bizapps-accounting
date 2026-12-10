@@ -21,8 +21,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -68,7 +68,7 @@ SET standard_conforming_strings = on;
 --
 -- CORRECTION 1 — SCHEMA PLACEHOLDERS (37 app + 38 core). The emitted SQL
 -- carried literal schema names. Core procedures must not be bound to this app's
--- schema: `mj migrate --schema "__mj_BizAppsAccounting"` binds the flyway default
+-- schema: `mj migrate --schema __mj_bizappsaccounting` binds the flyway default
 -- schema placeholder to THIS app, while spUpdateEntityField, spCreateEntityAction
 -- and friends exist only in the MJ core schema. So core calls now use the
 -- mjSchema placeholder and this app's calls use the flyway default one, matching
@@ -1008,7 +1008,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_f92d7f79,
     'Code', p_Code_f92d7f79,
     'Name', p_Name_f92d7f79,
@@ -1017,7 +1017,7 @@ BEGIN
     'IsActive', p_IsActive_f92d7f79
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_f92d7f79, p_Code := p_Code_f92d7f79, p_Name := p_Name_f92d7f79, p_Symbol := p_Symbol_f92d7f79, p_DecimalPlaces := p_DecimalPlaces_f92d7f79, p_IsActive := p_IsActive_f92d7f79);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_f92d7f79, p_Code := p_Code_f92d7f79, p_Name := p_Name_f92d7f79, p_Symbol := p_Symbol_f92d7f79, p_DecimalPlaces := p_DecimalPlaces_f92d7f79, p_IsActive := p_IsActive_f92d7f79);
   END IF;
 END $mj$;
 
@@ -1042,7 +1042,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_5960257d,
     'Code', p_Code_5960257d,
     'Name', p_Name_5960257d,
@@ -1051,7 +1051,7 @@ BEGIN
     'IsActive', p_IsActive_5960257d
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_5960257d, p_Code := p_Code_5960257d, p_Name := p_Name_5960257d, p_Symbol := p_Symbol_5960257d, p_DecimalPlaces := p_DecimalPlaces_5960257d, p_IsActive := p_IsActive_5960257d);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_5960257d, p_Code := p_Code_5960257d, p_Name := p_Name_5960257d, p_Symbol := p_Symbol_5960257d, p_DecimalPlaces := p_DecimalPlaces_5960257d, p_IsActive := p_IsActive_5960257d);
   END IF;
 END $mj$;
 
@@ -1076,7 +1076,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_9035ca64,
     'Code', p_Code_9035ca64,
     'Name', p_Name_9035ca64,
@@ -1085,7 +1085,7 @@ BEGIN
     'IsActive', p_IsActive_9035ca64
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_9035ca64, p_Code := p_Code_9035ca64, p_Name := p_Name_9035ca64, p_Symbol := p_Symbol_9035ca64, p_DecimalPlaces := p_DecimalPlaces_9035ca64, p_IsActive := p_IsActive_9035ca64);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_9035ca64, p_Code := p_Code_9035ca64, p_Name := p_Name_9035ca64, p_Symbol := p_Symbol_9035ca64, p_DecimalPlaces := p_DecimalPlaces_9035ca64, p_IsActive := p_IsActive_9035ca64);
   END IF;
 END $mj$;
 
@@ -1110,7 +1110,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_2f93a7b2,
     'Code', p_Code_2f93a7b2,
     'Name', p_Name_2f93a7b2,
@@ -1119,7 +1119,7 @@ BEGIN
     'IsActive', p_IsActive_2f93a7b2
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_2f93a7b2, p_Code := p_Code_2f93a7b2, p_Name := p_Name_2f93a7b2, p_Symbol := p_Symbol_2f93a7b2, p_DecimalPlaces := p_DecimalPlaces_2f93a7b2, p_IsActive := p_IsActive_2f93a7b2);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_2f93a7b2, p_Code := p_Code_2f93a7b2, p_Name := p_Name_2f93a7b2, p_Symbol := p_Symbol_2f93a7b2, p_DecimalPlaces := p_DecimalPlaces_2f93a7b2, p_IsActive := p_IsActive_2f93a7b2);
   END IF;
 END $mj$;
 
@@ -1144,7 +1144,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_31d44425,
     'Code', p_Code_31d44425,
     'Name', p_Name_31d44425,
@@ -1153,7 +1153,7 @@ BEGIN
     'IsActive', p_IsActive_31d44425
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_31d44425, p_Code := p_Code_31d44425, p_Name := p_Name_31d44425, p_Symbol := p_Symbol_31d44425, p_DecimalPlaces := p_DecimalPlaces_31d44425, p_IsActive := p_IsActive_31d44425);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_31d44425, p_Code := p_Code_31d44425, p_Name := p_Name_31d44425, p_Symbol := p_Symbol_31d44425, p_DecimalPlaces := p_DecimalPlaces_31d44425, p_IsActive := p_IsActive_31d44425);
   END IF;
 END $mj$;
 
@@ -1178,7 +1178,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_9aa47e2b,
     'Code', p_Code_9aa47e2b,
     'Name', p_Name_9aa47e2b,
@@ -1187,7 +1187,7 @@ BEGIN
     'IsActive', p_IsActive_9aa47e2b
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_9aa47e2b, p_Code := p_Code_9aa47e2b, p_Name := p_Name_9aa47e2b, p_Symbol := p_Symbol_9aa47e2b, p_DecimalPlaces := p_DecimalPlaces_9aa47e2b, p_IsActive := p_IsActive_9aa47e2b);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_9aa47e2b, p_Code := p_Code_9aa47e2b, p_Name := p_Name_9aa47e2b, p_Symbol := p_Symbol_9aa47e2b, p_DecimalPlaces := p_DecimalPlaces_9aa47e2b, p_IsActive := p_IsActive_9aa47e2b);
   END IF;
 END $mj$;
 
@@ -1212,7 +1212,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_76f71999,
     'Code', p_Code_76f71999,
     'Name', p_Name_76f71999,
@@ -1221,7 +1221,7 @@ BEGIN
     'IsActive', p_IsActive_76f71999
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_76f71999, p_Code := p_Code_76f71999, p_Name := p_Name_76f71999, p_Symbol := p_Symbol_76f71999, p_DecimalPlaces := p_DecimalPlaces_76f71999, p_IsActive := p_IsActive_76f71999);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_76f71999, p_Code := p_Code_76f71999, p_Name := p_Name_76f71999, p_Symbol := p_Symbol_76f71999, p_DecimalPlaces := p_DecimalPlaces_76f71999, p_IsActive := p_IsActive_76f71999);
   END IF;
 END $mj$;
 
@@ -1246,7 +1246,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_af15b910,
     'Code', p_Code_af15b910,
     'Name', p_Name_af15b910,
@@ -1255,7 +1255,7 @@ BEGIN
     'IsActive', p_IsActive_af15b910
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_af15b910, p_Code := p_Code_af15b910, p_Name := p_Name_af15b910, p_Symbol := p_Symbol_af15b910, p_DecimalPlaces := p_DecimalPlaces_af15b910, p_IsActive := p_IsActive_af15b910);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_af15b910, p_Code := p_Code_af15b910, p_Name := p_Name_af15b910, p_Symbol := p_Symbol_af15b910, p_DecimalPlaces := p_DecimalPlaces_af15b910, p_IsActive := p_IsActive_af15b910);
   END IF;
 END $mj$;
 
@@ -1280,7 +1280,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_c5dc5772,
     'Code', p_Code_c5dc5772,
     'Name', p_Name_c5dc5772,
@@ -1289,7 +1289,7 @@ BEGIN
     'IsActive', p_IsActive_c5dc5772
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_c5dc5772, p_Code := p_Code_c5dc5772, p_Name := p_Name_c5dc5772, p_Symbol := p_Symbol_c5dc5772, p_DecimalPlaces := p_DecimalPlaces_c5dc5772, p_IsActive := p_IsActive_c5dc5772);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_c5dc5772, p_Code := p_Code_c5dc5772, p_Name := p_Name_c5dc5772, p_Symbol := p_Symbol_c5dc5772, p_DecimalPlaces := p_DecimalPlaces_c5dc5772, p_IsActive := p_IsActive_c5dc5772);
   END IF;
 END $mj$;
 
@@ -1314,7 +1314,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_d124eee7,
     'Code', p_Code_d124eee7,
     'Name', p_Name_d124eee7,
@@ -1323,7 +1323,7 @@ BEGIN
     'IsActive', p_IsActive_d124eee7
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_d124eee7, p_Code := p_Code_d124eee7, p_Name := p_Name_d124eee7, p_Symbol := p_Symbol_d124eee7, p_DecimalPlaces := p_DecimalPlaces_d124eee7, p_IsActive := p_IsActive_d124eee7);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_d124eee7, p_Code := p_Code_d124eee7, p_Name := p_Name_d124eee7, p_Symbol := p_Symbol_d124eee7, p_DecimalPlaces := p_DecimalPlaces_d124eee7, p_IsActive := p_IsActive_d124eee7);
   END IF;
 END $mj$;
 
@@ -1348,7 +1348,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_0da17e08,
     'Code', p_Code_0da17e08,
     'Name', p_Name_0da17e08,
@@ -1357,7 +1357,7 @@ BEGIN
     'IsActive', p_IsActive_0da17e08
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_0da17e08, p_Code := p_Code_0da17e08, p_Name := p_Name_0da17e08, p_Symbol := p_Symbol_0da17e08, p_DecimalPlaces := p_DecimalPlaces_0da17e08, p_IsActive := p_IsActive_0da17e08);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_0da17e08, p_Code := p_Code_0da17e08, p_Name := p_Name_0da17e08, p_Symbol := p_Symbol_0da17e08, p_DecimalPlaces := p_DecimalPlaces_0da17e08, p_IsActive := p_IsActive_0da17e08);
   END IF;
 END $mj$;
 
@@ -1382,7 +1382,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_74d9c704,
     'Code', p_Code_74d9c704,
     'Name', p_Name_74d9c704,
@@ -1391,7 +1391,7 @@ BEGIN
     'IsActive', p_IsActive_74d9c704
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_74d9c704, p_Code := p_Code_74d9c704, p_Name := p_Name_74d9c704, p_Symbol := p_Symbol_74d9c704, p_DecimalPlaces := p_DecimalPlaces_74d9c704, p_IsActive := p_IsActive_74d9c704);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_74d9c704, p_Code := p_Code_74d9c704, p_Name := p_Name_74d9c704, p_Symbol := p_Symbol_74d9c704, p_DecimalPlaces := p_DecimalPlaces_74d9c704, p_IsActive := p_IsActive_74d9c704);
   END IF;
 END $mj$;
 
@@ -1416,7 +1416,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_447fc41b,
     'Code', p_Code_447fc41b,
     'Name', p_Name_447fc41b,
@@ -1425,7 +1425,7 @@ BEGIN
     'IsActive', p_IsActive_447fc41b
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_447fc41b, p_Code := p_Code_447fc41b, p_Name := p_Name_447fc41b, p_Symbol := p_Symbol_447fc41b, p_DecimalPlaces := p_DecimalPlaces_447fc41b, p_IsActive := p_IsActive_447fc41b);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_447fc41b, p_Code := p_Code_447fc41b, p_Name := p_Name_447fc41b, p_Symbol := p_Symbol_447fc41b, p_DecimalPlaces := p_DecimalPlaces_447fc41b, p_IsActive := p_IsActive_447fc41b);
   END IF;
 END $mj$;
 
@@ -1450,7 +1450,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_140d02ee,
     'Code', p_Code_140d02ee,
     'Name', p_Name_140d02ee,
@@ -1459,7 +1459,7 @@ BEGIN
     'IsActive', p_IsActive_140d02ee
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_140d02ee, p_Code := p_Code_140d02ee, p_Name := p_Name_140d02ee, p_Symbol := p_Symbol_140d02ee, p_DecimalPlaces := p_DecimalPlaces_140d02ee, p_IsActive := p_IsActive_140d02ee);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_140d02ee, p_Code := p_Code_140d02ee, p_Name := p_Name_140d02ee, p_Symbol := p_Symbol_140d02ee, p_DecimalPlaces := p_DecimalPlaces_140d02ee, p_IsActive := p_IsActive_140d02ee);
   END IF;
 END $mj$;
 
@@ -1484,7 +1484,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_7d8d16b6,
     'Code', p_Code_7d8d16b6,
     'Name', p_Name_7d8d16b6,
@@ -1493,7 +1493,7 @@ BEGIN
     'IsActive', p_IsActive_7d8d16b6
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_7d8d16b6, p_Code := p_Code_7d8d16b6, p_Name := p_Name_7d8d16b6, p_Symbol := p_Symbol_7d8d16b6, p_DecimalPlaces := p_DecimalPlaces_7d8d16b6, p_IsActive := p_IsActive_7d8d16b6);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_7d8d16b6, p_Code := p_Code_7d8d16b6, p_Name := p_Name_7d8d16b6, p_Symbol := p_Symbol_7d8d16b6, p_DecimalPlaces := p_DecimalPlaces_7d8d16b6, p_IsActive := p_IsActive_7d8d16b6);
   END IF;
 END $mj$;
 
@@ -1518,7 +1518,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_bd7ccd31,
     'Code', p_Code_bd7ccd31,
     'Name', p_Name_bd7ccd31,
@@ -1527,7 +1527,7 @@ BEGIN
     'IsActive', p_IsActive_bd7ccd31
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_bd7ccd31, p_Code := p_Code_bd7ccd31, p_Name := p_Name_bd7ccd31, p_Symbol := p_Symbol_bd7ccd31, p_DecimalPlaces := p_DecimalPlaces_bd7ccd31, p_IsActive := p_IsActive_bd7ccd31);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_bd7ccd31, p_Code := p_Code_bd7ccd31, p_Name := p_Name_bd7ccd31, p_Symbol := p_Symbol_bd7ccd31, p_DecimalPlaces := p_DecimalPlaces_bd7ccd31, p_IsActive := p_IsActive_bd7ccd31);
   END IF;
 END $mj$;
 
@@ -1552,7 +1552,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_c39bcf65,
     'Code', p_Code_c39bcf65,
     'Name', p_Name_c39bcf65,
@@ -1561,7 +1561,7 @@ BEGIN
     'IsActive', p_IsActive_c39bcf65
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_c39bcf65, p_Code := p_Code_c39bcf65, p_Name := p_Name_c39bcf65, p_Symbol := p_Symbol_c39bcf65, p_DecimalPlaces := p_DecimalPlaces_c39bcf65, p_IsActive := p_IsActive_c39bcf65);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_c39bcf65, p_Code := p_Code_c39bcf65, p_Name := p_Name_c39bcf65, p_Symbol := p_Symbol_c39bcf65, p_DecimalPlaces := p_DecimalPlaces_c39bcf65, p_IsActive := p_IsActive_c39bcf65);
   END IF;
 END $mj$;
 
@@ -1586,7 +1586,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_9a21fd4e,
     'Code', p_Code_9a21fd4e,
     'Name', p_Name_9a21fd4e,
@@ -1595,7 +1595,7 @@ BEGIN
     'IsActive', p_IsActive_9a21fd4e
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_9a21fd4e, p_Code := p_Code_9a21fd4e, p_Name := p_Name_9a21fd4e, p_Symbol := p_Symbol_9a21fd4e, p_DecimalPlaces := p_DecimalPlaces_9a21fd4e, p_IsActive := p_IsActive_9a21fd4e);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_9a21fd4e, p_Code := p_Code_9a21fd4e, p_Name := p_Name_9a21fd4e, p_Symbol := p_Symbol_9a21fd4e, p_DecimalPlaces := p_DecimalPlaces_9a21fd4e, p_IsActive := p_IsActive_9a21fd4e);
   END IF;
 END $mj$;
 
@@ -1620,7 +1620,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_a7aa0177,
     'Code', p_Code_a7aa0177,
     'Name', p_Name_a7aa0177,
@@ -1629,7 +1629,7 @@ BEGIN
     'IsActive', p_IsActive_a7aa0177
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_a7aa0177, p_Code := p_Code_a7aa0177, p_Name := p_Name_a7aa0177, p_Symbol := p_Symbol_a7aa0177, p_DecimalPlaces := p_DecimalPlaces_a7aa0177, p_IsActive := p_IsActive_a7aa0177);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_a7aa0177, p_Code := p_Code_a7aa0177, p_Name := p_Name_a7aa0177, p_Symbol := p_Symbol_a7aa0177, p_DecimalPlaces := p_DecimalPlaces_a7aa0177, p_IsActive := p_IsActive_a7aa0177);
   END IF;
 END $mj$;
 
@@ -1654,7 +1654,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateCurrency'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_data := jsonb_build_object(
     'ID', p_ID_1e128bfa,
     'Code', p_Code_1e128bfa,
     'Name', p_Name_1e128bfa,
@@ -1663,7 +1663,7 @@ BEGIN
     'IsActive', p_IsActive_1e128bfa
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateCurrency"(p_ID := p_ID_1e128bfa, p_Code := p_Code_1e128bfa, p_Name := p_Name_1e128bfa, p_Symbol := p_Symbol_1e128bfa, p_DecimalPlaces := p_DecimalPlaces_1e128bfa, p_IsActive := p_IsActive_1e128bfa);
+    PERFORM __mj_bizappsaccounting."spCreateCurrency"(p_ID := p_ID_1e128bfa, p_Code := p_Code_1e128bfa, p_Name := p_Name_1e128bfa, p_Symbol := p_Symbol_1e128bfa, p_DecimalPlaces := p_DecimalPlaces_1e128bfa, p_IsActive := p_IsActive_1e128bfa);
   END IF;
 END $mj$;
 
@@ -1690,7 +1690,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateJournalEntryType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_data := jsonb_build_object(
     'ID', p_ID_6c723ac5,
     'Code', p_Code_6c723ac5,
     'Name', p_Name_6c723ac5,
@@ -1700,7 +1700,7 @@ BEGIN
     'IsActive', p_IsActive_6c723ac5
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_ID := p_ID_6c723ac5, p_Code := p_Code_6c723ac5, p_Name := p_Name_6c723ac5, p_Description := p_Description_6c723ac5, p_IsSystem := p_IsSystem_6c723ac5, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_6c723ac5, p_IsActive := p_IsActive_6c723ac5);
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_ID := p_ID_6c723ac5, p_Code := p_Code_6c723ac5, p_Name := p_Name_6c723ac5, p_Description := p_Description_6c723ac5, p_IsSystem := p_IsSystem_6c723ac5, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_6c723ac5, p_IsActive := p_IsActive_6c723ac5);
   END IF;
 END $mj$;
 
@@ -1727,7 +1727,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateJournalEntryType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_data := jsonb_build_object(
     'ID', p_ID_83249ef6,
     'Code', p_Code_83249ef6,
     'Name', p_Name_83249ef6,
@@ -1737,7 +1737,7 @@ BEGIN
     'IsActive', p_IsActive_83249ef6
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_ID := p_ID_83249ef6, p_Code := p_Code_83249ef6, p_Name := p_Name_83249ef6, p_Description := p_Description_83249ef6, p_IsSystem := p_IsSystem_83249ef6, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_83249ef6, p_IsActive := p_IsActive_83249ef6);
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_ID := p_ID_83249ef6, p_Code := p_Code_83249ef6, p_Name := p_Name_83249ef6, p_Description := p_Description_83249ef6, p_IsSystem := p_IsSystem_83249ef6, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_83249ef6, p_IsActive := p_IsActive_83249ef6);
   END IF;
 END $mj$;
 
@@ -1764,7 +1764,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateJournalEntryType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_data := jsonb_build_object(
     'ID', p_ID_1874c961,
     'Code', p_Code_1874c961,
     'Name', p_Name_1874c961,
@@ -1774,7 +1774,7 @@ BEGIN
     'IsActive', p_IsActive_1874c961
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_ID := p_ID_1874c961, p_Code := p_Code_1874c961, p_Name := p_Name_1874c961, p_Description := p_Description_1874c961, p_IsSystem := p_IsSystem_1874c961, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_1874c961, p_IsActive := p_IsActive_1874c961);
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_ID := p_ID_1874c961, p_Code := p_Code_1874c961, p_Name := p_Name_1874c961, p_Description := p_Description_1874c961, p_IsSystem := p_IsSystem_1874c961, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_1874c961, p_IsActive := p_IsActive_1874c961);
   END IF;
 END $mj$;
 
@@ -1801,7 +1801,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateJournalEntryType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_data := jsonb_build_object(
     'ID', p_ID_52288a26,
     'Code', p_Code_52288a26,
     'Name', p_Name_52288a26,
@@ -1811,7 +1811,7 @@ BEGIN
     'IsActive', p_IsActive_52288a26
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_ID := p_ID_52288a26, p_Code := p_Code_52288a26, p_Name := p_Name_52288a26, p_Description := p_Description_52288a26, p_IsSystem := p_IsSystem_52288a26, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_52288a26, p_IsActive := p_IsActive_52288a26);
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_ID := p_ID_52288a26, p_Code := p_Code_52288a26, p_Name := p_Name_52288a26, p_Description := p_Description_52288a26, p_IsSystem := p_IsSystem_52288a26, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_52288a26, p_IsActive := p_IsActive_52288a26);
   END IF;
 END $mj$;
 
@@ -1838,7 +1838,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateJournalEntryType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_data := jsonb_build_object(
     'ID', p_ID_a00ecdb2,
     'Code', p_Code_a00ecdb2,
     'Name', p_Name_a00ecdb2,
@@ -1848,7 +1848,7 @@ BEGIN
     'IsActive', p_IsActive_a00ecdb2
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_ID := p_ID_a00ecdb2, p_Code := p_Code_a00ecdb2, p_Name := p_Name_a00ecdb2, p_Description := p_Description_a00ecdb2, p_IsSystem := p_IsSystem_a00ecdb2, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_a00ecdb2, p_IsActive := p_IsActive_a00ecdb2);
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_ID := p_ID_a00ecdb2, p_Code := p_Code_a00ecdb2, p_Name := p_Name_a00ecdb2, p_Description := p_Description_a00ecdb2, p_IsSystem := p_IsSystem_a00ecdb2, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_a00ecdb2, p_IsActive := p_IsActive_a00ecdb2);
   END IF;
 END $mj$;
 
@@ -1875,7 +1875,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateJournalEntryType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_data := jsonb_build_object(
     'ID', p_ID_b4aefa57,
     'Code', p_Code_b4aefa57,
     'Name', p_Name_b4aefa57,
@@ -1885,7 +1885,7 @@ BEGIN
     'IsActive', p_IsActive_b4aefa57
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_ID := p_ID_b4aefa57, p_Code := p_Code_b4aefa57, p_Name := p_Name_b4aefa57, p_Description := p_Description_b4aefa57, p_IsSystem := p_IsSystem_b4aefa57, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_b4aefa57, p_IsActive := p_IsActive_b4aefa57);
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_ID := p_ID_b4aefa57, p_Code := p_Code_b4aefa57, p_Name := p_Name_b4aefa57, p_Description := p_Description_b4aefa57, p_IsSystem := p_IsSystem_b4aefa57, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_b4aefa57, p_IsActive := p_IsActive_b4aefa57);
   END IF;
 END $mj$;
 
@@ -1912,7 +1912,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateJournalEntryType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_data := jsonb_build_object(
     'ID', p_ID_42662c1e,
     'Code', p_Code_42662c1e,
     'Name', p_Name_42662c1e,
@@ -1922,7 +1922,7 @@ BEGIN
     'IsActive', p_IsActive_42662c1e
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_ID := p_ID_42662c1e, p_Code := p_Code_42662c1e, p_Name := p_Name_42662c1e, p_Description := p_Description_42662c1e, p_IsSystem := p_IsSystem_42662c1e, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_42662c1e, p_IsActive := p_IsActive_42662c1e);
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_ID := p_ID_42662c1e, p_Code := p_Code_42662c1e, p_Name := p_Name_42662c1e, p_Description := p_Description_42662c1e, p_IsSystem := p_IsSystem_42662c1e, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_42662c1e, p_IsActive := p_IsActive_42662c1e);
   END IF;
 END $mj$;
 
@@ -1949,7 +1949,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateJournalEntryType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_data := jsonb_build_object(
     'ID', p_ID_4ac4ec7d,
     'Code', p_Code_4ac4ec7d,
     'Name', p_Name_4ac4ec7d,
@@ -1959,7 +1959,7 @@ BEGIN
     'IsActive', p_IsActive_4ac4ec7d
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateJournalEntryType"(p_ID := p_ID_4ac4ec7d, p_Code := p_Code_4ac4ec7d, p_Name := p_Name_4ac4ec7d, p_Description := p_Description_4ac4ec7d, p_IsSystem := p_IsSystem_4ac4ec7d, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_4ac4ec7d, p_IsActive := p_IsActive_4ac4ec7d);
+    PERFORM __mj_bizappsaccounting."spCreateJournalEntryType"(p_ID := p_ID_4ac4ec7d, p_Code := p_Code_4ac4ec7d, p_Name := p_Name_4ac4ec7d, p_Description := p_Description_4ac4ec7d, p_IsSystem := p_IsSystem_4ac4ec7d, p_IsJournalEntryBatchSummary := p_IsJournalEntryBatchSummary_4ac4ec7d, p_IsActive := p_IsActive_4ac4ec7d);
   END IF;
 END $mj$;
 
@@ -1982,7 +1982,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_data := jsonb_build_object(
     'ID', p_ID_760dc94e,
     'Name', p_Name_760dc94e,
     'Description', p_Description_760dc94e,
@@ -1990,7 +1990,7 @@ BEGIN
     'Sequence', p_Sequence_760dc94e
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_ID := p_ID_760dc94e, p_Name := p_Name_760dc94e, p_Description := p_Description_760dc94e, p_Status := p_Status_760dc94e, p_Sequence := p_Sequence_760dc94e);
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_ID := p_ID_760dc94e, p_Name := p_Name_760dc94e, p_Description := p_Description_760dc94e, p_Status := p_Status_760dc94e, p_Sequence := p_Sequence_760dc94e);
   END IF;
 END $mj$;
 
@@ -2013,7 +2013,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_data := jsonb_build_object(
     'ID', p_ID_f9aab484,
     'Name', p_Name_f9aab484,
     'Description', p_Description_f9aab484,
@@ -2021,7 +2021,7 @@ BEGIN
     'Sequence', p_Sequence_f9aab484
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_ID := p_ID_f9aab484, p_Name := p_Name_f9aab484, p_Description := p_Description_f9aab484, p_Status := p_Status_f9aab484, p_Sequence := p_Sequence_f9aab484);
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_ID := p_ID_f9aab484, p_Name := p_Name_f9aab484, p_Description := p_Description_f9aab484, p_Status := p_Status_f9aab484, p_Sequence := p_Sequence_f9aab484);
   END IF;
 END $mj$;
 
@@ -2044,7 +2044,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_data := jsonb_build_object(
     'ID', p_ID_54221438,
     'Name', p_Name_54221438,
     'Description', p_Description_54221438,
@@ -2052,7 +2052,7 @@ BEGIN
     'Sequence', p_Sequence_54221438
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_ID := p_ID_54221438, p_Name := p_Name_54221438, p_Description := p_Description_54221438, p_Status := p_Status_54221438, p_Sequence := p_Sequence_54221438);
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_ID := p_ID_54221438, p_Name := p_Name_54221438, p_Description := p_Description_54221438, p_Status := p_Status_54221438, p_Sequence := p_Sequence_54221438);
   END IF;
 END $mj$;
 
@@ -2075,7 +2075,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_data := jsonb_build_object(
     'ID', p_ID_ec65260c,
     'Name', p_Name_ec65260c,
     'Description', p_Description_ec65260c,
@@ -2083,7 +2083,7 @@ BEGIN
     'Sequence', p_Sequence_ec65260c
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_ID := p_ID_ec65260c, p_Name := p_Name_ec65260c, p_Description := p_Description_ec65260c, p_Status := p_Status_ec65260c, p_Sequence := p_Sequence_ec65260c);
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_ID := p_ID_ec65260c, p_Name := p_Name_ec65260c, p_Description := p_Description_ec65260c, p_Status := p_Status_ec65260c, p_Sequence := p_Sequence_ec65260c);
   END IF;
 END $mj$;
 
@@ -2106,7 +2106,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_data := jsonb_build_object(
     'ID', p_ID_25ba290e,
     'Name', p_Name_25ba290e,
     'Description', p_Description_25ba290e,
@@ -2114,7 +2114,7 @@ BEGIN
     'Sequence', p_Sequence_25ba290e
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_ID := p_ID_25ba290e, p_Name := p_Name_25ba290e, p_Description := p_Description_25ba290e, p_Status := p_Status_25ba290e, p_Sequence := p_Sequence_25ba290e);
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_ID := p_ID_25ba290e, p_Name := p_Name_25ba290e, p_Description := p_Description_25ba290e, p_Status := p_Status_25ba290e, p_Sequence := p_Sequence_25ba290e);
   END IF;
 END $mj$;
 
@@ -2137,7 +2137,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_data := jsonb_build_object(
     'ID', p_ID_a4f3abf7,
     'Name', p_Name_a4f3abf7,
     'Description', p_Description_a4f3abf7,
@@ -2145,7 +2145,7 @@ BEGIN
     'Sequence', p_Sequence_a4f3abf7
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_ID := p_ID_a4f3abf7, p_Name := p_Name_a4f3abf7, p_Description := p_Description_a4f3abf7, p_Status := p_Status_a4f3abf7, p_Sequence := p_Sequence_a4f3abf7);
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_ID := p_ID_a4f3abf7, p_Name := p_Name_a4f3abf7, p_Description := p_Description_a4f3abf7, p_Status := p_Status_a4f3abf7, p_Sequence := p_Sequence_a4f3abf7);
   END IF;
 END $mj$;
 
@@ -2168,7 +2168,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_data := jsonb_build_object(
     'ID', p_ID_9503f6ef,
     'Name', p_Name_9503f6ef,
     'Description', p_Description_9503f6ef,
@@ -2176,7 +2176,7 @@ BEGIN
     'Sequence', p_Sequence_9503f6ef
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_ID := p_ID_9503f6ef, p_Name := p_Name_9503f6ef, p_Description := p_Description_9503f6ef, p_Status := p_Status_9503f6ef, p_Sequence := p_Sequence_9503f6ef);
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_ID := p_ID_9503f6ef, p_Name := p_Name_9503f6ef, p_Description := p_Description_9503f6ef, p_Status := p_Status_9503f6ef, p_Sequence := p_Sequence_9503f6ef);
   END IF;
 END $mj$;
 
@@ -2199,7 +2199,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_data := jsonb_build_object(
     'ID', p_ID_e1e6840c,
     'Name', p_Name_e1e6840c,
     'Description', p_Description_e1e6840c,
@@ -2207,7 +2207,7 @@ BEGIN
     'Sequence', p_Sequence_e1e6840c
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_ID := p_ID_e1e6840c, p_Name := p_Name_e1e6840c, p_Description := p_Description_e1e6840c, p_Status := p_Status_e1e6840c, p_Sequence := p_Sequence_e1e6840c);
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_ID := p_ID_e1e6840c, p_Name := p_Name_e1e6840c, p_Description := p_Description_e1e6840c, p_Status := p_Status_e1e6840c, p_Sequence := p_Sequence_e1e6840c);
   END IF;
 END $mj$;
 
@@ -2230,7 +2230,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_data := jsonb_build_object(
     'ID', p_ID_95bf6512,
     'Name', p_Name_95bf6512,
     'Description', p_Description_95bf6512,
@@ -2238,7 +2238,7 @@ BEGIN
     'Sequence', p_Sequence_95bf6512
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_ID := p_ID_95bf6512, p_Name := p_Name_95bf6512, p_Description := p_Description_95bf6512, p_Status := p_Status_95bf6512, p_Sequence := p_Sequence_95bf6512);
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_ID := p_ID_95bf6512, p_Name := p_Name_95bf6512, p_Description := p_Description_95bf6512, p_Status := p_Status_95bf6512, p_Sequence := p_Sequence_95bf6512);
   END IF;
 END $mj$;
 

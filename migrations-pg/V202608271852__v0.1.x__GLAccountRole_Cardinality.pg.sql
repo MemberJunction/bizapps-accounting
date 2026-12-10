@@ -1,6 +1,8 @@
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
+-- Hand-finished: restored spCreateJournalEntry / spUpdateJournalEntry after CASCADE
+-- view rebuild, and normalized schema references to lowercase __mj_bizappsaccounting.
 -- ============================================================================
 
 -- Extensions
@@ -9,9 +11,9 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Schema
 --
--- The schema name is quoted so it keeps its case. `mj migrate --schema` (Skyway) and the Open App
--- installer create the schema quoted, and MJ quotes it in runtime SQL. Unquoted, PostgreSQL folds it
--- to __mj_bizappsaccounting, a different and empty schema.
+-- The schema name is emitted UNQUOTED in lowercase (__mj_bizappsaccounting), matching
+-- Skyway's defaultSchema and other BizApps PostgreSQL schemas so DDL, views, functions,
+-- grants, and migration history all live in the same lowercase schema.
 --
 -- DOWNSTREAM NOTE for the build engineer: a PostgreSQL database that was populated by an EARLIER
 -- converter — one that emitted a quoted, case-preserved name — already holds that mixed-case
@@ -21,8 +23,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -38,7 +40,7 @@ SET standard_conforming_strings = on;
 
 -- ===================== DDL: Tables, PKs, Indexes =====================
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountRole"
+ALTER TABLE __mj_bizappsaccounting."GLAccountRole"
     ADD COLUMN IF NOT EXISTS "Cardinality" VARCHAR(10) NOT NULL DEFAULT 'One';
 
 DO $$
@@ -46,15 +48,15 @@ BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint
         WHERE conname = 'CK_GLAccountRole_Cardinality'
-          AND conrelid = '"__mj_BizAppsAccounting"."GLAccountRole"'::regclass
+          AND conrelid = '__mj_bizappsaccounting."GLAccountRole"'::regclass
     ) THEN
-        ALTER TABLE "__mj_BizAppsAccounting"."GLAccountRole"
+        ALTER TABLE __mj_bizappsaccounting."GLAccountRole"
         ADD CONSTRAINT "CK_GLAccountRole_Cardinality"
         CHECK ("Cardinality" IN ('One', 'Many'));
     END IF;
 END $$;
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountRole"."Cardinality" IS
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccountRole"."Cardinality" IS
     'How many Active GLAccountLinks this role may resolve to for one record and company. One (default, every pre-existing role including Cash): the BA-D32 tie guard applies and ResolveLinkedAccount returns a single account, latest StartedAt winning among overlapping links. Many: the tie guard does not apply and ResolveLinkedAccount REFUSES the role rather than returning an arbitrary account — callers use ResolveLinkedAccounts and get every Active link whose window covers AsOf. Separating the two is what lets a company hold N bank accounts for a cash position without disturbing where payments post.';
 
 
@@ -62,13 +64,13 @@ COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccountRole"."Cardinality" IS
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwGLAccountRoles';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwGLAccountRoles"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwGLAccountRoles"
 AS SELECT
     g.*
 FROM
-    "__mj_BizAppsAccounting"."GLAccountRole" AS g$vsql$;
+    __mj_bizappsaccounting."GLAccountRole" AS g$vsql$;
   v_target_oid OID;
   v_dep RECORD;
   v_captured JSONB[] := ARRAY[]::JSONB[];
@@ -126,9 +128,9 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntries';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntries"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntries"
 AS SELECT
     j.*,
     "MJCompany_CompanyID"."Name" AS "Company",
@@ -139,13 +141,13 @@ AS SELECT
     "mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID"."JournalEntryBatchNumber" AS "JournalEntryBatch",
     "MJFile_FileID"."Name" AS "File"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntry" AS j
+    __mj_bizappsaccounting."JournalEntry" AS j
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
     j."CompanyID" = "MJCompany_CompanyID"."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."JournalEntryType" AS "mjBizAppsAccountingJournalEntryType_EntryTypeID"
+    __mj_bizappsaccounting."JournalEntryType" AS "mjBizAppsAccountingJournalEntryType_EntryTypeID"
   ON
     j."EntryTypeID" = "mjBizAppsAccountingJournalEntryType_EntryTypeID"."ID"
 LEFT OUTER JOIN
@@ -153,15 +155,15 @@ LEFT OUTER JOIN
   ON
     j."LinkedEntityID" = "MJEntity_LinkedEntityID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS "mjBizAppsAccountingJournalEntry_ReversesJournalEntryID"
+    __mj_bizappsaccounting."JournalEntry" AS "mjBizAppsAccountingJournalEntry_ReversesJournalEntryID"
   ON
     j."ReversesJournalEntryID" = "mjBizAppsAccountingJournalEntry_ReversesJournalEntryID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS "mjBizAppsAccountingJournalEntry_ReversedByJournalEntryID"
+    __mj_bizappsaccounting."JournalEntry" AS "mjBizAppsAccountingJournalEntry_ReversedByJournalEntryID"
   ON
     j."ReversedByJournalEntryID" = "mjBizAppsAccountingJournalEntry_ReversedByJournalEntryID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntryBatch" AS "mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID"
+    __mj_bizappsaccounting."JournalEntryBatch" AS "mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID"
   ON
     j."JournalEntryBatchID" = "mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID"."ID"
 LEFT OUTER JOIN
@@ -284,7 +286,7 @@ $do$;
 
 -- ===================== Triggers =====================
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgUpdateGLAccountRole_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgUpdateGLAccountRole_func"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" = NOW();
@@ -292,26 +294,26 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trgUpdateGLAccountRole" ON "__mj_BizAppsAccounting"."GLAccountRole";
+DROP TRIGGER IF EXISTS "trgUpdateGLAccountRole" ON __mj_bizappsaccounting."GLAccountRole";
 CREATE TRIGGER "trgUpdateGLAccountRole"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."GLAccountRole"
+BEFORE UPDATE ON __mj_bizappsaccounting."GLAccountRole"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgUpdateGLAccountRole_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgUpdateGLAccountRole_func"();
 
 
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================
 
-UPDATE "__mj_BizAppsAccounting"."GLAccountRole"
+UPDATE __mj_bizappsaccounting."GLAccountRole"
     SET "Cardinality" = 'One'
     WHERE "Cardinality" IS NULL;
 
 DO $$
 BEGIN
     IF NOT EXISTS (
-        SELECT 1 FROM "__mj_BizAppsAccounting"."GLAccountRole"
+        SELECT 1 FROM __mj_bizappsaccounting."GLAccountRole"
         WHERE "ID" = '069B34E1-90C5-4275-A79A-F9EF71BE472F' OR "Name" = 'BankAccount'
     ) THEN
-        INSERT INTO "__mj_BizAppsAccounting"."GLAccountRole"
+        INSERT INTO __mj_bizappsaccounting."GLAccountRole"
         ("ID", "Name", "Description", "Status", "Sequence", "Cardinality")
         VALUES
         (
@@ -566,7 +568,7 @@ INSERT INTO ${mjSchema}."GeneratedCode" ("CategoryID", "GeneratedByModelID", "Ge
 
 -- ===================== Grants =====================
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountRoles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: GL Account Roles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -577,7 +579,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwGLAccountRoles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: GL Account Roles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -592,10 +594,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccountRoles" TO "cdp_
 ----- CREATE PROCEDURE FOR GLAccountRole
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: GL Account Roles */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: GL Account Roles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -610,8 +612,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccoun
 ----- UPDATE PROCEDURE FOR GLAccountRole
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: GL Account Roles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -626,10 +628,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccoun
 ----- DELETE PROCEDURE FOR GLAccountRole
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: GL Account Roles */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -642,12 +644,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccoun
 
 ------------------------------------------------------------
 ----- BASE VIEW FOR ENTITY:      MJ_BizApps_Accounting: Journal Entries
------               SCHEMA:      "__mj_BizAppsAccounting"
+-----               SCHEMA:      __mj_bizappsaccounting
 -----               BASE TABLE:  JournalEntry
 -----               PRIMARY KEY: ID
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntries" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -658,7 +660,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntries" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -673,10 +675,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntries" TO "cdp_
 ----- CREATE PROCEDURE FOR JournalEntry
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entries */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -691,8 +693,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntry
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -707,10 +709,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntry
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entries */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to delete unneeded entity fields (1 scoped entities) */
 
 
@@ -788,14 +790,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spCreateGLAccountRole'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountRole"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateGLAccountRole"(
     p_id UUID DEFAULT NULL,
     p_name varchar(100) DEFAULT NULL,
     p_description_clear boolean DEFAULT false,
@@ -803,12 +805,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountRole"(
     p_status varchar(20) DEFAULT NULL,
     p_sequence integer DEFAULT NULL,
     p_cardinality varchar(10) DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccountRoles" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwGLAccountRoles" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."GLAccountRole"
+    INSERT INTO __mj_bizappsaccounting."GLAccountRole"
         ("ID", "Name", "Description", "Status", "Sequence", "Cardinality")
     VALUES
         (
@@ -819,11 +821,11 @@ BEGIN
             COALESCE(p_sequence, 0),
             COALESCE(p_cardinality, 'One')
         );
-    RETURN QUERY SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccountRoles" WHERE "ID" = v_new_id;
+    RETURN QUERY SELECT * FROM __mj_bizappsaccounting."vwGLAccountRoles" WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 -- Native PG spUpdateGLAccountRole updated with Cardinality column
 DO $do$
@@ -832,14 +834,14 @@ BEGIN
     FOR r IN SELECT oid::regprocedure AS sig
              FROM pg_proc
              WHERE proname = 'spUpdateGLAccountRole'
-               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_BizAppsAccounting')
+               AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = '__mj_bizappsaccounting')
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountRole"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateGLAccountRole"(
     p_id UUID,
     p_name varchar(100) DEFAULT NULL,
     p_description_clear boolean DEFAULT false,
@@ -847,9 +849,9 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountRole"(
     p_status varchar(20) DEFAULT NULL,
     p_sequence integer DEFAULT NULL,
     p_cardinality varchar(10) DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwGLAccountRoles" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwGLAccountRoles" AS $$
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."GLAccountRole"
+    UPDATE __mj_bizappsaccounting."GLAccountRole"
     SET
         "Name" = COALESCE(p_name, "Name"),
         "Description" = CASE WHEN p_description_clear = true THEN NULL ELSE COALESCE(p_description, "Description") END,
@@ -858,11 +860,11 @@ BEGIN
         "Cardinality" = COALESCE(p_cardinality, "Cardinality"),
         "__mj_UpdatedAt" = NOW()
     WHERE "ID" = p_id;
-    RETURN QUERY SELECT * FROM "__mj_BizAppsAccounting"."vwGLAccountRoles" WHERE "ID" = p_id;
+    RETURN QUERY SELECT * FROM __mj_bizappsaccounting."vwGLAccountRoles" WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccountRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 -- ============================================================
@@ -876,14 +878,14 @@ BEGIN
              FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE p.proname = 'spCreateJournalEntry'
-               AND n.nspname = '__mj_BizAppsAccounting'
+               AND n.nspname = '__mj_bizappsaccounting'
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateJournalEntry"(
     p_id uuid DEFAULT NULL,
     p_entrynumber character varying(40) DEFAULT NULL,
     p_companyid uuid DEFAULT NULL,
@@ -908,11 +910,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry"(
     p_glreferenceid character varying(100) DEFAULT NULL,
     p_fileid_clear BOOLEAN DEFAULT FALSE,
     p_fileid uuid DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntries" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntries" AS $$
 DECLARE
     v_new_id UUID := COALESCE(p_id, gen_random_uuid());
 BEGIN
-    INSERT INTO "__mj_BizAppsAccounting"."JournalEntry" (
+    INSERT INTO __mj_bizappsaccounting."JournalEntry" (
         "ID", "EntryNumber", "CompanyID", "EffectiveDate", "EntryTypeID", "Status", "Description", "LinkedEntityID", "LinkedRecordID", "ReversesJournalEntryID", "ReversedByJournalEntryID", "JournalEntryBatchID", "GLPostedAt", "GLReferenceID", "FileID"
     ) VALUES (
         v_new_id,
@@ -933,11 +935,11 @@ BEGIN
     );
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntries"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntries"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration";
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration";
 
 DO $do$
 DECLARE r RECORD;
@@ -946,14 +948,14 @@ BEGIN
              FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE p.proname = 'spUpdateJournalEntry'
-               AND n.nspname = '__mj_BizAppsAccounting'
+               AND n.nspname = '__mj_bizappsaccounting'
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry"(
     p_id uuid,
     p_entrynumber character varying(40) DEFAULT NULL,
     p_companyid uuid DEFAULT NULL,
@@ -978,11 +980,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry"(
     p_glreferenceid character varying(100) DEFAULT NULL,
     p_fileid_clear BOOLEAN DEFAULT FALSE,
     p_fileid uuid DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntries" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntries" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."JournalEntry"
+    UPDATE __mj_bizappsaccounting."JournalEntry"
     SET
         "EntryNumber" = COALESCE(p_entrynumber, "EntryNumber"),
         "CompanyID" = COALESCE(p_companyid, "CompanyID"),
@@ -1006,9 +1008,9 @@ BEGIN
     END IF;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntries"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntries"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration";
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration";
 

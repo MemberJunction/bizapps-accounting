@@ -16,12 +16,12 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Schema
 --
--- The schema name is quoted so it keeps its case. `mj migrate --schema` (Skyway) and the Open App
--- installer create the schema quoted, and MJ quotes it in runtime SQL. Unquoted, PostgreSQL folds it
--- to __mj_bizappsaccounting, a different and empty schema. The converter emits it unquoted, so the
+-- The schema name is emitted UNQUOTED in lowercase (__mj_bizappsaccounting), matching
+-- Skyway's defaultSchema and other BizApps PostgreSQL schemas so DDL, views, functions,
+-- grants, and migration history all live in the same lowercase schema. The converter emits it unquoted, so the
 -- quotes are added after conversion (see migrations-pg/README.md).
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -38,9 +38,9 @@ SET standard_conforming_strings = on;
 -- ===================== DDL: Tables, PKs, Indexes =====================
 
 -- Drop dependent view before altering column type; vwJournalEntryBatches is recreated immediately below.
-DROP VIEW IF EXISTS "__mj_BizAppsAccounting"."vwJournalEntryBatches" CASCADE;
+DROP VIEW IF EXISTS __mj_bizappsaccounting."vwJournalEntryBatches" CASCADE;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
     ALTER COLUMN "CancelReason" TYPE VARCHAR(1000);
 
 
@@ -48,9 +48,9 @@ ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntryBatches';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryBatches"
 AS SELECT
     j.*,
     "MJCompany_CompanyID"."Name" AS "Company",
@@ -63,13 +63,13 @@ AS SELECT
     "MJUser_ERPNotPostedConfirmedByUserID"."Name" AS "ERPNotPostedConfirmedByUser",
     "MJUser_SentByUserID"."Name" AS "SentByUser"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryBatch" AS j
+    __mj_bizappsaccounting."JournalEntryBatch" AS j
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
     j."CompanyID" = "MJCompany_CompanyID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS "mjBizAppsAccountingJournalEntry_SummaryJournalEntryID"
+    __mj_bizappsaccounting."JournalEntry" AS "mjBizAppsAccountingJournalEntry_SummaryJournalEntryID"
   ON
     j."SummaryJournalEntryID" = "mjBizAppsAccountingJournalEntry_SummaryJournalEntryID"."ID"
 INNER JOIN
@@ -188,20 +188,20 @@ $do$;
 
 -- SKIPPED: trigger (auto-conversion not supported)
 -- CREATE TRIGGER [__mj_BizAppsAccounting].trgUpdateJournalEntryBatch
--- ON "__mj_BizAppsAccounting"."JournalEntryBatch"
+-- ON __mj_bizappsaccounting."JournalEntryBatch"
 -- AFTER UPDATE
 -- AS
 -- BEGIN
 --     SET NOCOUNT ON;
 --     UPDATE
---         "__mj_BizAppsAccounting"
+--         __mj_bizappsaccounting
 
 -- ===================== Grants =====================
 
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -212,10 +212,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO 
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -230,14 +230,14 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO 
 ----- CREATE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -252,12 +252,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -272,14 +272,14 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update existing entity fields from schema */
 
 
@@ -306,14 +306,14 @@ BEGIN
              FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE p.proname = 'spCreateJournalEntryBatch'
-               AND n.nspname = '__mj_BizAppsAccounting'
+               AND n.nspname = '__mj_bizappsaccounting'
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch"(
     p_id uuid DEFAULT NULL,
     p_journalentrybatchnumber character varying(40) DEFAULT NULL,
     p_companyid uuid DEFAULT NULL,
@@ -368,11 +368,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch"(
     p_sendattemptcount integer DEFAULT NULL,
     p_sealmismatchdetectedat_clear BOOLEAN DEFAULT FALSE,
     p_sealmismatchdetectedat timestamp with time zone DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryBatches" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryBatches" AS $$
 DECLARE
     v_new_id UUID := COALESCE(p_id, gen_random_uuid());
 BEGIN
-    INSERT INTO "__mj_BizAppsAccounting"."JournalEntryBatch" (
+    INSERT INTO __mj_bizappsaccounting."JournalEntryBatch" (
         "ID", "JournalEntryBatchNumber", "CompanyID", "PostingDate", "SummaryJournalEntryID", "TargetSystem", "BatchedAt", "BatchedByUserID", "Status", "TotalEntries", "TotalDebits", "TotalCredits", "ExternalJournalEntryBatchRef", "ApprovedAt", "ApprovedByUserID", "SentAt", "PostedAt", "ErrorMessage", "ApprovalTaskID", "ApprovalTaskRaisedAt", "ArchiveReason", "ArchivedAt", "ArchivedByUserID", "CancelReason", "CancelledAt", "CancelledByUserID", "ERPNotPostedConfirmedAt", "ERPNotPostedConfirmedByUserID", "ERPNotPostedBasis", "ApprovedContentHash", "SentByUserID", "SendAttemptCount", "SealMismatchDetectedAt"
     ) VALUES (
         v_new_id,
@@ -411,11 +411,11 @@ BEGIN
     );
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryBatches"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration";
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration";
 
 DO $do$
 DECLARE r RECORD;
@@ -424,14 +424,14 @@ BEGIN
              FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE p.proname = 'spUpdateJournalEntryBatch'
-               AND n.nspname = '__mj_BizAppsAccounting'
+               AND n.nspname = '__mj_bizappsaccounting'
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch"(
     p_id uuid,
     p_journalentrybatchnumber character varying(40) DEFAULT NULL,
     p_companyid uuid DEFAULT NULL,
@@ -486,11 +486,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch"(
     p_sendattemptcount integer DEFAULT NULL,
     p_sealmismatchdetectedat_clear BOOLEAN DEFAULT FALSE,
     p_sealmismatchdetectedat timestamp with time zone DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryBatches" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryBatches" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."JournalEntryBatch"
+    UPDATE __mj_bizappsaccounting."JournalEntryBatch"
     SET
         "JournalEntryBatchNumber" = COALESCE(p_journalentrybatchnumber, "JournalEntryBatchNumber"),
         "CompanyID" = COALESCE(p_companyid, "CompanyID"),
@@ -532,9 +532,9 @@ BEGIN
     END IF;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryBatches"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration";
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration";
 

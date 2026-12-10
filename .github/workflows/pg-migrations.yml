@@ -60,12 +60,12 @@ jobs:
       - name: Validate PG migration filenames
         run: ./.github/scripts/validate-migration-filenames.sh migrations-pg
 
-      # Unquoted, PostgreSQL folds the name to __mj_bizappsaccounting, a schema that neither
-      # `mj migrate --schema` nor MJ's runtime SQL uses. See migrations-pg/README.md.
-      - name: Verify the schema name is quoted in PG migrations
+      # All PG objects and Skyway history live in lowercase __mj_bizappsaccounting.
+      # See migrations-pg/README.md.
+      - name: Verify no quoted mixed-case schema name in PG migrations
         run: |
-          if grep -nP '(?<!["\[\x27])__mj_BizAppsAccounting(?!["\]\x27])' migrations-pg/*.sql; then
-            echo "::error::Unquoted __mj_BizAppsAccounting in migrations-pg/ (lines above). Quote it as \"__mj_BizAppsAccounting\"."
+          if grep -nF '"__mj_BizAppsAccounting"' migrations-pg/*.sql; then
+            echo "::error::Quoted \"__mj_BizAppsAccounting\" in migrations-pg/ (lines above). Use lowercase __mj_bizappsaccounting."
             exit 1
           fi
 
@@ -137,4 +137,4 @@ jobs:
           PGPASSWORD: testpass
         run: |
           psql -h localhost -U postgres -d bizapps_accounting_ci -c \
-            "SELECT count(*) AS tables FROM information_schema.tables WHERE table_schema = '__mj_BizAppsAccounting' AND table_type = 'BASE TABLE';"
+            "SELECT count(*) AS tables FROM information_schema.tables WHERE table_schema = '__mj_bizappsaccounting' AND table_type = 'BASE TABLE';"

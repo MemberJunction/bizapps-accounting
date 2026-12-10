@@ -21,8 +21,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -86,8 +86,8 @@ SET standard_conforming_strings = on;
 
 
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_JournalEntryBatch_Immutability
--- ON "__mj_BizAppsAccounting"."JournalEntryBatch"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_JournalEntryBatch_Immutability
+-- ON __mj_bizappsaccounting."JournalEntryBatch"
 -- AFTER UPDATE, DELETE
 -- AS
 -- BEGIN

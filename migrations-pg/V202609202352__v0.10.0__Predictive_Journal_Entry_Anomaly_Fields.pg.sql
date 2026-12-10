@@ -9,9 +9,9 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Schema
 --
--- The schema name is quoted so it keeps its case. `mj migrate --schema` (Skyway) and the Open App
--- installer create the schema quoted, and MJ quotes it in runtime SQL. Unquoted, PostgreSQL folds it
--- to __mj_bizappsaccounting, a different and empty schema.
+-- The schema name is emitted UNQUOTED in lowercase (__mj_bizappsaccounting), matching
+-- Skyway's defaultSchema and other BizApps PostgreSQL schemas so DDL, views, functions,
+-- grants, and migration history all live in the same lowercase schema.
 --
 -- DOWNSTREAM NOTE for the build engineer: a PostgreSQL database that was populated by an EARLIER
 -- converter — one that emitted a quoted, case-preserved name — already holds that mixed-case
@@ -21,8 +21,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -47,33 +47,33 @@ SET standard_conforming_strings = on;
 ---------------------------------------------------------------------------
 -- 1. JournalEntry: Add materialized prediction fields
 ---------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
  ADD COLUMN IF NOT EXISTS "PredictedAnomalyProbability" DECIMAL(5, 4) NULL,
  ADD COLUMN IF NOT EXISTS "PredictedAnomalyRiskBand" VARCHAR(20) NULL,
  ADD COLUMN IF NOT EXISTS "PredictedAnomalyScoredAt" TIMESTAMPTZ NULL;
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_CompanyID" ON "__mj_BizAppsAccounting"."JournalEntry" ("CompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_CompanyID" ON __mj_bizappsaccounting."JournalEntry" ("CompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_EntryTypeID" ON "__mj_BizAppsAccounting"."JournalEntry" ("EntryTypeID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_EntryTypeID" ON __mj_bizappsaccounting."JournalEntry" ("EntryTypeID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_LinkedEntityID" ON "__mj_BizAppsAccounting"."JournalEntry" ("LinkedEntityID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_LinkedEntityID" ON __mj_bizappsaccounting."JournalEntry" ("LinkedEntityID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_ReversesJournalEntryID" ON "__mj_BizAppsAccounting"."JournalEntry" ("ReversesJournalEntryID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_ReversesJournalEntryID" ON __mj_bizappsaccounting."JournalEntry" ("ReversesJournalEntryID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_ReversedByJournalEntryID" ON "__mj_BizAppsAccounting"."JournalEntry" ("ReversedByJournalEntryID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_ReversedByJournalEntryID" ON __mj_bizappsaccounting."JournalEntry" ("ReversedByJournalEntryID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_JournalEntryBatchID" ON "__mj_BizAppsAccounting"."JournalEntry" ("JournalEntryBatchID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_JournalEntryBatchID" ON __mj_bizappsaccounting."JournalEntry" ("JournalEntryBatchID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_FileID" ON "__mj_BizAppsAccounting"."JournalEntry" ("FileID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntry_FileID" ON __mj_bizappsaccounting."JournalEntry" ("FileID");
 
 
 -- ===================== Views =====================
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntriesGenerated';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntriesGenerated"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntriesGenerated"
 AS SELECT
     j.*,
     "MJCompany_CompanyID"."Name" AS "Company",
@@ -84,13 +84,13 @@ AS SELECT
     "mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID"."JournalEntryBatchNumber" AS "JournalEntryBatch",
     "MJFile_FileID"."Name" AS "File"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntry" AS j
+    __mj_bizappsaccounting."JournalEntry" AS j
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
     j."CompanyID" = "MJCompany_CompanyID"."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."JournalEntryType" AS "mjBizAppsAccountingJournalEntryType_EntryTypeID"
+    __mj_bizappsaccounting."JournalEntryType" AS "mjBizAppsAccountingJournalEntryType_EntryTypeID"
   ON
     j."EntryTypeID" = "mjBizAppsAccountingJournalEntryType_EntryTypeID"."ID"
 LEFT OUTER JOIN
@@ -98,15 +98,15 @@ LEFT OUTER JOIN
   ON
     j."LinkedEntityID" = "MJEntity_LinkedEntityID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS "mjBizAppsAccountingJournalEntry_ReversesJournalEntryID"
+    __mj_bizappsaccounting."JournalEntry" AS "mjBizAppsAccountingJournalEntry_ReversesJournalEntryID"
   ON
     j."ReversesJournalEntryID" = "mjBizAppsAccountingJournalEntry_ReversesJournalEntryID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS "mjBizAppsAccountingJournalEntry_ReversedByJournalEntryID"
+    __mj_bizappsaccounting."JournalEntry" AS "mjBizAppsAccountingJournalEntry_ReversedByJournalEntryID"
   ON
     j."ReversedByJournalEntryID" = "mjBizAppsAccountingJournalEntry_ReversedByJournalEntryID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntryBatch" AS "mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID"
+    __mj_bizappsaccounting."JournalEntryBatch" AS "mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID"
   ON
     j."JournalEntryBatchID" = "mjBizAppsAccountingJournalEntryBatch_JournalEntryBatchID"."ID"
 LEFT OUTER JOIN
@@ -170,9 +170,9 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntries';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntries"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntries"
 AS SELECT
     g.*,
     -- Engineered features for Predictive Studio anomaly detection modeling
@@ -195,13 +195,13 @@ AS SELECT
     CASE WHEN g."LinkedRecordID" IS NOT NULL THEN 1 ELSE 0 END AS "HasLinkedRecord",
     CASE WHEN g."FileID" IS NOT NULL THEN 1 ELSE 0 END AS "HasFile"
 FROM
-    "__mj_BizAppsAccounting"."vwJournalEntriesGenerated" AS g
+    __mj_bizappsaccounting."vwJournalEntriesGenerated" AS g
 LEFT OUTER JOIN (
     SELECT 
         jel."JournalEntryID",
         SUM(jel."DebitAmount") AS "TotalDebitAmount",
         COUNT(*) AS "LineCount"
-    FROM "__mj_BizAppsAccounting"."JournalEntryLine" jel
+    FROM __mj_bizappsaccounting."JournalEntryLine" jel
     GROUP BY "jel"."JournalEntryID"
 ) AS "agg" ON agg."JournalEntryID" = g."ID"$vsql$;
   v_target_oid OID;
@@ -292,7 +292,7 @@ $do$;
 
 -- ===================== Triggers =====================
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgUpdateJournalEntry_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgUpdateJournalEntry_func"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" = NOW();
@@ -300,11 +300,11 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trgUpdateJournalEntry" ON "__mj_BizAppsAccounting"."JournalEntry";
+DROP TRIGGER IF EXISTS "trgUpdateJournalEntry" ON __mj_bizappsaccounting."JournalEntry";
 CREATE TRIGGER "trgUpdateJournalEntry"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."JournalEntry"
+BEFORE UPDATE ON __mj_bizappsaccounting."JournalEntry"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgUpdateJournalEntry_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgUpdateJournalEntry_func"();
 
 
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================
@@ -1157,21 +1157,21 @@ WHERE
 -- Flush any pending deferred trigger events from prior DML so DDL below can proceed.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
  ADD CONSTRAINT "CK_JournalEntry_PredictedAnomalyRiskBand"
         CHECK ("PredictedAnomalyRiskBand" IN ('Low', 'Medium', 'High', 'Critical')) NOT VALID;
 
 
 -- ===================== Grants =====================
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entries */
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -1186,12 +1186,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntry
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entries */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -1206,19 +1206,19 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntry
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntry" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update existing entity fields from schema (1 scoped entities) */
 
 
 -- ===================== Comments =====================
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."PredictedAnomalyProbability" IS '0.0000 to 1.0000 probability that the journal entry is anomalous or represents irregular posting activity.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."PredictedAnomalyProbability" IS '0.0000 to 1.0000 probability that the journal entry is anomalous or represents irregular posting activity.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."PredictedAnomalyRiskBand" IS 'Categorical risk tier derived from anomaly probability: Low, Medium, High, Critical.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."PredictedAnomalyRiskBand" IS 'Categorical risk tier derived from anomaly probability: Low, Medium, High, Critical.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntry"."PredictedAnomalyScoredAt" IS 'Timestamp when the journal entry was last scored by the predictive anomaly model.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntry"."PredictedAnomalyScoredAt" IS 'Timestamp when the journal entry was last scored by the predictive anomaly model.';
 
 
 -- ===================== Other =====================

@@ -1,6 +1,8 @@
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
+-- Hand-finished: restored spCreateAccountingCompanyProfile / spUpdateAccountingCompanyProfile
+-- after CASCADE view rebuild, and normalized schema references to lowercase __mj_bizappsaccounting.
 -- ============================================================================
 
 -- Extensions
@@ -9,12 +11,12 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Schema
 --
--- The schema name is quoted so it keeps its case. `mj migrate --schema` (Skyway) and the Open App
--- installer create the schema quoted, and MJ quotes it in runtime SQL. Unquoted, PostgreSQL folds it
--- to __mj_bizappsaccounting, a different and empty schema. The converter emits it unquoted, so the
+-- The schema name is emitted UNQUOTED in lowercase (__mj_bizappsaccounting), matching
+-- Skyway's defaultSchema and other BizApps PostgreSQL schemas so DDL, views, functions,
+-- grants, and migration history all live in the same lowercase schema. The converter emits it unquoted, so the
 -- quotes are added after conversion (see migrations-pg/README.md).
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -60,23 +62,23 @@ SET standard_conforming_strings = on;
 -- that has the prior migrations.
 -- =============================================================================
 
-ALTER TABLE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+ALTER TABLE __mj_bizappsaccounting."AccountingCompanyProfile"
  ADD COLUMN IF NOT EXISTS "BooksClosedThroughDate" DATE NULL;
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_FunctionalCu_98e9c0ae" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" ("FunctionalCurrencyCode");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_FunctionalCu_98e9c0ae" ON __mj_bizappsaccounting."AccountingCompanyProfile" ("FunctionalCurrencyCode");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ReportingCurrencyCode" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" ("ReportingCurrencyCode");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ReportingCurrencyCode" ON __mj_bizappsaccounting."AccountingCompanyProfile" ("ReportingCurrencyCode");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ParentAccoun_010bb056" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" ("ParentAccountingCompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ParentAccoun_010bb056" ON __mj_bizappsaccounting."AccountingCompanyProfile" ("ParentAccountingCompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ApprovalCFOUserID" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" ("ApprovalCFOUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ApprovalCFOUserID" ON __mj_bizappsaccounting."AccountingCompanyProfile" ("ApprovalCFOUserID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ManualJourna_ac02941c" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" ("ManualJournalEntryApproverRoleID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_AccountingCompanyProfile_ManualJourna_ac02941c" ON __mj_bizappsaccounting."AccountingCompanyProfile" ("ManualJournalEntryApproverRoleID");
 
 
 -- ===================== Helper Functions (fn*) =====================
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetHierarchyMeta"
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnAccountingCompanyProfileParentAccountingCompanyID_GetHierarchyMeta"
 (
     p_RecordID UUID,
     p_ParentID UUID
@@ -92,7 +94,7 @@ WITH RECURSIVE CTE_Ancestors AS (
             0 AS "Depth",
             CAST('/' || CAST("ID" AS VARCHAR(36)) || '/' AS TEXT) AS "Path"
         FROM
-            "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+            __mj_bizappsaccounting."AccountingCompanyProfile"
         WHERE
             "ID" = p_RecordID
 
@@ -104,7 +106,7 @@ WITH RECURSIVE CTE_Ancestors AS (
             c."Depth" + 1 AS "Depth",
             CAST('/' || CAST(p."ID" AS VARCHAR(36)) || c."Path" AS TEXT) AS "Path"
         FROM
-            "__mj_BizAppsAccounting"."AccountingCompanyProfile" p
+            __mj_bizappsaccounting."AccountingCompanyProfile" p
         INNER JOIN
             CTE_Ancestors c ON p."ID" = c."ParentAccountingCompanyID"
         WHERE
@@ -114,8 +116,8 @@ WITH RECURSIVE CTE_Ancestors AS (
         (SELECT MAX("Depth") FROM CTE_Ancestors) AS "Depth",
         (SELECT "Path" FROM CTE_Ancestors ORDER BY "Depth" DESC
 LIMIT 1) AS "Path",
-        CAST(CASE WHEN EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = p_RecordID) THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
-        CAST((SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = p_RecordID) AS INTEGER) AS "ChildCount"
+        CAST(CASE WHEN EXISTS (SELECT 1 FROM __mj_bizappsaccounting."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = p_RecordID) THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
+        CAST((SELECT COUNT(1) FROM __mj_bizappsaccounting."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = p_RecordID) AS INTEGER) AS "ChildCount"
     FROM
         CTE_Ancestors a
     WHERE
@@ -126,7 +128,7 @@ LIMIT 1) AS "Path",
 LIMIT 1;
 $$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetDescendants"
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnAccountingCompanyProfileParentAccountingCompanyID_GetDescendants"
 (
     p_RootID UUID,
     p_MaxDepth INTEGER DEFAULT NULL
@@ -142,7 +144,7 @@ WITH RECURSIVE CTE_Descendants AS (
             0 AS "RelativeDepth",
             CAST('/' || CAST("ID" AS VARCHAR(36)) || '/' AS TEXT) AS "Path"
         FROM
-            "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+            __mj_bizappsaccounting."AccountingCompanyProfile"
         WHERE
             "ID" = p_RootID
 
@@ -154,7 +156,7 @@ WITH RECURSIVE CTE_Descendants AS (
             p."RelativeDepth" + 1 AS "RelativeDepth",
             CAST(p."Path" || CAST(c."ID" AS VARCHAR(36)) || '/' AS TEXT) AS "Path"
         FROM
-            "__mj_BizAppsAccounting"."AccountingCompanyProfile" c
+            __mj_bizappsaccounting."AccountingCompanyProfile" c
         INNER JOIN
             CTE_Descendants p ON c."ParentAccountingCompanyID" = p."ID"
         WHERE
@@ -165,13 +167,13 @@ WITH RECURSIVE CTE_Descendants AS (
         d."ID" AS "ID",
         d."RelativeDepth" AS "Depth",
         d."Path",
-        CAST(CASE WHEN EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = d."ID") THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
-        CAST((SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = d."ID") AS INTEGER) AS "ChildCount"
+        CAST(CASE WHEN EXISTS (SELECT 1 FROM __mj_bizappsaccounting."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = d."ID") THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
+        CAST((SELECT COUNT(1) FROM __mj_bizappsaccounting."AccountingCompanyProfile" WHERE "ParentAccountingCompanyID" = d."ID") AS INTEGER) AS "ChildCount"
     FROM
         CTE_Descendants d;
 $$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetAncestors"
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnAccountingCompanyProfileParentAccountingCompanyID_GetAncestors"
 (
     p_RecordID UUID
 )
@@ -186,7 +188,7 @@ WITH RECURSIVE CTE_Ancestors AS (
             0 AS "LevelUp",
             CAST('/' || CAST("ID" AS VARCHAR(36)) || '/' AS TEXT) AS "Path"
         FROM
-            "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+            __mj_bizappsaccounting."AccountingCompanyProfile"
         WHERE
             "ID" = p_RecordID
 
@@ -198,7 +200,7 @@ WITH RECURSIVE CTE_Ancestors AS (
             c."LevelUp" + 1 AS "LevelUp",
             CAST('/' || CAST(p."ID" AS VARCHAR(36)) || c."Path" AS TEXT) AS "Path"
         FROM
-            "__mj_BizAppsAccounting"."AccountingCompanyProfile" p
+            __mj_bizappsaccounting."AccountingCompanyProfile" p
         INNER JOIN
             CTE_Ancestors c ON p."ID" = c."ParentAccountingCompanyID"
         WHERE
@@ -212,7 +214,7 @@ WITH RECURSIVE CTE_Ancestors AS (
         CTE_Ancestors a;
 $$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnAccountingCompanyProfileParentAccountingCompanyID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
@@ -228,7 +230,7 @@ WITH RECURSIVE CTE_RootParent AS (
             "ID" AS "RootParentID",
             0 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+            __mj_bizappsaccounting."AccountingCompanyProfile"
         WHERE
             "ID" = COALESCE(p_ParentID, p_RecordID)
 
@@ -240,7 +242,7 @@ WITH RECURSIVE CTE_RootParent AS (
             c."ID" AS "RootParentID",
             p."Depth" + 1 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."AccountingCompanyProfile" c
+            __mj_bizappsaccounting."AccountingCompanyProfile" c
         INNER JOIN
             CTE_RootParent p ON c."ID" = p."ParentAccountingCompanyID"
         WHERE
@@ -261,9 +263,9 @@ $$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwAccountingCompanyProfiles';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwAccountingCompanyProfiles"
 AS SELECT
     a.*,
     ${mjSchema}_isa_p1."Name",
@@ -283,17 +285,17 @@ AS SELECT
     "hier_ParentAccountingCompanyID"."IsLeaf" AS "ParentAccountingCompanyIDIsLeaf",
     "hier_ParentAccountingCompanyID"."ChildCount" AS "ParentAccountingCompanyIDChildCount"
 FROM
-    "__mj_BizAppsAccounting"."AccountingCompanyProfile" AS a
+    __mj_bizappsaccounting."AccountingCompanyProfile" AS a
 INNER JOIN
     ${mjSchema}."Company" AS ${mjSchema}_isa_p1
   ON
     a."ID" = ${mjSchema}_isa_p1."ID"
 INNER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS "mjBizAppsAccountingCurrency_FunctionalCurrencyCode"
+    __mj_bizappsaccounting."Currency" AS "mjBizAppsAccountingCurrency_FunctionalCurrencyCode"
   ON
     a."FunctionalCurrencyCode" = "mjBizAppsAccountingCurrency_FunctionalCurrencyCode"."Code"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS "mjBizAppsAccountingCurrency_ReportingCurrencyCode"
+    __mj_bizappsaccounting."Currency" AS "mjBizAppsAccountingCurrency_ReportingCurrencyCode"
   ON
     a."ReportingCurrencyCode" = "mjBizAppsAccountingCurrency_ReportingCurrencyCode"."Code"
 LEFT OUTER JOIN
@@ -310,7 +312,7 @@ LEFT OUTER JOIN
     ${mjSchema}_rgc."EntityID" = '3E551198-AB66-478E-BEB6-C34EDBE242EC'
     AND ${mjSchema}_rgc."RecordID" = CAST(a."ID" AS VARCHAR(450))
     AND ${mjSchema}_rgc."LocationType" = 'Primary'
-LEFT JOIN LATERAL (SELECT * FROM "__mj_BizAppsAccounting"."fnAccountingCompanyProfileParentAccountingCompanyID_GetHierarchyMeta"(a."ID", a."ParentAccountingCompanyID")) AS "hier_ParentAccountingCompanyID"
+LEFT JOIN LATERAL (SELECT * FROM __mj_bizappsaccounting."fnAccountingCompanyProfileParentAccountingCompanyID_GetHierarchyMeta"(a."ID", a."ParentAccountingCompanyID")) AS "hier_ParentAccountingCompanyID"
     ON TRUE$vsql$;
   v_target_oid OID;
   v_dep RECORD;
@@ -399,7 +401,7 @@ $do$;
 
 -- SKIPPED: trigger (auto-conversion not supported)
 -- CREATE TRIGGER [__mj_BizAppsAccounting].trgUpdateAccountingCompanyProfile
--- ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+-- ON __mj_bizappsaccounting."AccountingCompanyProfile"
 -- AFTER UPDATE
 -- AS
 -- BEGIN
@@ -480,10 +482,10 @@ END $$;
 
 -- ===================== Grants =====================
 
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwAccountingCompanyProfiles" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwAccountingCompanyProfiles" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwAccountingCompanyProfiles" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwAccountingCompanyProfiles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -494,10 +496,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfile
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwAccountingCompanyProfiles" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwAccountingCompanyProfiles" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwAccountingCompanyProfiles" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwAccountingCompanyProfiles" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -512,14 +514,14 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwAccountingCompanyProfile
 ----- CREATE PROCEDURE FOR AccountingCompanyProfile
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Accounting Company Profiles */
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -534,12 +536,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccounti
 ----- UPDATE PROCEDURE FOR AccountingCompanyProfile
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Accounting Company Profiles */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -554,20 +556,20 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccounti
 ----- DELETE PROCEDURE FOR AccountingCompanyProfile
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Accounting Company Profiles */
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update existing entity fields from schema (1 scoped entities) */
 
 
 -- ===================== Comments =====================
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."BooksClosedThroughDate" IS 'The last day of the latest month finance has closed for this company. A journal entry batch, progress measurement or correction dated on or before it is in a closed month. NULL means nothing is closed. Set by finance when a close finishes; moving it back reopens a month.';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."BooksClosedThroughDate" IS 'The last day of the latest month finance has closed for this company. A journal entry batch, progress measurement or correction dated on or before it is in a closed month. NULL means nothing is closed. Set by finance when a close finishes; moving it back reopens a month.';
 
 
 -- ===================== Other =====================
@@ -592,14 +594,14 @@ BEGIN
              FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE p.proname = 'spCreateAccountingCompanyProfile'
-               AND n.nspname = '__mj_BizAppsAccounting'
+               AND n.nspname = '__mj_bizappsaccounting'
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile"(
     p_id uuid DEFAULT NULL,
     p_entitytype character varying(30) DEFAULT NULL,
     p_legalstructuretype_clear BOOLEAN DEFAULT FALSE,
@@ -633,11 +635,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyPr
     p_manualjournalentryapproverroleid uuid DEFAULT NULL,
     p_booksclosedthroughdate_clear BOOLEAN DEFAULT FALSE,
     p_booksclosedthroughdate date DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwAccountingCompanyProfiles" AS $$
 DECLARE
     v_new_id UUID := COALESCE(p_id, gen_random_uuid());
 BEGIN
-    INSERT INTO "__mj_BizAppsAccounting"."AccountingCompanyProfile" (
+    INSERT INTO __mj_bizappsaccounting."AccountingCompanyProfile" (
         "ID", "EntityType", "LegalStructureType", "IncorporationDate", "JurisdictionCountry", "JurisdictionRegion", "FederalTaxID", "OperatingTimeZone", "CompanyCode", "FunctionalCurrencyCode", "ReportingCurrencyCode", "FiscalYearStartMonth", "FiscalYearStartDay", "ParentAccountingCompanyID", "ApprovalCFOUserID", "IsActive", "PostingStartDate", "ManualJournalEntryApprovalThreshold", "ManualJournalEntryApproverRoleID", "BooksClosedThroughDate"
     ) VALUES (
         v_new_id,
@@ -663,11 +665,11 @@ BEGIN
     );
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles"
+    SELECT * FROM __mj_bizappsaccounting."vwAccountingCompanyProfiles"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration";
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration";
 
 DO $do$
 DECLARE r RECORD;
@@ -676,14 +678,14 @@ BEGIN
              FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE p.proname = 'spUpdateAccountingCompanyProfile'
-               AND n.nspname = '__mj_BizAppsAccounting'
+               AND n.nspname = '__mj_bizappsaccounting'
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile"(
     p_id uuid,
     p_entitytype character varying(30) DEFAULT NULL,
     p_legalstructuretype_clear BOOLEAN DEFAULT FALSE,
@@ -717,11 +719,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyPr
     p_manualjournalentryapproverroleid uuid DEFAULT NULL,
     p_booksclosedthroughdate_clear BOOLEAN DEFAULT FALSE,
     p_booksclosedthroughdate date DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwAccountingCompanyProfiles" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+    UPDATE __mj_bizappsaccounting."AccountingCompanyProfile"
     SET
         "EntityType" = COALESCE(p_entitytype, "EntityType"),
         "LegalStructureType" = CASE WHEN p_legalstructuretype_clear THEN NULL ELSE COALESCE(p_legalstructuretype, "LegalStructureType") END,
@@ -750,9 +752,9 @@ BEGIN
     END IF;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwAccountingCompanyProfiles"
+    SELECT * FROM __mj_bizappsaccounting."vwAccountingCompanyProfiles"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration";
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateAccountingCompanyProfile" TO "cdp_Developer", "cdp_Integration";
 

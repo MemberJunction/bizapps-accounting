@@ -1,6 +1,8 @@
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
+-- Hand-finished: restored spCreateJournalEntryBatch / spUpdateJournalEntryBatch after CASCADE
+-- view rebuild, and normalized schema references to lowercase __mj_bizappsaccounting.
 -- ============================================================================
 
 -- Extensions
@@ -9,9 +11,9 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Schema
 --
--- The schema name is quoted so it keeps its case. `mj migrate --schema` (Skyway) and the Open App
--- installer create the schema quoted, and MJ quotes it in runtime SQL. Unquoted, PostgreSQL folds it
--- to __mj_bizappsaccounting, a different and empty schema.
+-- The schema name is emitted UNQUOTED in lowercase (__mj_bizappsaccounting), matching
+-- Skyway's defaultSchema and other BizApps PostgreSQL schemas so DDL, views, functions,
+-- grants, and migration history all live in the same lowercase schema.
 --
 -- DOWNSTREAM NOTE for the build engineer: a PostgreSQL database that was populated by an EARLIER
 -- converter — one that emitted a quoted, case-preserved name — already holds that mixed-case
@@ -21,8 +23,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -82,7 +84,7 @@ SET standard_conforming_strings = on;
 -- -----------------------------------------------------------------------------
 -- 1. Widen the status enum
 -- -----------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
     DROP CONSTRAINT "CK_JournalEntryBatch_Status";
 
 -- -----------------------------------------------------------------------------
@@ -92,31 +94,31 @@ ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
 -- columns are meaningless until the transition happens. The CHECK in §4 is what
 -- makes them mandatory AT the transition.
 -- -----------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
  ADD COLUMN IF NOT EXISTS "ArchiveReason"     VARCHAR(500)    NULL,
  ADD COLUMN IF NOT EXISTS "ArchivedAt"        TIMESTAMPTZ   NULL,
  ADD COLUMN IF NOT EXISTS "ArchivedByUserID"  UUID NULL;
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_CompanyID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("CompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_CompanyID" ON __mj_bizappsaccounting."JournalEntryBatch" ("CompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_SummaryJournalEntryID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("SummaryJournalEntryID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_SummaryJournalEntryID" ON __mj_bizappsaccounting."JournalEntryBatch" ("SummaryJournalEntryID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_BatchedByUserID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("BatchedByUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_BatchedByUserID" ON __mj_bizappsaccounting."JournalEntryBatch" ("BatchedByUserID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ApprovedByUserID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("ApprovedByUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ApprovedByUserID" ON __mj_bizappsaccounting."JournalEntryBatch" ("ApprovedByUserID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ApprovalTaskID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("ApprovalTaskID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ApprovalTaskID" ON __mj_bizappsaccounting."JournalEntryBatch" ("ApprovalTaskID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ArchivedByUserID" ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("ArchivedByUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_JournalEntryBatch_ArchivedByUserID" ON __mj_bizappsaccounting."JournalEntryBatch" ("ArchivedByUserID");
 
 
 -- ===================== Views =====================
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntryBatches';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntryBatches"
 AS SELECT
     j.*,
     "MJCompany_CompanyID"."Name" AS "Company",
@@ -126,13 +128,13 @@ AS SELECT
     "mjBizAppsTasksTask_ApprovalTaskID"."Name" AS "ApprovalTask",
     "MJUser_ArchivedByUserID"."Name" AS "ArchivedByUser"
 FROM
-    "__mj_BizAppsAccounting"."JournalEntryBatch" AS j
+    __mj_bizappsaccounting."JournalEntryBatch" AS j
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
     j."CompanyID" = "MJCompany_CompanyID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."JournalEntry" AS "mjBizAppsAccountingJournalEntry_SummaryJournalEntryID"
+    __mj_bizappsaccounting."JournalEntry" AS "mjBizAppsAccountingJournalEntry_SummaryJournalEntryID"
   ON
     j."SummaryJournalEntryID" = "mjBizAppsAccountingJournalEntry_SummaryJournalEntryID"."ID"
 INNER JOIN
@@ -237,7 +239,7 @@ $do$;
 
 -- ===================== Triggers =====================
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgUpdateJournalEntryBatch_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgUpdateJournalEntryBatch_func"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" = NOW();
@@ -245,11 +247,11 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trgUpdateJournalEntryBatch" ON "__mj_BizAppsAccounting"."JournalEntryBatch";
+DROP TRIGGER IF EXISTS "trgUpdateJournalEntryBatch" ON __mj_bizappsaccounting."JournalEntryBatch";
 CREATE TRIGGER "trgUpdateJournalEntryBatch"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."JournalEntryBatch"
+BEFORE UPDATE ON __mj_bizappsaccounting."JournalEntryBatch"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgUpdateJournalEntryBatch_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgUpdateJournalEntryBatch_func"();
 
 
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================
@@ -575,14 +577,14 @@ END $$;
 -- Flush any pending deferred trigger events from prior DML so DDL below can proceed.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
  ADD CONSTRAINT "CK_JournalEntryBatch_Status"
     CHECK ("Status" IN ('Pending','Approved','Sent','Posted','Failed','Cancelled','Archived')) NOT VALID;
 
 -- -----------------------------------------------------------------------------
 -- 3. FK on the who, matching FK_JournalEntryBatch_ApprovedBy
 -- -----------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
  ADD CONSTRAINT "FK_JournalEntryBatch_ArchivedBy"
     FOREIGN KEY ("ArchivedByUserID") REFERENCES ${mjSchema}."User"("ID") DEFERRABLE INITIALLY DEFERRED;
 
@@ -595,7 +597,7 @@ ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
 -- for review: the alternative is symmetry — drop this and rely on the entity.
 -- No existing row is Archived, so it is safe to add unconditionally.
 -- -----------------------------------------------------------------------------
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
+ALTER TABLE __mj_bizappsaccounting."JournalEntryBatch"
  ADD CONSTRAINT "CK_JournalEntryBatch_ArchiveAudit" CHECK (
         "Status" <> 'Archived' OR (
             "ArchiveReason" IS NOT NULL
@@ -608,7 +610,7 @@ ALTER TABLE "__mj_BizAppsAccounting"."JournalEntryBatch"
 
 -- ===================== Grants =====================
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -619,7 +621,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO 
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwJournalEntryBatches" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -634,10 +636,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwJournalEntryBatches" TO 
 ----- CREATE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -652,8 +654,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalE
 ----- UPDATE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Journal Entry Batches */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -668,22 +670,22 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalE
 ----- DELETE PROCEDURE FOR JournalEntryBatch
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Journal Entry Batches */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteJournalEntryBatch" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to delete unneeded entity fields (1 scoped entities) */
 
 
 -- ===================== Comments =====================
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."Status" IS 'Lifecycle: Pending | Approved | Sent | Posted | Failed | Cancelled | Archived. Pending is mutable/deletable; Approved locks content (human sign-off); Posted = the ERP confirmed posting; Failed triggers retry + escalation; Cancelled is terminal from Pending and RELEASES the member entries back to the candidate pool; Archived is terminal from Pending, Approved or Failed, makes no ERP call and KEEPS the member entries locked (trg_JournalEntryBatch_Immutability).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."Status" IS 'Lifecycle: Pending | Approved | Sent | Posted | Failed | Cancelled | Archived. Pending is mutable/deletable; Approved locks content (human sign-off); Posted = the ERP confirmed posting; Failed triggers retry + escalation; Cancelled is terminal from Pending and RELEASES the member entries back to the candidate pool; Archived is terminal from Pending, Approved or Failed, makes no ERP call and KEEPS the member entries locked (trg_JournalEntryBatch_Immutability).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."ArchiveReason" IS 'Why this batch was archived instead of posted. Required when Status = Archived (CK_JournalEntryBatch_ArchiveAudit).';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."ArchiveReason" IS 'Why this batch was archived instead of posted. Required when Status = Archived (CK_JournalEntryBatch_ArchiveAudit).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."ArchivedAt" IS 'When the batch was archived. Required when Status = Archived.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."ArchivedAt" IS 'When the batch was archived. Required when Status = Archived.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."ArchivedByUserID" IS 'User who archived the batch. Required when Status = Archived.';
+COMMENT ON COLUMN __mj_bizappsaccounting."JournalEntryBatch"."ArchivedByUserID" IS 'User who archived the batch. Required when Status = Archived.';
 
 
 -- ===================== Other =====================
@@ -699,8 +701,8 @@ COMMENT ON COLUMN "__mj_BizAppsAccounting"."JournalEntryBatch"."ArchivedByUserID
 -- exists to make permanent.
 -- -----------------------------------------------------------------------------
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_JournalEntryBatch_Immutability
--- ON "__mj_BizAppsAccounting"."JournalEntryBatch"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_JournalEntryBatch_Immutability
+-- ON __mj_bizappsaccounting."JournalEntryBatch"
 -- AFTER UPDATE, DELETE
 -- AS
 -- BEGIN
@@ -736,14 +738,14 @@ BEGIN
              FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE p.proname = 'spCreateJournalEntryBatch'
-               AND n.nspname = '__mj_BizAppsAccounting'
+               AND n.nspname = '__mj_bizappsaccounting'
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch"(
     p_id uuid DEFAULT NULL,
     p_journalentrybatchnumber character varying(40) DEFAULT NULL,
     p_companyid uuid DEFAULT NULL,
@@ -779,11 +781,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch"(
     p_archivedat timestamp with time zone DEFAULT NULL,
     p_archivedbyuserid_clear BOOLEAN DEFAULT FALSE,
     p_archivedbyuserid uuid DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryBatches" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryBatches" AS $$
 DECLARE
     v_new_id UUID := COALESCE(p_id, gen_random_uuid());
 BEGIN
-    INSERT INTO "__mj_BizAppsAccounting"."JournalEntryBatch" (
+    INSERT INTO __mj_bizappsaccounting."JournalEntryBatch" (
         "ID", "JournalEntryBatchNumber", "CompanyID", "PostingDate", "SummaryJournalEntryID", "TargetSystem", "BatchedAt", "BatchedByUserID", "Status", "TotalEntries", "TotalDebits", "TotalCredits", "ExternalJournalEntryBatchRef", "ApprovedAt", "ApprovedByUserID", "SentAt", "PostedAt", "ErrorMessage", "ApprovalTaskID", "ApprovalTaskRaisedAt", "ArchiveReason", "ArchivedAt", "ArchivedByUserID"
     ) VALUES (
         v_new_id,
@@ -812,11 +814,11 @@ BEGIN
     );
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryBatches"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration";
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration";
 
 DO $do$
 DECLARE r RECORD;
@@ -825,14 +827,14 @@ BEGIN
              FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE p.proname = 'spUpdateJournalEntryBatch'
-               AND n.nspname = '__mj_BizAppsAccounting'
+               AND n.nspname = '__mj_bizappsaccounting'
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch"(
     p_id uuid,
     p_journalentrybatchnumber character varying(40) DEFAULT NULL,
     p_companyid uuid DEFAULT NULL,
@@ -868,11 +870,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch"(
     p_archivedat timestamp with time zone DEFAULT NULL,
     p_archivedbyuserid_clear BOOLEAN DEFAULT FALSE,
     p_archivedbyuserid uuid DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntryBatches" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntryBatches" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."JournalEntryBatch"
+    UPDATE __mj_bizappsaccounting."JournalEntryBatch"
     SET
         "JournalEntryBatchNumber" = COALESCE(p_journalentrybatchnumber, "JournalEntryBatchNumber"),
         "CompanyID" = COALESCE(p_companyid, "CompanyID"),
@@ -904,9 +906,9 @@ BEGIN
     END IF;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntryBatches"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntryBatches"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration";
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntryBatch" TO "cdp_Developer", "cdp_Integration";
 

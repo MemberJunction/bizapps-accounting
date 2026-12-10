@@ -21,8 +21,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -38,15 +38,15 @@ SET standard_conforming_strings = on;
 
 -- ===================== Comments =====================
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."ParentAccountingCompanyID" IS 'The company this profile sits under. A Division, Department or Branch keeps no books of its own: it uses the books of its legal entity, the first company up this chain whose EntityType is any other type. Any other type is its own legal entity and the parent records ownership only. Parents may nest; a cycle is refused (trigger trg_ACP_NoChains).';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."ParentAccountingCompanyID" IS 'The company this profile sits under. A Division, Department or Branch keeps no books of its own: it uses the books of its legal entity, the first company up this chain whose EntityType is any other type. Any other type is its own legal entity and the parent records ownership only. Parents may nest; a cycle is refused (trigger trg_ACP_NoChains).';
 
 
 -- ===================== Other =====================
 
 -- NOTE: unrecognized batch type (UNKNOWN) — passed through as-is
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_ACP_NoChains
--- ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_ACP_NoChains
+-- ON __mj_bizappsaccounting."AccountingCompanyProfile"
 -- AFTER INSERT, UPDATE
 -- AS
 -- BEGIN
@@ -66,7 +66,7 @@ COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."ParentAcc
 --         UNION ALL
 --         SELECT a."StartID", p."ParentAccountingCompanyID", a."Depth" + 1
 --         FROM Ancestors a
---         JOIN "__mj_BizAppsAccounting"."AccountingCompanyProfile" p ON p."ID" = a."AncestorID"
+--         JOIN __mj_bizappsaccounting."AccountingCompanyProfile" p ON p."ID" = a."AncestorID"
 --         WHERE p."ParentAccountingCompanyID" IS NOT NULL
 --           AND a."AncestorID" <> a."StartID"
 --           AND a."Depth" < 99

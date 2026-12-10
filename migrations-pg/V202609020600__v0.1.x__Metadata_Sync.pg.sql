@@ -21,8 +21,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -64,11 +64,11 @@ SET standard_conforming_strings = on;
 --
 -- Every proc in this file is an MJ CORE proc -- spCreateActionCategory, spCreateAction,
 -- spCreateActionParam, spCreateScheduledJob, spUpdateEntityField, spUpdateEntityRelationship --
--- verified against the built database to exist in `__mj` and not in `"__mj_BizAppsAccounting"`.
--- Nothing here touches this app's own schema, so no `"__mj_BizAppsAccounting"` appears; that is the
+-- verified against the built database to exist in `__mj` and not in `__mj_bizappsaccounting`.
+-- Nothing here touches this app's own schema, so no `__mj_bizappsaccounting` appears; that is the
 -- same split the existing V202608240216__v0.1.x__Metadata_Sync.sql uses, where this app's own
 -- spCreateCurrency / spCreateGLAccountRole / spCreateJournalEntryType carry
--- `"__mj_BizAppsAccounting"` and the core calls carry `__mj`.
+-- `__mj_bizappsaccounting` and the core calls carry `__mj`.
 -- =============================================================================================
 
 -- SQL Logging Session
@@ -172,7 +172,7 @@ BEGIN
   p_JSONTypeDefinition_d7563b80 := '/**
  * Host-tunable bag on AccountingEngineExtension.Configuration.
  *
- * Stored as JSON on `"__mj_BizAppsAccounting".AccountingEngineExtension`.
+ * Stored as JSON on `__mj_bizappsaccounting.AccountingEngineExtension`.
  * CodeGen emits a typed `ConfigurationObject` accessor on the entity
  * returning `IAccountingEngineExtensionConfiguration | null`.
  *

@@ -21,8 +21,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -3909,7 +3909,7 @@ BEGIN
   p_OwningApp_33df4c452d55 := 'orders';
   p_IsActive_33df4c452d55 := TRUE;
   p_Configuration_33df4c452d55 := '{"MaxSingleObservationAmount":10000,"FlagBackwardSlide":true,"FlagFirstObservation":true}';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."FinanceExceptionType"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."FinanceExceptionType"
                WHERE "ID" = p_ID_33df4c452d55
                   OR ("Code" = p_Code_33df4c452d55)) THEN
   IF EXISTS (
@@ -3917,7 +3917,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateFinanceExceptionType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
     'ID', p_ID_33df4c452d55,
     'Code', p_Code_33df4c452d55,
     'Name', p_Name_33df4c452d55,
@@ -3927,7 +3927,7 @@ BEGIN
     'Configuration', p_Configuration_33df4c452d55
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_ID := p_ID_33df4c452d55, p_Code := p_Code_33df4c452d55, p_Name := p_Name_33df4c452d55, p_Description := p_Description_33df4c452d55, p_OwningApp := p_OwningApp_33df4c452d55, p_IsActive := p_IsActive_33df4c452d55, p_Configuration := p_Configuration_33df4c452d55);
+    PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_ID := p_ID_33df4c452d55, p_Code := p_Code_33df4c452d55, p_Name := p_Name_33df4c452d55, p_Description := p_Description_33df4c452d55, p_OwningApp := p_OwningApp_33df4c452d55, p_IsActive := p_IsActive_33df4c452d55, p_Configuration := p_Configuration_33df4c452d55);
   END IF;
   END IF;
 END $mj$;
@@ -3950,7 +3950,7 @@ BEGIN
   p_OwningApp_a270f3f66def := 'orders';
   p_IsActive_a270f3f66def := TRUE;
   p_Configuration_a270f3f66def := '{"MaxDaysWithoutAttestation":35}';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."FinanceExceptionType"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."FinanceExceptionType"
                WHERE "ID" = p_ID_a270f3f66def
                   OR ("Code" = p_Code_a270f3f66def)) THEN
   IF EXISTS (
@@ -3958,7 +3958,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateFinanceExceptionType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
     'ID', p_ID_a270f3f66def,
     'Code', p_Code_a270f3f66def,
     'Name', p_Name_a270f3f66def,
@@ -3968,7 +3968,7 @@ BEGIN
     'Configuration', p_Configuration_a270f3f66def
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_ID := p_ID_a270f3f66def, p_Code := p_Code_a270f3f66def, p_Name := p_Name_a270f3f66def, p_Description := p_Description_a270f3f66def, p_OwningApp := p_OwningApp_a270f3f66def, p_IsActive := p_IsActive_a270f3f66def, p_Configuration := p_Configuration_a270f3f66def);
+    PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_ID := p_ID_a270f3f66def, p_Code := p_Code_a270f3f66def, p_Name := p_Name_a270f3f66def, p_Description := p_Description_a270f3f66def, p_OwningApp := p_OwningApp_a270f3f66def, p_IsActive := p_IsActive_a270f3f66def, p_Configuration := p_Configuration_a270f3f66def);
   END IF;
   END IF;
 END $mj$;
@@ -3991,7 +3991,7 @@ BEGIN
   p_OwningApp_b06c837e69f9 := 'sales';
   p_IsActive_b06c837e69f9 := TRUE;
   p_Configuration_b06c837e69f9 := '{"MinDaysSinceClose":7}';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."FinanceExceptionType"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."FinanceExceptionType"
                WHERE "ID" = p_ID_b06c837e69f9
                   OR ("Code" = p_Code_b06c837e69f9)) THEN
   IF EXISTS (
@@ -3999,7 +3999,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateFinanceExceptionType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
     'ID', p_ID_b06c837e69f9,
     'Code', p_Code_b06c837e69f9,
     'Name', p_Name_b06c837e69f9,
@@ -4009,7 +4009,7 @@ BEGIN
     'Configuration', p_Configuration_b06c837e69f9
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_ID := p_ID_b06c837e69f9, p_Code := p_Code_b06c837e69f9, p_Name := p_Name_b06c837e69f9, p_Description := p_Description_b06c837e69f9, p_OwningApp := p_OwningApp_b06c837e69f9, p_IsActive := p_IsActive_b06c837e69f9, p_Configuration := p_Configuration_b06c837e69f9);
+    PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_ID := p_ID_b06c837e69f9, p_Code := p_Code_b06c837e69f9, p_Name := p_Name_b06c837e69f9, p_Description := p_Description_b06c837e69f9, p_OwningApp := p_OwningApp_b06c837e69f9, p_IsActive := p_IsActive_b06c837e69f9, p_Configuration := p_Configuration_b06c837e69f9);
   END IF;
   END IF;
 END $mj$;
@@ -4032,7 +4032,7 @@ BEGIN
   p_OwningApp_9795d0c0cdef := 'orders';
   p_IsActive_9795d0c0cdef := TRUE;
   p_Configuration_9795d0c0cdef := '{}';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."FinanceExceptionType"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."FinanceExceptionType"
                WHERE "ID" = p_ID_9795d0c0cdef
                   OR ("Code" = p_Code_9795d0c0cdef)) THEN
   IF EXISTS (
@@ -4040,7 +4040,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateFinanceExceptionType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
     'ID', p_ID_9795d0c0cdef,
     'Code', p_Code_9795d0c0cdef,
     'Name', p_Name_9795d0c0cdef,
@@ -4050,7 +4050,7 @@ BEGIN
     'Configuration', p_Configuration_9795d0c0cdef
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_ID := p_ID_9795d0c0cdef, p_Code := p_Code_9795d0c0cdef, p_Name := p_Name_9795d0c0cdef, p_Description := p_Description_9795d0c0cdef, p_OwningApp := p_OwningApp_9795d0c0cdef, p_IsActive := p_IsActive_9795d0c0cdef, p_Configuration := p_Configuration_9795d0c0cdef);
+    PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_ID := p_ID_9795d0c0cdef, p_Code := p_Code_9795d0c0cdef, p_Name := p_Name_9795d0c0cdef, p_Description := p_Description_9795d0c0cdef, p_OwningApp := p_OwningApp_9795d0c0cdef, p_IsActive := p_IsActive_9795d0c0cdef, p_Configuration := p_Configuration_9795d0c0cdef);
   END IF;
   END IF;
 END $mj$;
@@ -4073,7 +4073,7 @@ BEGIN
   p_OwningApp_813df88e84df := 'orders';
   p_IsActive_813df88e84df := TRUE;
   p_Configuration_813df88e84df := '{"IncludeSameCategory":true}';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."FinanceExceptionType"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."FinanceExceptionType"
                WHERE "ID" = p_ID_813df88e84df
                   OR ("Code" = p_Code_813df88e84df)) THEN
   IF EXISTS (
@@ -4081,7 +4081,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateFinanceExceptionType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
     'ID', p_ID_813df88e84df,
     'Code', p_Code_813df88e84df,
     'Name', p_Name_813df88e84df,
@@ -4091,7 +4091,7 @@ BEGIN
     'Configuration', p_Configuration_813df88e84df
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_ID := p_ID_813df88e84df, p_Code := p_Code_813df88e84df, p_Name := p_Name_813df88e84df, p_Description := p_Description_813df88e84df, p_OwningApp := p_OwningApp_813df88e84df, p_IsActive := p_IsActive_813df88e84df, p_Configuration := p_Configuration_813df88e84df);
+    PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_ID := p_ID_813df88e84df, p_Code := p_Code_813df88e84df, p_Name := p_Name_813df88e84df, p_Description := p_Description_813df88e84df, p_OwningApp := p_OwningApp_813df88e84df, p_IsActive := p_IsActive_813df88e84df, p_Configuration := p_Configuration_813df88e84df);
   END IF;
   END IF;
 END $mj$;
@@ -4739,7 +4739,7 @@ ORDER BY
     ExceptionMonth DESC,
     fe.Company;
 ';
-  p_TechnicalDescription_f9efd8431220 := 'Aggregates "__mj_BizAppsAccounting".vwFinanceExceptions by CompanyID and DATEFROMPARTS(YEAR(ExceptionDate), MONTH(ExceptionDate), 1). OpenCount / OpenAmount count Status = Open; ClearedCount counts Reviewed and Corrected; IsReadyToClose is 1 when OpenCount is 0. A company month with no exceptions has no row and is ready.';
+  p_TechnicalDescription_f9efd8431220 := 'Aggregates __mj_bizappsaccounting.vwFinanceExceptions by CompanyID and DATEFROMPARTS(YEAR(ExceptionDate), MONTH(ExceptionDate), 1). OpenCount / OpenAmount count Status = Open; ClearedCount counts Reviewed and Corrected; IsReadyToClose is 1 when OpenCount is 0. A company month with no exceptions has no row and is ready.';
   p_Status_f9efd8431220 := 'Approved';
   p_QualityRank_f9efd8431220 := 8;
   p_ExecutionCostRank_f9efd8431220 := 2;

@@ -21,8 +21,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -38,14 +38,14 @@ SET standard_conforming_strings = on;
 
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================
 
-UPDATE "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+UPDATE __mj_bizappsaccounting."AccountingCompanyProfile"
 SET "OperatingTimeZone" = NULL
 WHERE "OperatingTimeZone" = 'UTC';
 
 
 -- ===================== Comments =====================
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."AccountingCompanyProfile"."OperatingTimeZone" IS 'Optional IANA time-zone name (e.g. ''America/Chicago'') that overrides the business time zone (BizApps.BusinessTimeZone) for this company. Display only: timestamps are stored in UTC and "today" / cutoff calculations use the business time zone. Leave blank to inherit it.';
+COMMENT ON COLUMN __mj_bizappsaccounting."AccountingCompanyProfile"."OperatingTimeZone" IS 'Optional IANA time-zone name (e.g. ''America/Chicago'') that overrides the business time zone (BizApps.BusinessTimeZone) for this company. Display only: timestamps are stored in UTC and "today" / cutoff calculations use the business time zone. Leave blank to inherit it.';
 
 
 -- ===================== Other =====================

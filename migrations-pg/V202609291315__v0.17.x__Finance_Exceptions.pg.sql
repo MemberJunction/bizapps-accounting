@@ -1,6 +1,9 @@
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
+-- Hand-finished: added CRUD functions for FinanceException (spCreate/spUpdate with __mj_UpdatedAt/
+-- spDelete), fixed spDeleteFinanceExceptionType (#variable_conflict use_column + ROW_COUNT check),
+-- and normalized schema references to lowercase __mj_bizappsaccounting.
 -- ============================================================================
 
 -- Extensions
@@ -9,9 +12,9 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Schema
 --
--- The schema name is quoted so it keeps its case. `mj migrate --schema` (Skyway) and the Open App
--- installer create the schema quoted, and MJ quotes it in runtime SQL. Unquoted, PostgreSQL folds it
--- to __mj_bizappsaccounting, a different and empty schema.
+-- The schema name is emitted UNQUOTED in lowercase (__mj_bizappsaccounting), matching
+-- Skyway's defaultSchema and other BizApps PostgreSQL schemas so DDL, views, functions,
+-- grants, and migration history all live in the same lowercase schema.
 --
 -- DOWNSTREAM NOTE for the build engineer: a PostgreSQL database that was populated by an EARLIER
 -- converter — one that emitted a quoted, case-preserved name — already holds that mixed-case
@@ -21,8 +24,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -79,7 +82,7 @@ SET standard_conforming_strings = on;
 -- -----------------------------------------------------------------------------
 -- 1. FinanceExceptionType — the catalog of exception kinds
 -- -----------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."FinanceExceptionType" (
+CREATE TABLE __mj_bizappsaccounting."FinanceExceptionType" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "Code" VARCHAR(60) NOT NULL,
  "Name" VARCHAR(100) NOT NULL,
@@ -103,7 +106,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."FinanceExceptionType" (
 -- may not clear it. CreatorUnresolved = 1 means a creator exists but has no
 -- linked login, so separation of duties cannot be checked.
 -- -----------------------------------------------------------------------------
-CREATE TABLE "__mj_BizAppsAccounting"."FinanceException" (
+CREATE TABLE __mj_bizappsaccounting."FinanceException" (
  "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
  "FinanceExceptionTypeID" UUID NOT NULL,
  "SourceEntityID" UUID NOT NULL,
@@ -121,7 +124,7 @@ CREATE TABLE "__mj_BizAppsAccounting"."FinanceException" (
  "ReviewedAt" TIMESTAMPTZ NULL,
  "ReviewNote" TEXT NULL,
  CONSTRAINT "PK_FinanceException" PRIMARY KEY ("ID"),
- CONSTRAINT "FK_FinanceException_Type" FOREIGN KEY ("FinanceExceptionTypeID") REFERENCES "__mj_BizAppsAccounting"."FinanceExceptionType"("ID"),
+ CONSTRAINT "FK_FinanceException_Type" FOREIGN KEY ("FinanceExceptionTypeID") REFERENCES __mj_bizappsaccounting."FinanceExceptionType"("ID"),
  CONSTRAINT "FK_FinanceException_SourceEntity" FOREIGN KEY ("SourceEntityID") REFERENCES ${mjSchema}."Entity"("ID"),
  CONSTRAINT "FK_FinanceException_Company" FOREIGN KEY ("CompanyID") REFERENCES ${mjSchema}."Company"("ID"),
  CONSTRAINT "FK_FinanceException_SourceCreatedBy" FOREIGN KEY ("SourceCreatedByUserID") REFERENCES ${mjSchema}."User"("ID"),
@@ -137,43 +140,43 @@ CREATE TABLE "__mj_BizAppsAccounting"."FinanceException" (
  )
 );
 
-ALTER TABLE "__mj_BizAppsAccounting"."FinanceExceptionType"
+ALTER TABLE __mj_bizappsaccounting."FinanceExceptionType"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".FinanceExceptionType */
-ALTER TABLE "__mj_BizAppsAccounting"."FinanceExceptionType"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.FinanceExceptionType */
+ALTER TABLE __mj_bizappsaccounting."FinanceExceptionType"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".FinanceException */
-ALTER TABLE "__mj_BizAppsAccounting"."FinanceException"
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.FinanceException */
+ALTER TABLE __mj_bizappsaccounting."FinanceException"
  ADD COLUMN IF NOT EXISTS "__mj_CreatedAt" TIMESTAMPTZ NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".FinanceException */
-ALTER TABLE "__mj_BizAppsAccounting"."FinanceException"
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.FinanceException */
+ALTER TABLE __mj_bizappsaccounting."FinanceException"
  ADD COLUMN IF NOT EXISTS "__mj_UpdatedAt" TIMESTAMPTZ NULL;
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_FinanceException_FinanceExceptionTypeID" ON "__mj_BizAppsAccounting"."FinanceException" ("FinanceExceptionTypeID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_FinanceException_FinanceExceptionTypeID" ON __mj_bizappsaccounting."FinanceException" ("FinanceExceptionTypeID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_FinanceException_SourceEntityID" ON "__mj_BizAppsAccounting"."FinanceException" ("SourceEntityID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_FinanceException_SourceEntityID" ON __mj_bizappsaccounting."FinanceException" ("SourceEntityID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_FinanceException_CompanyID" ON "__mj_BizAppsAccounting"."FinanceException" ("CompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_FinanceException_CompanyID" ON __mj_bizappsaccounting."FinanceException" ("CompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_FinanceException_SourceCreatedByUserID" ON "__mj_BizAppsAccounting"."FinanceException" ("SourceCreatedByUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_FinanceException_SourceCreatedByUserID" ON __mj_bizappsaccounting."FinanceException" ("SourceCreatedByUserID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_FinanceException_ReviewedByUserID" ON "__mj_BizAppsAccounting"."FinanceException" ("ReviewedByUserID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_FinanceException_ReviewedByUserID" ON __mj_bizappsaccounting."FinanceException" ("ReviewedByUserID");
 
 
 -- ===================== Views =====================
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwFinanceExceptionTypes';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwFinanceExceptionTypes"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwFinanceExceptionTypes"
 AS SELECT
     f.*
 FROM
-    "__mj_BizAppsAccounting"."FinanceExceptionType" AS f$vsql$;
+    __mj_bizappsaccounting."FinanceExceptionType" AS f$vsql$;
   v_target_oid OID;
   v_dep RECORD;
   v_captured JSONB[] := ARRAY[]::JSONB[];
@@ -231,9 +234,9 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwFinanceExceptions';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwFinanceExceptions"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwFinanceExceptions"
 AS SELECT
     f.*,
     "mjBizAppsAccountingFinanceExceptionType_FinanceExceptionTypeID"."Name" AS "FinanceExceptionType",
@@ -242,9 +245,9 @@ AS SELECT
     "MJUser_SourceCreatedByUserID"."Name" AS "SourceCreatedByUser",
     "MJUser_ReviewedByUserID"."Name" AS "ReviewedByUser"
 FROM
-    "__mj_BizAppsAccounting"."FinanceException" AS f
+    __mj_bizappsaccounting."FinanceException" AS f
 INNER JOIN
-    "__mj_BizAppsAccounting"."FinanceExceptionType" AS "mjBizAppsAccountingFinanceExceptionType_FinanceExceptionTypeID"
+    __mj_bizappsaccounting."FinanceExceptionType" AS "mjBizAppsAccountingFinanceExceptionType_FinanceExceptionTypeID"
   ON
     f."FinanceExceptionTypeID" = "mjBizAppsAccountingFinanceExceptionType_FinanceExceptionTypeID"."ID"
 INNER JOIN
@@ -376,7 +379,7 @@ $do$;
 
 -- ===================== Triggers =====================
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgUpdateFinanceExceptionType_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgUpdateFinanceExceptionType_func"()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW."__mj_UpdatedAt" = NOW();
@@ -384,11 +387,11 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "trgUpdateFinanceExceptionType" ON "__mj_BizAppsAccounting"."FinanceExceptionType";
+DROP TRIGGER IF EXISTS "trgUpdateFinanceExceptionType" ON __mj_bizappsaccounting."FinanceExceptionType";
 CREATE TRIGGER "trgUpdateFinanceExceptionType"
-BEFORE UPDATE ON "__mj_BizAppsAccounting"."FinanceExceptionType"
+BEFORE UPDATE ON __mj_bizappsaccounting."FinanceExceptionType"
 FOR EACH ROW
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgUpdateFinanceExceptionType_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgUpdateFinanceExceptionType_func"();
 
 
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================
@@ -424,7 +427,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'FinanceExceptionType',
          'vwFinanceExceptionTypes',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -509,7 +512,7 @@ INSERT INTO ${mjSchema}."Entity" (
          NULL,
          'FinanceException',
          'vwFinanceExceptions',
-         '__mj_BizAppsAccounting',
+         '__mj_bizappsaccounting',
          TRUE,
          TRUE,
          FALSE
@@ -563,40 +566,40 @@ INSERT INTO ${mjSchema}."EntityPermission"
 
 /* SQL text to update existing entities from schema */
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."FinanceExceptionType" */
-UPDATE "__mj_BizAppsAccounting"."FinanceExceptionType" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."FinanceExceptionType" */
+UPDATE __mj_bizappsaccounting."FinanceExceptionType" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".FinanceExceptionType */
-ALTER TABLE "__mj_BizAppsAccounting"."FinanceExceptionType" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.FinanceExceptionType */
+ALTER TABLE __mj_bizappsaccounting."FinanceExceptionType" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."FinanceExceptionType"
+ALTER TABLE __mj_bizappsaccounting."FinanceExceptionType"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."FinanceExceptionType" */
-UPDATE "__mj_BizAppsAccounting"."FinanceExceptionType" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."FinanceExceptionType" */
+UPDATE __mj_bizappsaccounting."FinanceExceptionType" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".FinanceExceptionType */
-ALTER TABLE "__mj_BizAppsAccounting"."FinanceExceptionType" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.FinanceExceptionType */
+ALTER TABLE __mj_bizappsaccounting."FinanceExceptionType" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."FinanceExceptionType"
+ALTER TABLE __mj_bizappsaccounting."FinanceExceptionType"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting"."FinanceException" */
-UPDATE "__mj_BizAppsAccounting"."FinanceException" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting."FinanceException" */
+UPDATE __mj_bizappsaccounting."FinanceException" SET "__mj_CreatedAt" = NOW() WHERE "__mj_CreatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_CreatedAt to entity "__mj_BizAppsAccounting".FinanceException */
-ALTER TABLE "__mj_BizAppsAccounting"."FinanceException" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_CreatedAt to entity __mj_bizappsaccounting.FinanceException */
+ALTER TABLE __mj_bizappsaccounting."FinanceException" ALTER COLUMN "__mj_CreatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."FinanceException"
+ALTER TABLE __mj_bizappsaccounting."FinanceException"
   ALTER COLUMN "__mj_CreatedAt" SET DEFAULT NOW();
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting"."FinanceException" */
-UPDATE "__mj_BizAppsAccounting"."FinanceException" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting."FinanceException" */
+UPDATE __mj_bizappsaccounting."FinanceException" SET "__mj_UpdatedAt" = NOW() WHERE "__mj_UpdatedAt" IS NULL;
 
-/* SQL text to add special date field __mj_UpdatedAt to entity "__mj_BizAppsAccounting".FinanceException */
-ALTER TABLE "__mj_BizAppsAccounting"."FinanceException" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
+/* SQL text to add special date field __mj_UpdatedAt to entity __mj_bizappsaccounting.FinanceException */
+ALTER TABLE __mj_bizappsaccounting."FinanceException" ALTER COLUMN "__mj_UpdatedAt" SET NOT NULL;
 
-ALTER TABLE "__mj_BizAppsAccounting"."FinanceException"
+ALTER TABLE __mj_bizappsaccounting."FinanceException"
   ALTER COLUMN "__mj_UpdatedAt" SET DEFAULT NOW();
 
 DO $$
@@ -2854,7 +2857,7 @@ END $$;
 
 -- ===================== Grants =====================
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwFinanceExceptionTypes" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwFinanceExceptionTypes" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Finance Exception Types */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -2865,7 +2868,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwFinanceExceptionTypes" T
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwFinanceExceptionTypes" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwFinanceExceptionTypes" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Finance Exception Types */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -2880,10 +2883,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwFinanceExceptionTypes" T
 ----- CREATE PROCEDURE FOR FinanceExceptionType
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Finance Exception Types */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Finance Exception Types */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -2898,8 +2901,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceE
 ----- UPDATE PROCEDURE FOR FinanceExceptionType
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Finance Exception Types */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -2914,10 +2917,10 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceE
 ----- DELETE PROCEDURE FOR FinanceExceptionType
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Finance Exception Types */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Index for Foreign Keys for FinanceException */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -2929,7 +2932,7 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteFinanceE
 -----------------------------------------------------------------
 -- Index for foreign key FinanceExceptionTypeID in table FinanceException;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwFinanceExceptions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwFinanceExceptions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: Finance Exceptions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -2940,7 +2943,7 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwFinanceExceptions" TO "c
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwFinanceExceptions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwFinanceExceptions" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: Finance Exceptions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -2955,10 +2958,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwFinanceExceptions" TO "c
 ----- CREATE PROCEDURE FOR FinanceException
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceException" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateFinanceException" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: Finance Exceptions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceException" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateFinanceException" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: Finance Exceptions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -2973,8 +2976,8 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceE
 ----- UPDATE PROCEDURE FOR FinanceException
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceException" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceException" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateFinanceException" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateFinanceException" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: Finance Exceptions */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -2989,60 +2992,60 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceE
 ----- DELETE PROCEDURE FOR FinanceException
 ------------------------------------------------------------;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteFinanceException" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteFinanceException" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: Finance Exceptions */
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteFinanceException" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteFinanceException" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to delete unneeded entity fields (2 scoped entities) */
 
 
 -- ===================== Comments =====================
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."FinanceExceptionType" IS 'Catalog of finance exception kinds (golive #279). Each row is one detector''s rule: its stable Code, the app that raises it, whether it is active, and its thresholds in Configuration. Seeded by metadata; a type can be deactivated, or its Configuration changed, without a release.';
+COMMENT ON TABLE __mj_bizappsaccounting."FinanceExceptionType" IS 'Catalog of finance exception kinds (golive #279). Each row is one detector''s rule: its stable Code, the app that raises it, whether it is active, and its thresholds in Configuration. Seeded by metadata; a type can be deactivated, or its Configuration changed, without a release.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceExceptionType"."Code" IS 'Stable machine code the detectors raise against (e.g. PROGRESS_JUDGMENT_CALL). Unique. Never rename: raising apps key on it.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceExceptionType"."Code" IS 'Stable machine code the detectors raise against (e.g. PROGRESS_JUDGMENT_CALL). Unique. Never rename: raising apps key on it.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceExceptionType"."Name" IS 'Display name for the exception kind.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceExceptionType"."Name" IS 'Display name for the exception kind.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceExceptionType"."Description" IS 'What the detector looks for and why a reviewer should look at it.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceExceptionType"."Description" IS 'What the detector looks for and why a reviewer should look at it.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceExceptionType"."OwningApp" IS 'The app whose detector raises this kind (e.g. orders, sales). Informational; accounting does not run the detector.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceExceptionType"."OwningApp" IS 'The app whose detector raises this kind (e.g. orders, sales). Informational; accounting does not run the detector.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceExceptionType"."IsActive" IS 'Whether the detector raises this kind. An inactive type is skipped by Accounting.RaiseFinanceExceptions and by the detector itself; existing rows stay on the list.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceExceptionType"."IsActive" IS 'Whether the detector raises this kind. An inactive type is skipped by Accounting.RaiseFinanceExceptions and by the detector itself; existing rows stay on the list.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceExceptionType"."Configuration" IS 'JSON object of the detector''s thresholds (e.g. {"MinDaysSinceClose":7}). Read by the detector through Accounting.GetFinanceExceptionTypes. Must be valid JSON.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceExceptionType"."Configuration" IS 'JSON object of the detector''s thresholds (e.g. {"MinDaysSinceClose":7}). Read by the detector through Accounting.GetFinanceExceptionTypes. Must be valid JSON.';
 
-COMMENT ON TABLE "__mj_BizAppsAccounting"."FinanceException" IS 'Records a finance reviewer must look at before a month is closed (golive #279). Raised by detectors in consuming apps through Accounting.RaiseFinanceExceptions, idempotent on (FinanceExceptionTypeID, DedupeKey). Cleared only through Accounting.ClearFinanceException, by a holder of MJ.BizApps.Accounting.FinanceExceptions.Clear who is not the source record''s creator. A company''s month is ready to close when it has no Open rows.';
+COMMENT ON TABLE __mj_bizappsaccounting."FinanceException" IS 'Records a finance reviewer must look at before a month is closed (golive #279). Raised by detectors in consuming apps through Accounting.RaiseFinanceExceptions, idempotent on (FinanceExceptionTypeID, DedupeKey). Cleared only through Accounting.ClearFinanceException, by a holder of MJ.BizApps.Accounting.FinanceExceptions.Clear who is not the source record''s creator. A company''s month is ready to close when it has no Open rows.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."FinanceExceptionTypeID" IS 'The kind of exception.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."FinanceExceptionTypeID" IS 'The kind of exception.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."SourceEntityID" IS 'MJ entity of the record that raised the exception. With SourceRecordID, names the source record.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."SourceEntityID" IS 'MJ entity of the record that raised the exception. With SourceRecordID, names the source record.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."SourceRecordID" IS 'Primary key of the source record, in the entity named by SourceEntityID.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."SourceRecordID" IS 'Primary key of the source record, in the entity named by SourceEntityID.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."CompanyID" IS 'The company whose books the exception affects. Ready-to-close is judged per company and month.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."CompanyID" IS 'The company whose books the exception affects. Ready-to-close is judged per company and month.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."Amount" IS 'The amount at stake, in the source record''s currency. NULL when the detector cannot state one.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."Amount" IS 'The amount at stake, in the source record''s currency. NULL when the detector cannot state one.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."ExceptionDate" IS 'The business day the exception belongs to. Its month is the close it blocks.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."ExceptionDate" IS 'The business day the exception belongs to. Its month is the close it blocks.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."DetectedAt" IS 'When the exception was raised (UTC).';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."DetectedAt" IS 'When the exception was raised (UTC).';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."Summary" IS 'Plain description of what the detector found in the data.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."Summary" IS 'Plain description of what the detector found in the data.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."DedupeKey" IS 'The detector''s identity for this occurrence (e.g. the source record ID, or record ID and month). Unique per type: raising the same key again returns the existing row unchanged.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."DedupeKey" IS 'The detector''s identity for this occurrence (e.g. the source record ID, or record ID and month). Unique per type: raising the same key again returns the existing row unchanged.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."SourceCreatedByUserID" IS 'The login whose judgement is under review — the attester, booker or deal owner. This user may not clear the exception. NULL when there is none or it could not be resolved.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."SourceCreatedByUserID" IS 'The login whose judgement is under review — the attester, booker or deal owner. This user may not clear the exception. NULL when there is none or it could not be resolved.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."CreatorUnresolved" IS '1 = the source record has a creator who has no linked login, so separation of duties cannot be checked and the exception cannot be cleared until that is resolved.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."CreatorUnresolved" IS '1 = the source record has a creator who has no linked login, so separation of duties cannot be checked and the exception cannot be cleared until that is resolved.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."Status" IS 'Open until cleared. Reviewed: the judgement stands. Corrected: the data was fixed. Both are terminal and reachable only through Accounting.ClearFinanceException.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."Status" IS 'Open until cleared. Reviewed: the judgement stands. Corrected: the data was fixed. Both are terminal and reachable only through Accounting.ClearFinanceException.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."ReviewedByUserID" IS 'Who cleared the exception. Required once Reviewed or Corrected; NULL while Open.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."ReviewedByUserID" IS 'Who cleared the exception. Required once Reviewed or Corrected; NULL while Open.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."ReviewedAt" IS 'When the exception was cleared (UTC). Required once Reviewed or Corrected; NULL while Open.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."ReviewedAt" IS 'When the exception was cleared (UTC). Required once Reviewed or Corrected; NULL while Open.';
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."ReviewNote" IS 'The reviewer''s note on what they checked or changed. Required by Accounting.ClearFinanceException; NULL while Open.';
+COMMENT ON COLUMN __mj_bizappsaccounting."FinanceException"."ReviewNote" IS 'The reviewer''s note on what they checked or changed. Required by Accounting.ClearFinanceException; NULL while Open.';
 
 
 -- ===================== Other =====================
@@ -3063,7 +3066,7 @@ COMMENT ON COLUMN "__mj_BizAppsAccounting"."FinanceException"."ReviewNote" IS 'T
 -- =============================================================================
 -- Native PG CRUD functions for FinanceExceptionType
 -- =============================================================================
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateFinanceExceptionType"(
     p_id UUID DEFAULT NULL,
     p_code varchar(60) DEFAULT NULL,
     p_name varchar(100) DEFAULT NULL,
@@ -3072,12 +3075,12 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceExceptionTyp
     p_owningapp varchar(100) DEFAULT NULL,
     p_isactive boolean DEFAULT NULL,
     p_configuration text DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwFinanceExceptionTypes" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwFinanceExceptionTypes" AS $$
 DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "__mj_BizAppsAccounting"."FinanceExceptionType"
+    INSERT INTO __mj_bizappsaccounting."FinanceExceptionType"
         ("ID", "Code", "Name", "Description", "OwningApp", "IsActive", "Configuration")
     VALUES
         (
@@ -3089,11 +3092,11 @@ BEGIN
             COALESCE(p_isactive, true),
             COALESCE(p_configuration, '{}')
         );
-    RETURN QUERY SELECT * FROM "__mj_BizAppsAccounting"."vwFinanceExceptionTypes" WHERE "ID" = v_new_id;
+    RETURN QUERY SELECT * FROM __mj_bizappsaccounting."vwFinanceExceptionTypes" WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceExceptionType"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateFinanceExceptionType"(
     p_id UUID,
     p_code varchar(60) DEFAULT NULL,
     p_name varchar(100) DEFAULT NULL,
@@ -3102,9 +3105,9 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceExceptionTyp
     p_owningapp varchar(100) DEFAULT NULL,
     p_isactive boolean DEFAULT NULL,
     p_configuration text DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwFinanceExceptionTypes" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwFinanceExceptionTypes" AS $$
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."FinanceExceptionType"
+    UPDATE __mj_bizappsaccounting."FinanceExceptionType"
     SET
         "Code" = COALESCE(p_code, "Code"),
         "Name" = COALESCE(p_name, "Name"),
@@ -3114,23 +3117,30 @@ BEGIN
         "Configuration" = COALESCE(p_configuration, "Configuration"),
         "__mj_UpdatedAt" = NOW()
     WHERE "ID" = p_id;
-    RETURN QUERY SELECT * FROM "__mj_BizAppsAccounting"."vwFinanceExceptionTypes" WHERE "ID" = p_id;
+    RETURN QUERY SELECT * FROM __mj_bizappsaccounting."vwFinanceExceptionTypes" WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteFinanceExceptionType"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteFinanceExceptionType"(
     p_id UUID
 ) RETURNS TABLE("ID" UUID) AS $$
 #variable_conflict use_column
+DECLARE
+    v_affected_count INTEGER;
 BEGIN
-    DELETE FROM "__mj_BizAppsAccounting"."FinanceExceptionType" WHERE "ID" = p_id;
-    RETURN QUERY SELECT p_id;
+    DELETE FROM __mj_bizappsaccounting."FinanceExceptionType" WHERE "ID" = p_id;
+    GET DIAGNOSTICS v_affected_count = ROW_COUNT;
+    IF v_affected_count = 0 THEN
+        RETURN QUERY SELECT NULL::UUID AS "ID";
+    ELSE
+        RETURN QUERY SELECT p_id AS "ID";
+    END IF;
 END;
 $$ LANGUAGE plpgsql;
 
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteFinanceExceptionType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 
 
 -- ============================================================
@@ -3144,14 +3154,14 @@ BEGIN
              FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE p.proname = 'spCreateFinanceException'
-               AND n.nspname = '__mj_BizAppsAccounting'
+               AND n.nspname = '__mj_bizappsaccounting'
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceException"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateFinanceException"(
     p_id uuid DEFAULT NULL,
     p_financeexceptiontypeid uuid DEFAULT NULL,
     p_sourceentityid uuid DEFAULT NULL,
@@ -3173,11 +3183,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceException"(
     p_reviewedat timestamp with time zone DEFAULT NULL,
     p_reviewnote_clear BOOLEAN DEFAULT FALSE,
     p_reviewnote text DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwFinanceExceptions" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwFinanceExceptions" AS $$
 DECLARE
     v_new_id UUID := COALESCE(p_id, gen_random_uuid());
 BEGIN
-    INSERT INTO "__mj_BizAppsAccounting"."FinanceException" (
+    INSERT INTO __mj_bizappsaccounting."FinanceException" (
         "ID", "FinanceExceptionTypeID", "SourceEntityID", "SourceRecordID", "CompanyID", "Amount", "ExceptionDate", "DetectedAt", "Summary", "DedupeKey", "SourceCreatedByUserID", "CreatorUnresolved", "Status", "ReviewedByUserID", "ReviewedAt", "ReviewNote"
     ) VALUES (
         v_new_id,
@@ -3199,11 +3209,11 @@ BEGIN
     );
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwFinanceExceptions"
+    SELECT * FROM __mj_bizappsaccounting."vwFinanceExceptions"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateFinanceException" TO "cdp_Developer", "cdp_Integration";
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateFinanceException" TO "cdp_Developer", "cdp_Integration";
 
 DO $do$
 DECLARE r RECORD;
@@ -3212,14 +3222,14 @@ BEGIN
              FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE p.proname = 'spUpdateFinanceException'
-               AND n.nspname = '__mj_BizAppsAccounting'
+               AND n.nspname = '__mj_bizappsaccounting'
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceException"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateFinanceException"(
     p_id uuid,
     p_financeexceptiontypeid uuid DEFAULT NULL,
     p_sourceentityid uuid DEFAULT NULL,
@@ -3241,11 +3251,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceException"(
     p_reviewedat timestamp with time zone DEFAULT NULL,
     p_reviewnote_clear BOOLEAN DEFAULT FALSE,
     p_reviewnote text DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwFinanceExceptions" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwFinanceExceptions" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."FinanceException"
+    UPDATE __mj_bizappsaccounting."FinanceException"
     SET
         "FinanceExceptionTypeID" = COALESCE(p_financeexceptiontypeid, "FinanceExceptionTypeID"),
         "SourceEntityID" = COALESCE(p_sourceentityid, "SourceEntityID"),
@@ -3271,11 +3281,11 @@ BEGIN
     END IF;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwFinanceExceptions"
+    SELECT * FROM __mj_bizappsaccounting."vwFinanceExceptions"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateFinanceException" TO "cdp_Developer", "cdp_Integration";
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateFinanceException" TO "cdp_Developer", "cdp_Integration";
 
 DO $do$
 DECLARE r RECORD;
@@ -3284,21 +3294,21 @@ BEGIN
              FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE p.proname = 'spDeleteFinanceException'
-               AND n.nspname = '__mj_BizAppsAccounting'
+               AND n.nspname = '__mj_bizappsaccounting'
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spDeleteFinanceException"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spDeleteFinanceException"(
     p_id uuid
 ) RETURNS TABLE("ID" uuid) AS $$
 #variable_conflict use_column
 DECLARE
     v_affected_count INTEGER;
 BEGIN
-    DELETE FROM "__mj_BizAppsAccounting"."FinanceException"
+    DELETE FROM __mj_bizappsaccounting."FinanceException"
     WHERE "ID" = p_id;
 
     GET DIAGNOSTICS v_affected_count = ROW_COUNT;
@@ -3309,5 +3319,5 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
-GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteFinanceException" TO "cdp_Developer", "cdp_Integration";
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteFinanceException" TO "cdp_Developer", "cdp_Integration";
 

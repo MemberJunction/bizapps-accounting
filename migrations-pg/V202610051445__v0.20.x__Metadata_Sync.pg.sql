@@ -21,8 +21,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -74,7 +74,7 @@ BEGIN
   p_OwningApp_a4a14ee36a17 := 'accounting';
   p_IsActive_a4a14ee36a17 := TRUE;
   p_Configuration_a4a14ee36a17 := '{}';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."FinanceExceptionType"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."FinanceExceptionType"
                WHERE "ID" = p_ID_a4a14ee36a17
                   OR ("Code" = p_Code_a4a14ee36a17)) THEN
   IF EXISTS (
@@ -82,7 +82,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateFinanceExceptionType'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
     'ID', p_ID_a4a14ee36a17,
     'Code', p_Code_a4a14ee36a17,
     'Name', p_Name_a4a14ee36a17,
@@ -92,7 +92,7 @@ BEGIN
     'Configuration', p_Configuration_a4a14ee36a17
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_ID := p_ID_a4a14ee36a17, p_Code := p_Code_a4a14ee36a17, p_Name := p_Name_a4a14ee36a17, p_Description := p_Description_a4a14ee36a17, p_OwningApp := p_OwningApp_a4a14ee36a17, p_IsActive := p_IsActive_a4a14ee36a17, p_Configuration := p_Configuration_a4a14ee36a17);
+    PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_ID := p_ID_a4a14ee36a17, p_Code := p_Code_a4a14ee36a17, p_Name := p_Name_a4a14ee36a17, p_Description := p_Description_a4a14ee36a17, p_OwningApp := p_OwningApp_a4a14ee36a17, p_IsActive := p_IsActive_a4a14ee36a17, p_Configuration := p_Configuration_a4a14ee36a17);
   END IF;
   END IF;
 END $mj$;

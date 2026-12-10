@@ -21,8 +21,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -85,7 +85,7 @@ BEGIN
   p_Status_2df9158a9cd1 := 'Active';
   p_Sequence_2df9158a9cd1 := 100;
   p_Cardinality_2df9158a9cd1 := 'One';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."GLAccountRole"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."GLAccountRole"
                WHERE "ID" = p_ID_2df9158a9cd1
                   OR ("Name" = p_Name_2df9158a9cd1)) THEN
   IF EXISTS (
@@ -93,7 +93,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_data := jsonb_build_object(
     'ID', p_ID_2df9158a9cd1,
     'Name', p_Name_2df9158a9cd1,
     'Description', p_Description_2df9158a9cd1,
@@ -102,7 +102,7 @@ BEGIN
     'Cardinality', p_Cardinality_2df9158a9cd1
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_ID := p_ID_2df9158a9cd1, p_Name := p_Name_2df9158a9cd1, p_Description := p_Description_2df9158a9cd1, p_Status := p_Status_2df9158a9cd1, p_Sequence := p_Sequence_2df9158a9cd1, p_Cardinality := p_Cardinality_2df9158a9cd1);
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_ID := p_ID_2df9158a9cd1, p_Name := p_Name_2df9158a9cd1, p_Description := p_Description_2df9158a9cd1, p_Status := p_Status_2df9158a9cd1, p_Sequence := p_Sequence_2df9158a9cd1, p_Cardinality := p_Cardinality_2df9158a9cd1);
   END IF;
   END IF;
 END $mj$;
@@ -123,7 +123,7 @@ BEGIN
   p_Status_76c05f75d456 := 'Active';
   p_Sequence_76c05f75d456 := 110;
   p_Cardinality_76c05f75d456 := 'One';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."GLAccountRole"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."GLAccountRole"
                WHERE "ID" = p_ID_76c05f75d456
                   OR ("Name" = p_Name_76c05f75d456)) THEN
   IF EXISTS (
@@ -131,7 +131,7 @@ BEGIN
      WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_data := jsonb_build_object(
     'ID', p_ID_76c05f75d456,
     'Name', p_Name_76c05f75d456,
     'Description', p_Description_76c05f75d456,
@@ -140,7 +140,7 @@ BEGIN
     'Cardinality', p_Cardinality_76c05f75d456
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_ID := p_ID_76c05f75d456, p_Name := p_Name_76c05f75d456, p_Description := p_Description_76c05f75d456, p_Status := p_Status_76c05f75d456, p_Sequence := p_Sequence_76c05f75d456, p_Cardinality := p_Cardinality_76c05f75d456);
+    PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_ID := p_ID_76c05f75d456, p_Name := p_Name_76c05f75d456, p_Description := p_Description_76c05f75d456, p_Status := p_Status_76c05f75d456, p_Sequence := p_Sequence_76c05f75d456, p_Cardinality := p_Cardinality_76c05f75d456);
   END IF;
   END IF;
 END $mj$;

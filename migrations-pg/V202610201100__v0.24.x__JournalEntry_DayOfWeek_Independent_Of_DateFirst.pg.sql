@@ -1,6 +1,8 @@
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
+-- Hand-finished: restored spCreateJournalEntry / spUpdateJournalEntry after CASCADE
+-- view rebuild, and normalized schema references to lowercase __mj_bizappsaccounting.
 -- ============================================================================
 
 -- Extensions
@@ -9,12 +11,12 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Schema
 --
--- The schema name is quoted so it keeps its case. `mj migrate --schema` (Skyway) and the Open App
--- installer create the schema quoted, and MJ quotes it in runtime SQL. Unquoted, PostgreSQL folds it
--- to __mj_bizappsaccounting, a different and empty schema. The converter emits it unquoted, so the
+-- The schema name is emitted UNQUOTED in lowercase (__mj_bizappsaccounting), matching
+-- Skyway's defaultSchema and other BizApps PostgreSQL schemas so DDL, views, functions,
+-- grants, and migration history all live in the same lowercase schema. The converter emits it unquoted, so the
 -- quotes are added after conversion (see migrations-pg/README.md).
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -32,9 +34,9 @@ SET standard_conforming_strings = on;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntries';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntries"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntries"
 AS SELECT
     g.*,
     -- Engineered features for Predictive Studio anomaly detection modeling
@@ -62,13 +64,13 @@ AS SELECT
     CASE WHEN g."LinkedRecordID" IS NOT NULL THEN 1 ELSE 0 END AS "HasLinkedRecord",
     CASE WHEN g."FileID" IS NOT NULL THEN 1 ELSE 0 END AS "HasFile"
 FROM
-    "__mj_BizAppsAccounting"."vwJournalEntriesGenerated" AS g
+    __mj_bizappsaccounting."vwJournalEntriesGenerated" AS g
 LEFT OUTER JOIN (
     SELECT
         jel."JournalEntryID",
         SUM(jel."DebitAmount") AS "TotalDebitAmount",
         COUNT(*) AS "LineCount"
-    FROM "__mj_BizAppsAccounting"."JournalEntryLine" jel
+    FROM __mj_bizappsaccounting."JournalEntryLine" jel
     GROUP BY "jel"."JournalEntryID"
 ) AS "agg" ON agg."JournalEntryID" = g."ID"$vsql$;
   v_target_oid OID;
@@ -138,14 +140,14 @@ BEGIN
              FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE p.proname = 'spCreateJournalEntry'
-               AND n.nspname = '__mj_BizAppsAccounting'
+               AND n.nspname = '__mj_bizappsaccounting'
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateJournalEntry"(
     p_id uuid DEFAULT NULL,
     p_entrynumber character varying(40) DEFAULT NULL,
     p_companyid uuid DEFAULT NULL,
@@ -186,11 +188,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry"(
     p_approvedat timestamp with time zone DEFAULT NULL,
     p_approvedbyuserid_clear BOOLEAN DEFAULT FALSE,
     p_approvedbyuserid uuid DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntries" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntries" AS $$
 DECLARE
     v_new_id UUID := COALESCE(p_id, gen_random_uuid());
 BEGIN
-    INSERT INTO "__mj_BizAppsAccounting"."JournalEntry" (
+    INSERT INTO __mj_bizappsaccounting."JournalEntry" (
         "ID", "EntryNumber", "CompanyID", "EffectiveDate", "EntryTypeID", "Status", "Description", "LinkedEntityID", "LinkedRecordID", "ReversesJournalEntryID", "ReversedByJournalEntryID", "JournalEntryBatchID", "GLPostedAt", "GLReferenceID", "FileID", "PredictedAnomalyProbability", "PredictedAnomalyRiskBand", "PredictedAnomalyScoredAt", "ApprovalLevel", "ApprovalRequestedByUserID", "ApprovalTaskID", "ApprovedAt", "ApprovedByUserID"
     ) VALUES (
         v_new_id,
@@ -219,11 +221,11 @@ BEGIN
     );
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntries"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntries"
     WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
-GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration";
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration";
 
 DO $do$
 DECLARE r RECORD;
@@ -232,14 +234,14 @@ BEGIN
              FROM pg_proc p
              JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE p.proname = 'spUpdateJournalEntry'
-               AND n.nspname = '__mj_BizAppsAccounting'
+               AND n.nspname = '__mj_bizappsaccounting'
     LOOP
         EXECUTE 'DROP FUNCTION ' || r.sig::text;
     END LOOP;
 END
 $do$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry"(
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry"(
     p_id uuid,
     p_entrynumber character varying(40) DEFAULT NULL,
     p_companyid uuid DEFAULT NULL,
@@ -280,11 +282,11 @@ CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry"(
     p_approvedat timestamp with time zone DEFAULT NULL,
     p_approvedbyuserid_clear BOOLEAN DEFAULT FALSE,
     p_approvedbyuserid uuid DEFAULT NULL
-) RETURNS SETOF "__mj_BizAppsAccounting"."vwJournalEntries" AS $$
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntries" AS $$
 DECLARE
     v_updated_count INTEGER;
 BEGIN
-    UPDATE "__mj_BizAppsAccounting"."JournalEntry"
+    UPDATE __mj_bizappsaccounting."JournalEntry"
     SET
         "EntryNumber" = COALESCE(p_entrynumber, "EntryNumber"),
         "CompanyID" = COALESCE(p_companyid, "CompanyID"),
@@ -316,9 +318,9 @@ BEGIN
     END IF;
 
     RETURN QUERY
-    SELECT * FROM "__mj_BizAppsAccounting"."vwJournalEntries"
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntries"
     WHERE "ID" = p_id;
 END;
 $$ LANGUAGE plpgsql;
-GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration";
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration";
 

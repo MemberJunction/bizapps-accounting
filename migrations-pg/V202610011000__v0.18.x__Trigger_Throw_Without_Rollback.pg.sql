@@ -21,8 +21,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -40,8 +40,8 @@ SET standard_conforming_strings = on;
 
 -- NOTE: unrecognized batch type (UNKNOWN) — passed through as-is
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_JournalEntry_BalancedOnLock
--- ON "__mj_BizAppsAccounting"."JournalEntry"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_JournalEntry_BalancedOnLock
+-- ON __mj_bizappsaccounting."JournalEntry"
 -- AFTER INSERT, UPDATE
 -- AS
 -- BEGIN
@@ -58,8 +58,8 @@ SET standard_conforming_strings = on;
 
 -- NOTE: unrecognized batch type (UNKNOWN) — passed through as-is
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_JEL_RecheckParentBalance
--- ON "__mj_BizAppsAccounting"."JournalEntryLine"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_JEL_RecheckParentBalance
+-- ON __mj_bizappsaccounting."JournalEntryLine"
 -- AFTER INSERT, UPDATE, DELETE
 -- AS
 -- BEGIN
@@ -76,8 +76,8 @@ SET standard_conforming_strings = on;
 
 -- NOTE: unrecognized batch type (UNKNOWN) — passed through as-is
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_JournalEntry_Immutability
--- ON "__mj_BizAppsAccounting"."JournalEntry"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_JournalEntry_Immutability
+-- ON __mj_bizappsaccounting."JournalEntry"
 -- AFTER UPDATE, DELETE
 -- AS
 -- BEGIN
@@ -102,8 +102,8 @@ SET standard_conforming_strings = on;
 
 -- NOTE: unrecognized batch type (UNKNOWN) — passed through as-is
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_JEL_Immutability
--- ON "__mj_BizAppsAccounting"."JournalEntryLine"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_JEL_Immutability
+-- ON __mj_bizappsaccounting."JournalEntryLine"
 -- AFTER INSERT, UPDATE, DELETE
 -- AS
 -- BEGIN
@@ -111,7 +111,7 @@ SET standard_conforming_strings = on;
 --     DECLARE @LockedJEs TABLE (JournalEntryID UUID PRIMARY KEY);
 --     INSERT INTO @LockedJEs (JournalEntryID)
 --         SELECT DISTINCT je."ID"
---           FROM "__mj_BizAppsAccounting"."JournalEntry" je
+--           FROM __mj_bizappsaccounting."JournalEntry" je
 --          WHERE je."ID" IN (SELECT JournalEntryID FROM inserted UNION SELECT JournalEntryID FROM deleted)
 --            AND je."Status" IN ('Batched','GLPosted');
 
@@ -120,8 +120,8 @@ SET standard_conforming_strings = on;
 
 -- NOTE: unrecognized batch type (UNKNOWN) — passed through as-is
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_JEL_CompanyMatch
--- ON "__mj_BizAppsAccounting"."JournalEntryLine"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_JEL_CompanyMatch
+-- ON __mj_bizappsaccounting."JournalEntryLine"
 -- AFTER INSERT, UPDATE
 -- AS
 -- BEGIN
@@ -131,8 +131,8 @@ SET standard_conforming_strings = on;
 
 -- NOTE: unrecognized batch type (UNKNOWN) — passed through as-is
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_JE_CompanyMatch
--- ON "__mj_BizAppsAccounting"."JournalEntry"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_JE_CompanyMatch
+-- ON __mj_bizappsaccounting."JournalEntry"
 -- AFTER UPDATE
 -- AS
 -- BEGIN
@@ -140,8 +140,8 @@ SET standard_conforming_strings = on;
 --     IF UPDATE(CompanyID) AND EXISTS (
 --         SELECT 1
 --         FROM inserted i
---         JOIN "__mj_BizAppsAccounting"."JournalEntryLine" jel ON jel."JournalEntryID" = i."ID"
---         JOIN "__mj_BizAppsAccounting"."GLAccount" gl ON gl."ID" = jel."GLAccountID"
+--         JOIN __mj_bizappsaccounting."JournalEntryLine" jel ON jel."JournalEntryID" = i."ID"
+--         JOIN __mj_bizappsaccounting."GLAccount" gl ON gl."ID" = jel."GLAccountID"
 --         WHERE gl."CompanyID" <> i."CompanyID"
 --     )
 --     BEGIN
@@ -151,8 +151,8 @@ SET standard_conforming_strings = on;
 
 -- NOTE: unrecognized batch type (UNKNOWN) — passed through as-is
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_JournalEntryBatch_Immutability
--- ON "__mj_BizAppsAccounting"."JournalEntryBatch"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_JournalEntryBatch_Immutability
+-- ON __mj_bizappsaccounting."JournalEntryBatch"
 -- AFTER UPDATE, DELETE
 -- AS
 -- BEGIN
@@ -191,8 +191,8 @@ SET standard_conforming_strings = on;
 
 -- NOTE: unrecognized batch type (UNKNOWN) — passed through as-is
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_JournalEntryBatch_SummaryCoherence
--- ON "__mj_BizAppsAccounting"."JournalEntryBatch"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_JournalEntryBatch_SummaryCoherence
+-- ON __mj_bizappsaccounting."JournalEntryBatch"
 -- AFTER INSERT, UPDATE
 -- AS
 -- BEGIN
@@ -202,8 +202,8 @@ SET standard_conforming_strings = on;
 
 -- NOTE: unrecognized batch type (UNKNOWN) — passed through as-is
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_ACP_NoChains
--- ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_ACP_NoChains
+-- ON __mj_bizappsaccounting."AccountingCompanyProfile"
 -- AFTER INSERT, UPDATE
 -- AS
 -- BEGIN
@@ -213,8 +213,8 @@ SET standard_conforming_strings = on;
 
 -- NOTE: unrecognized batch type (UNKNOWN) — passed through as-is
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_JE_ReversalConsistency
--- ON "__mj_BizAppsAccounting"."JournalEntry"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_JE_ReversalConsistency
+-- ON __mj_bizappsaccounting."JournalEntry"
 -- AFTER INSERT, UPDATE
 -- AS
 -- BEGIN
@@ -224,8 +224,8 @@ SET standard_conforming_strings = on;
 
 -- NOTE: unrecognized batch type (UNKNOWN) — passed through as-is
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_IAM_AccountIntegrity
--- ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_IAM_AccountIntegrity
+-- ON __mj_bizappsaccounting."IntercompanyAccountMatch"
 -- AFTER INSERT, UPDATE
 -- AS
 -- BEGIN
@@ -240,8 +240,8 @@ SET standard_conforming_strings = on;
 
 -- NOTE: unrecognized batch type (UNKNOWN) — passed through as-is
 -- SKIPPED: trigger (T-SQL CREATE OR ALTER TRIGGER; see migrations-pg/README.md)
--- CREATE OR ALTER TRIGGER "__mj_BizAppsAccounting".trg_IAMD_DimensionValueBelongs
--- ON "__mj_BizAppsAccounting"."IntercompanyAccountMatchDimension"
+-- CREATE OR ALTER TRIGGER __mj_bizappsaccounting.trg_IAMD_DimensionValueBelongs
+-- ON __mj_bizappsaccounting."IntercompanyAccountMatchDimension"
 -- AFTER INSERT, UPDATE
 -- AS
 -- BEGIN
