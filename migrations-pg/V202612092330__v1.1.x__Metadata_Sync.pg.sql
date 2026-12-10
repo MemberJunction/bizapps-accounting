@@ -1,5 +1,5 @@
 -- =============================================================================================
--- PostgreSQL counterpart of V202611251200__v1.1.x__Metadata_Sync.sql
+-- PostgreSQL counterpart of V202612092330__v1.1.x__Metadata_Sync.sql
 -- =============================================================================================
 -- Hand-authored PostgreSQL counterpart matching the T-SQL migration record for record:
 --   1. Action `Apply Journal Entry Batch Task Decision` (B4242C42-1856-4D8D-A5A1-255202B11855)
