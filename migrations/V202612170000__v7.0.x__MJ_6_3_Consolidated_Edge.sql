@@ -1,4 +1,20 @@
 -- =============================================================================
+-- Migration: V202612170000__v7.0.x__MJ_6_3_Consolidated_Edge.sql
+-- Description: Consolidated MJ 6.3 edge-only migration for BizApps Accounting (v7.0.x).
+--
+-- Distills the MJ 6.3 edge-only migration into a single migration stamped
+-- +1 week after the latest 6.2-line migration (V202612092330__v1.1.x__Metadata_Sync.sql)
+-- so that:
+--   1. Hosts upgrading from 6.2 (v1.x) to 6.3 (v7.0.x) apply this single migration
+--      strictly in order (outOfOrder = false).
+--   2. A 7-day timestamp band (202612092331..202612162359) remains open for any
+--      emergency lts/6.2 security migration.
+--
+-- Consolidated source:
+--   1. V202612081400__v6.3.x__RecordAccess_Slice7_Accounting.sql
+-- =============================================================================
+
+-- =============================================================================
 -- Record Access & Hierarchy RLS Framework — Slice 7A: Accounting (__mj_BizAppsAccounting)
 -- =============================================================================
 -- Scoped RecordGrant entities (13):

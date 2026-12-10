@@ -1,5 +1,13 @@
 -- ============================================================================
--- MemberJunction PostgreSQL Migration — V202612081400__v6.3.x__RecordAccess_Slice7_Accounting.sql
+-- MemberJunction PostgreSQL Migration — V202612170000__v7.0.x__MJ_6_3_Consolidated_Edge.sql
+-- Description: Consolidated MJ 6.3 edge-only migration for BizApps Accounting (v7.0.x).
+--
+-- Consolidated source:
+--   1. V202612081400__v6.3.x__RecordAccess_Slice7_Accounting.pg.sql
+-- ============================================================================
+
+-- ============================================================================
+-- Section 1: Record Access & Hierarchy RLS Framework — Slice 7A: Accounting
 -- Record Access & Hierarchy RLS Framework — Slice 7A: Accounting
 -- ============================================================================
 -- Scoped RecordGrant entities (13):
@@ -21,12 +29,12 @@
 -- Zero entities remain in 'LegacyRowFilter'.
 -- ============================================================================
 
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", __mj, public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, __mj, public;
 SET standard_conforming_strings = on;
 
 -- Generated stored UUID column for polymorphic (LinkedEntityID, LinkedRecordID) seek parity
-ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
+ALTER TABLE __mj_bizappsaccounting."JournalEntry"
     ADD COLUMN IF NOT EXISTS "LinkedRecordUUID" UUID GENERATED ALWAYS AS (
         CASE
             WHEN "LinkedRecordID" ~* '^id\|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -38,11 +46,11 @@ ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
     ) STORED;
 
 CREATE INDEX IF NOT EXISTS "IDX_JournalEntry_LinkedEntity_RecordUUID"
-    ON "__mj_BizAppsAccounting"."JournalEntry" ("LinkedEntityID", "LinkedRecordUUID")
+    ON __mj_bizappsaccounting."JournalEntry" ("LinkedEntityID", "LinkedRecordUUID")
     WHERE "LinkedEntityID" IS NOT NULL;
 
 -- Generated stored UUID column for polymorphic (SourceEntityID, SourceRecordID) seek parity
-ALTER TABLE "__mj_BizAppsAccounting"."FinanceException"
+ALTER TABLE __mj_bizappsaccounting."FinanceException"
     ADD COLUMN IF NOT EXISTS "SourceRecordUUID" UUID GENERATED ALWAYS AS (
         CASE
             WHEN "SourceRecordID" ~* '^id\|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -54,11 +62,11 @@ ALTER TABLE "__mj_BizAppsAccounting"."FinanceException"
     ) STORED;
 
 CREATE INDEX IF NOT EXISTS "IDX_FinanceException_SourceEntity_RecordUUID"
-    ON "__mj_BizAppsAccounting"."FinanceException" ("SourceEntityID", "SourceRecordUUID")
+    ON __mj_bizappsaccounting."FinanceException" ("SourceEntityID", "SourceRecordUUID")
     WHERE "SourceEntityID" IS NOT NULL;
 
 -- Generated stored UUID column for polymorphic (EntityID, RecordID) seek parity
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLink"
+ALTER TABLE __mj_bizappsaccounting."GLAccountLink"
     ADD COLUMN IF NOT EXISTS "RecordUUID" UUID GENERATED ALWAYS AS (
         CASE
             WHEN "RecordID" ~* '^id\|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -70,17 +78,17 @@ ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLink"
     ) STORED;
 
 CREATE INDEX IF NOT EXISTS "IDX_GLAccountLink_Entity_RecordUUID"
-    ON "__mj_BizAppsAccounting"."GLAccountLink" ("EntityID", "RecordUUID")
+    ON __mj_bizappsaccounting."GLAccountLink" ("EntityID", "RecordUUID")
     WHERE "EntityID" IS NOT NULL;
 
 -- -----------------------------------------------------------------------------
 -- Hierarchy Closure Triggers (MaintainClosure / Containment)
 -- -----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, "__mj", "__mj_BizAppsAccounting", pg_temp
+SET search_path = pg_catalog, "__mj", __mj_bizappsaccounting, pg_temp
 AS $fn$
 -- @mj-rls-closure-hash: 4eb1de3023c155fe3ff0774118eb7a2ed98f8728c9610593c1611fe490dddc55
 DECLARE
@@ -160,49 +168,49 @@ BEGIN
 END;
 $fn$;
 
-COMMENT ON FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"() IS '@mj-rls-closure-hash: 4eb1de3023c155fe3ff0774118eb7a2ed98f8728c9610593c1611fe490dddc55';
+COMMENT ON FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"() IS '@mj-rls-closure-hash: 4eb1de3023c155fe3ff0774118eb7a2ed98f8728c9610593c1611fe490dddc55';
 
-REVOKE ALL ON FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"() FROM PUBLIC;
 
-DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_MaintainHierarchyClosure" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile";
+DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_MaintainHierarchyClosure" ON __mj_bizappsaccounting."AccountingCompanyProfile";
 
-DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_MaintainHierarchyClosure_ins" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile";
+DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_MaintainHierarchyClosure_ins" ON __mj_bizappsaccounting."AccountingCompanyProfile";
 
-DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_MaintainHierarchyClosure_upd" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile";
+DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_MaintainHierarchyClosure_upd" ON __mj_bizappsaccounting."AccountingCompanyProfile";
 
-DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_MaintainHierarchyClosure_del" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile";
+DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_MaintainHierarchyClosure_del" ON __mj_bizappsaccounting."AccountingCompanyProfile";
 
-DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_ins" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile";
+DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_ins" ON __mj_bizappsaccounting."AccountingCompanyProfile";
 
-DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_upd" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile";
+DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_upd" ON __mj_bizappsaccounting."AccountingCompanyProfile";
 
-DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_del" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile";
+DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_del" ON __mj_bizappsaccounting."AccountingCompanyProfile";
 
 CREATE TRIGGER "trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_ins"
-AFTER INSERT ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+AFTER INSERT ON __mj_bizappsaccounting."AccountingCompanyProfile"
 REFERENCING NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"();
 
 CREATE TRIGGER "trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_upd"
-AFTER UPDATE ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+AFTER UPDATE ON __mj_bizappsaccounting."AccountingCompanyProfile"
 REFERENCING OLD TABLE AS old_tbl NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"();
 
 CREATE TRIGGER "trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_del"
-AFTER DELETE ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+AFTER DELETE ON __mj_bizappsaccounting."AccountingCompanyProfile"
 REFERENCING OLD TABLE AS old_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"();
 
 DO $mj_rls_priv$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'mj_rls_bypass') THEN
-        GRANT USAGE ON SCHEMA "__mj_BizAppsAccounting" TO "mj_rls_bypass";
-        GRANT SELECT ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" TO "mj_rls_bypass";
+        GRANT USAGE ON SCHEMA __mj_bizappsaccounting TO "mj_rls_bypass";
+        GRANT SELECT ON __mj_bizappsaccounting."AccountingCompanyProfile" TO "mj_rls_bypass";
         IF pg_has_role(current_user, 'mj_rls_bypass', 'MEMBER') THEN
-            ALTER FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"() OWNER TO "mj_rls_bypass";
+            ALTER FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_Pare_839c45dc_HierarchyClosure_func"() OWNER TO "mj_rls_bypass";
         END IF;
     END IF;
 END $mj_rls_priv$;
@@ -210,11 +218,11 @@ END $mj_rls_priv$;
 -- -----------------------------------------------------------------------------
 -- Tier-1 EntityAccessPolicy Projection Triggers
 -- -----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, "__mj", "__mj_BizAppsAccounting", pg_temp
+SET search_path = pg_catalog, "__mj", __mj_bizappsaccounting, pg_temp
 AS $fn$
 -- @mj-rls-policy-hash: 406e21a81df9a0b8e903924e343015637a19e36b6e7020ea9a670ea611aedc00
 BEGIN
@@ -320,50 +328,50 @@ BEGIN
 END;
 $fn$;
 
-COMMENT ON FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: 406e21a81df9a0b8e903924e343015637a19e36b6e7020ea9a670ea611aedc00';
+COMMENT ON FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: 406e21a81df9a0b8e903924e343015637a19e36b6e7020ea9a670ea611aedc00';
 
-REVOKE ALL ON FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
 
-DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_ProjectEntityAccessPolicy_ins" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile";
+DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_ProjectEntityAccessPolicy_ins" ON __mj_bizappsaccounting."AccountingCompanyProfile";
 
-DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_ProjectEntityAccessPolicy_upd" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile";
+DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_ProjectEntityAccessPolicy_upd" ON __mj_bizappsaccounting."AccountingCompanyProfile";
 
-DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_ProjectEntityAccessPolicy_del" ON "__mj_BizAppsAccounting"."AccountingCompanyProfile";
+DROP TRIGGER IF EXISTS "trgAccountingCompanyProfile_ProjectEntityAccessPolicy_del" ON __mj_bizappsaccounting."AccountingCompanyProfile";
 
 CREATE TRIGGER "trgAccountingCompanyProfile_ProjectEntityAccessPolicy_ins"
-AFTER INSERT ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+AFTER INSERT ON __mj_bizappsaccounting."AccountingCompanyProfile"
 REFERENCING NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgAccountingCompanyProfile_ProjectEntityAccessPolicy_upd"
-AFTER UPDATE ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+AFTER UPDATE ON __mj_bizappsaccounting."AccountingCompanyProfile"
 REFERENCING OLD TABLE AS old_tbl NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgAccountingCompanyProfile_ProjectEntityAccessPolicy_del"
-AFTER DELETE ON "__mj_BizAppsAccounting"."AccountingCompanyProfile"
+AFTER DELETE ON __mj_bizappsaccounting."AccountingCompanyProfile"
 REFERENCING OLD TABLE AS old_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"();
 
 DO $mj_rls_priv$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'mj_rls_bypass') THEN
-        GRANT USAGE ON SCHEMA "__mj_BizAppsAccounting" TO "mj_rls_bypass";
-        GRANT SELECT ON "__mj_BizAppsAccounting"."AccountingCompanyProfile" TO "mj_rls_bypass";
+        GRANT USAGE ON SCHEMA __mj_bizappsaccounting TO "mj_rls_bypass";
+        GRANT SELECT ON __mj_bizappsaccounting."AccountingCompanyProfile" TO "mj_rls_bypass";
         IF pg_has_role(current_user, 'mj_rls_bypass', 'MEMBER') THEN
-            ALTER FUNCTION "__mj_BizAppsAccounting"."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
+            ALTER FUNCTION __mj_bizappsaccounting."trgAccountingCompanyProfile_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
         END IF;
     END IF;
 END $mj_rls_priv$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgGLAccount_ProjectEntityAccessPolicy_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgGLAccount_ProjectEntityAccessPolicy_func"()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, "__mj", "__mj_BizAppsAccounting", pg_temp
+SET search_path = pg_catalog, "__mj", __mj_bizappsaccounting, pg_temp
 AS $fn$
 -- @mj-rls-policy-hash: feae7d93d8778376532aa19988783f8508fd8cc3102997934dd68f140755897f
 BEGIN
@@ -447,50 +455,50 @@ BEGIN
 END;
 $fn$;
 
-COMMENT ON FUNCTION "__mj_BizAppsAccounting"."trgGLAccount_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: feae7d93d8778376532aa19988783f8508fd8cc3102997934dd68f140755897f';
+COMMENT ON FUNCTION __mj_bizappsaccounting."trgGLAccount_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: feae7d93d8778376532aa19988783f8508fd8cc3102997934dd68f140755897f';
 
-REVOKE ALL ON FUNCTION "__mj_BizAppsAccounting"."trgGLAccount_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION __mj_bizappsaccounting."trgGLAccount_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
 
-DROP TRIGGER IF EXISTS "trgGLAccount_ProjectEntityAccessPolicy_ins" ON "__mj_BizAppsAccounting"."GLAccount";
+DROP TRIGGER IF EXISTS "trgGLAccount_ProjectEntityAccessPolicy_ins" ON __mj_bizappsaccounting."GLAccount";
 
-DROP TRIGGER IF EXISTS "trgGLAccount_ProjectEntityAccessPolicy_upd" ON "__mj_BizAppsAccounting"."GLAccount";
+DROP TRIGGER IF EXISTS "trgGLAccount_ProjectEntityAccessPolicy_upd" ON __mj_bizappsaccounting."GLAccount";
 
-DROP TRIGGER IF EXISTS "trgGLAccount_ProjectEntityAccessPolicy_del" ON "__mj_BizAppsAccounting"."GLAccount";
+DROP TRIGGER IF EXISTS "trgGLAccount_ProjectEntityAccessPolicy_del" ON __mj_bizappsaccounting."GLAccount";
 
 CREATE TRIGGER "trgGLAccount_ProjectEntityAccessPolicy_ins"
-AFTER INSERT ON "__mj_BizAppsAccounting"."GLAccount"
+AFTER INSERT ON __mj_bizappsaccounting."GLAccount"
 REFERENCING NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgGLAccount_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgGLAccount_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgGLAccount_ProjectEntityAccessPolicy_upd"
-AFTER UPDATE ON "__mj_BizAppsAccounting"."GLAccount"
+AFTER UPDATE ON __mj_bizappsaccounting."GLAccount"
 REFERENCING OLD TABLE AS old_tbl NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgGLAccount_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgGLAccount_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgGLAccount_ProjectEntityAccessPolicy_del"
-AFTER DELETE ON "__mj_BizAppsAccounting"."GLAccount"
+AFTER DELETE ON __mj_bizappsaccounting."GLAccount"
 REFERENCING OLD TABLE AS old_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgGLAccount_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgGLAccount_ProjectEntityAccessPolicy_func"();
 
 DO $mj_rls_priv$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'mj_rls_bypass') THEN
-        GRANT USAGE ON SCHEMA "__mj_BizAppsAccounting" TO "mj_rls_bypass";
-        GRANT SELECT ON "__mj_BizAppsAccounting"."GLAccount" TO "mj_rls_bypass";
+        GRANT USAGE ON SCHEMA __mj_bizappsaccounting TO "mj_rls_bypass";
+        GRANT SELECT ON __mj_bizappsaccounting."GLAccount" TO "mj_rls_bypass";
         IF pg_has_role(current_user, 'mj_rls_bypass', 'MEMBER') THEN
-            ALTER FUNCTION "__mj_BizAppsAccounting"."trgGLAccount_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
+            ALTER FUNCTION __mj_bizappsaccounting."trgGLAccount_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
         END IF;
     END IF;
 END $mj_rls_priv$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, "__mj", "__mj_BizAppsAccounting", pg_temp
+SET search_path = pg_catalog, "__mj", __mj_bizappsaccounting, pg_temp
 AS $fn$
 -- @mj-rls-policy-hash: 098cb2f9eee2d0c897f39d2fdf7c7bbf59c862a8d0f57647e7fd33feb03efe37
 BEGIN
@@ -574,50 +582,50 @@ BEGIN
 END;
 $fn$;
 
-COMMENT ON FUNCTION "__mj_BizAppsAccounting"."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: 098cb2f9eee2d0c897f39d2fdf7c7bbf59c862a8d0f57647e7fd33feb03efe37';
+COMMENT ON FUNCTION __mj_bizappsaccounting."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: 098cb2f9eee2d0c897f39d2fdf7c7bbf59c862a8d0f57647e7fd33feb03efe37';
 
-REVOKE ALL ON FUNCTION "__mj_BizAppsAccounting"."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION __mj_bizappsaccounting."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
 
-DROP TRIGGER IF EXISTS "trgJournalEntryBatch_ProjectEntityAccessPolicy_ins" ON "__mj_BizAppsAccounting"."JournalEntryBatch";
+DROP TRIGGER IF EXISTS "trgJournalEntryBatch_ProjectEntityAccessPolicy_ins" ON __mj_bizappsaccounting."JournalEntryBatch";
 
-DROP TRIGGER IF EXISTS "trgJournalEntryBatch_ProjectEntityAccessPolicy_upd" ON "__mj_BizAppsAccounting"."JournalEntryBatch";
+DROP TRIGGER IF EXISTS "trgJournalEntryBatch_ProjectEntityAccessPolicy_upd" ON __mj_bizappsaccounting."JournalEntryBatch";
 
-DROP TRIGGER IF EXISTS "trgJournalEntryBatch_ProjectEntityAccessPolicy_del" ON "__mj_BizAppsAccounting"."JournalEntryBatch";
+DROP TRIGGER IF EXISTS "trgJournalEntryBatch_ProjectEntityAccessPolicy_del" ON __mj_bizappsaccounting."JournalEntryBatch";
 
 CREATE TRIGGER "trgJournalEntryBatch_ProjectEntityAccessPolicy_ins"
-AFTER INSERT ON "__mj_BizAppsAccounting"."JournalEntryBatch"
+AFTER INSERT ON __mj_bizappsaccounting."JournalEntryBatch"
 REFERENCING NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgJournalEntryBatch_ProjectEntityAccessPolicy_upd"
-AFTER UPDATE ON "__mj_BizAppsAccounting"."JournalEntryBatch"
+AFTER UPDATE ON __mj_bizappsaccounting."JournalEntryBatch"
 REFERENCING OLD TABLE AS old_tbl NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgJournalEntryBatch_ProjectEntityAccessPolicy_del"
-AFTER DELETE ON "__mj_BizAppsAccounting"."JournalEntryBatch"
+AFTER DELETE ON __mj_bizappsaccounting."JournalEntryBatch"
 REFERENCING OLD TABLE AS old_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"();
 
 DO $mj_rls_priv$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'mj_rls_bypass') THEN
-        GRANT USAGE ON SCHEMA "__mj_BizAppsAccounting" TO "mj_rls_bypass";
-        GRANT SELECT ON "__mj_BizAppsAccounting"."JournalEntryBatch" TO "mj_rls_bypass";
+        GRANT USAGE ON SCHEMA __mj_bizappsaccounting TO "mj_rls_bypass";
+        GRANT SELECT ON __mj_bizappsaccounting."JournalEntryBatch" TO "mj_rls_bypass";
         IF pg_has_role(current_user, 'mj_rls_bypass', 'MEMBER') THEN
-            ALTER FUNCTION "__mj_BizAppsAccounting"."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
+            ALTER FUNCTION __mj_bizappsaccounting."trgJournalEntryBatch_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
         END IF;
     END IF;
 END $mj_rls_priv$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgJournalEntry_ProjectEntityAccessPolicy_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgJournalEntry_ProjectEntityAccessPolicy_func"()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, "__mj", "__mj_BizAppsAccounting", pg_temp
+SET search_path = pg_catalog, "__mj", __mj_bizappsaccounting, pg_temp
 AS $fn$
 -- @mj-rls-policy-hash: 565b63ea210d82a73019c82c494585e22ecab2e99d9db9b9b346c89d994118ea
 BEGIN
@@ -701,50 +709,50 @@ BEGIN
 END;
 $fn$;
 
-COMMENT ON FUNCTION "__mj_BizAppsAccounting"."trgJournalEntry_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: 565b63ea210d82a73019c82c494585e22ecab2e99d9db9b9b346c89d994118ea';
+COMMENT ON FUNCTION __mj_bizappsaccounting."trgJournalEntry_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: 565b63ea210d82a73019c82c494585e22ecab2e99d9db9b9b346c89d994118ea';
 
-REVOKE ALL ON FUNCTION "__mj_BizAppsAccounting"."trgJournalEntry_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION __mj_bizappsaccounting."trgJournalEntry_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
 
-DROP TRIGGER IF EXISTS "trgJournalEntry_ProjectEntityAccessPolicy_ins" ON "__mj_BizAppsAccounting"."JournalEntry";
+DROP TRIGGER IF EXISTS "trgJournalEntry_ProjectEntityAccessPolicy_ins" ON __mj_bizappsaccounting."JournalEntry";
 
-DROP TRIGGER IF EXISTS "trgJournalEntry_ProjectEntityAccessPolicy_upd" ON "__mj_BizAppsAccounting"."JournalEntry";
+DROP TRIGGER IF EXISTS "trgJournalEntry_ProjectEntityAccessPolicy_upd" ON __mj_bizappsaccounting."JournalEntry";
 
-DROP TRIGGER IF EXISTS "trgJournalEntry_ProjectEntityAccessPolicy_del" ON "__mj_BizAppsAccounting"."JournalEntry";
+DROP TRIGGER IF EXISTS "trgJournalEntry_ProjectEntityAccessPolicy_del" ON __mj_bizappsaccounting."JournalEntry";
 
 CREATE TRIGGER "trgJournalEntry_ProjectEntityAccessPolicy_ins"
-AFTER INSERT ON "__mj_BizAppsAccounting"."JournalEntry"
+AFTER INSERT ON __mj_bizappsaccounting."JournalEntry"
 REFERENCING NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgJournalEntry_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgJournalEntry_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgJournalEntry_ProjectEntityAccessPolicy_upd"
-AFTER UPDATE ON "__mj_BizAppsAccounting"."JournalEntry"
+AFTER UPDATE ON __mj_bizappsaccounting."JournalEntry"
 REFERENCING OLD TABLE AS old_tbl NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgJournalEntry_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgJournalEntry_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgJournalEntry_ProjectEntityAccessPolicy_del"
-AFTER DELETE ON "__mj_BizAppsAccounting"."JournalEntry"
+AFTER DELETE ON __mj_bizappsaccounting."JournalEntry"
 REFERENCING OLD TABLE AS old_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgJournalEntry_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgJournalEntry_ProjectEntityAccessPolicy_func"();
 
 DO $mj_rls_priv$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'mj_rls_bypass') THEN
-        GRANT USAGE ON SCHEMA "__mj_BizAppsAccounting" TO "mj_rls_bypass";
-        GRANT SELECT ON "__mj_BizAppsAccounting"."JournalEntry" TO "mj_rls_bypass";
+        GRANT USAGE ON SCHEMA __mj_bizappsaccounting TO "mj_rls_bypass";
+        GRANT SELECT ON __mj_bizappsaccounting."JournalEntry" TO "mj_rls_bypass";
         IF pg_has_role(current_user, 'mj_rls_bypass', 'MEMBER') THEN
-            ALTER FUNCTION "__mj_BizAppsAccounting"."trgJournalEntry_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
+            ALTER FUNCTION __mj_bizappsaccounting."trgJournalEntry_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
         END IF;
     END IF;
 END $mj_rls_priv$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgTaxLiability_ProjectEntityAccessPolicy_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgTaxLiability_ProjectEntityAccessPolicy_func"()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, "__mj", "__mj_BizAppsAccounting", pg_temp
+SET search_path = pg_catalog, "__mj", __mj_bizappsaccounting, pg_temp
 AS $fn$
 -- @mj-rls-policy-hash: 72cb4ad7fbeeee3b2caaea48a7f5d33765ec66147cdebc361541652bdaeea85f
 BEGIN
@@ -828,50 +836,50 @@ BEGIN
 END;
 $fn$;
 
-COMMENT ON FUNCTION "__mj_BizAppsAccounting"."trgTaxLiability_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: 72cb4ad7fbeeee3b2caaea48a7f5d33765ec66147cdebc361541652bdaeea85f';
+COMMENT ON FUNCTION __mj_bizappsaccounting."trgTaxLiability_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: 72cb4ad7fbeeee3b2caaea48a7f5d33765ec66147cdebc361541652bdaeea85f';
 
-REVOKE ALL ON FUNCTION "__mj_BizAppsAccounting"."trgTaxLiability_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION __mj_bizappsaccounting."trgTaxLiability_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
 
-DROP TRIGGER IF EXISTS "trgTaxLiability_ProjectEntityAccessPolicy_ins" ON "__mj_BizAppsAccounting"."TaxLiability";
+DROP TRIGGER IF EXISTS "trgTaxLiability_ProjectEntityAccessPolicy_ins" ON __mj_bizappsaccounting."TaxLiability";
 
-DROP TRIGGER IF EXISTS "trgTaxLiability_ProjectEntityAccessPolicy_upd" ON "__mj_BizAppsAccounting"."TaxLiability";
+DROP TRIGGER IF EXISTS "trgTaxLiability_ProjectEntityAccessPolicy_upd" ON __mj_bizappsaccounting."TaxLiability";
 
-DROP TRIGGER IF EXISTS "trgTaxLiability_ProjectEntityAccessPolicy_del" ON "__mj_BizAppsAccounting"."TaxLiability";
+DROP TRIGGER IF EXISTS "trgTaxLiability_ProjectEntityAccessPolicy_del" ON __mj_bizappsaccounting."TaxLiability";
 
 CREATE TRIGGER "trgTaxLiability_ProjectEntityAccessPolicy_ins"
-AFTER INSERT ON "__mj_BizAppsAccounting"."TaxLiability"
+AFTER INSERT ON __mj_bizappsaccounting."TaxLiability"
 REFERENCING NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgTaxLiability_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgTaxLiability_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgTaxLiability_ProjectEntityAccessPolicy_upd"
-AFTER UPDATE ON "__mj_BizAppsAccounting"."TaxLiability"
+AFTER UPDATE ON __mj_bizappsaccounting."TaxLiability"
 REFERENCING OLD TABLE AS old_tbl NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgTaxLiability_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgTaxLiability_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgTaxLiability_ProjectEntityAccessPolicy_del"
-AFTER DELETE ON "__mj_BizAppsAccounting"."TaxLiability"
+AFTER DELETE ON __mj_bizappsaccounting."TaxLiability"
 REFERENCING OLD TABLE AS old_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgTaxLiability_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgTaxLiability_ProjectEntityAccessPolicy_func"();
 
 DO $mj_rls_priv$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'mj_rls_bypass') THEN
-        GRANT USAGE ON SCHEMA "__mj_BizAppsAccounting" TO "mj_rls_bypass";
-        GRANT SELECT ON "__mj_BizAppsAccounting"."TaxLiability" TO "mj_rls_bypass";
+        GRANT USAGE ON SCHEMA __mj_bizappsaccounting TO "mj_rls_bypass";
+        GRANT SELECT ON __mj_bizappsaccounting."TaxLiability" TO "mj_rls_bypass";
         IF pg_has_role(current_user, 'mj_rls_bypass', 'MEMBER') THEN
-            ALTER FUNCTION "__mj_BizAppsAccounting"."trgTaxLiability_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
+            ALTER FUNCTION __mj_bizappsaccounting."trgTaxLiability_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
         END IF;
     END IF;
 END $mj_rls_priv$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, "__mj", "__mj_BizAppsAccounting", pg_temp
+SET search_path = pg_catalog, "__mj", __mj_bizappsaccounting, pg_temp
 AS $fn$
 -- @mj-rls-policy-hash: e08c97c7010cb3e44617f677d262dddd40dafd81360acfabdbb36315f26aacd4
 BEGIN
@@ -955,50 +963,50 @@ BEGIN
 END;
 $fn$;
 
-COMMENT ON FUNCTION "__mj_BizAppsAccounting"."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: e08c97c7010cb3e44617f677d262dddd40dafd81360acfabdbb36315f26aacd4';
+COMMENT ON FUNCTION __mj_bizappsaccounting."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: e08c97c7010cb3e44617f677d262dddd40dafd81360acfabdbb36315f26aacd4';
 
-REVOKE ALL ON FUNCTION "__mj_BizAppsAccounting"."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION __mj_bizappsaccounting."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
 
-DROP TRIGGER IF EXISTS "trgCompanyTaxNexus_ProjectEntityAccessPolicy_ins" ON "__mj_BizAppsAccounting"."CompanyTaxNexus";
+DROP TRIGGER IF EXISTS "trgCompanyTaxNexus_ProjectEntityAccessPolicy_ins" ON __mj_bizappsaccounting."CompanyTaxNexus";
 
-DROP TRIGGER IF EXISTS "trgCompanyTaxNexus_ProjectEntityAccessPolicy_upd" ON "__mj_BizAppsAccounting"."CompanyTaxNexus";
+DROP TRIGGER IF EXISTS "trgCompanyTaxNexus_ProjectEntityAccessPolicy_upd" ON __mj_bizappsaccounting."CompanyTaxNexus";
 
-DROP TRIGGER IF EXISTS "trgCompanyTaxNexus_ProjectEntityAccessPolicy_del" ON "__mj_BizAppsAccounting"."CompanyTaxNexus";
+DROP TRIGGER IF EXISTS "trgCompanyTaxNexus_ProjectEntityAccessPolicy_del" ON __mj_bizappsaccounting."CompanyTaxNexus";
 
 CREATE TRIGGER "trgCompanyTaxNexus_ProjectEntityAccessPolicy_ins"
-AFTER INSERT ON "__mj_BizAppsAccounting"."CompanyTaxNexus"
+AFTER INSERT ON __mj_bizappsaccounting."CompanyTaxNexus"
 REFERENCING NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgCompanyTaxNexus_ProjectEntityAccessPolicy_upd"
-AFTER UPDATE ON "__mj_BizAppsAccounting"."CompanyTaxNexus"
+AFTER UPDATE ON __mj_bizappsaccounting."CompanyTaxNexus"
 REFERENCING OLD TABLE AS old_tbl NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgCompanyTaxNexus_ProjectEntityAccessPolicy_del"
-AFTER DELETE ON "__mj_BizAppsAccounting"."CompanyTaxNexus"
+AFTER DELETE ON __mj_bizappsaccounting."CompanyTaxNexus"
 REFERENCING OLD TABLE AS old_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"();
 
 DO $mj_rls_priv$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'mj_rls_bypass') THEN
-        GRANT USAGE ON SCHEMA "__mj_BizAppsAccounting" TO "mj_rls_bypass";
-        GRANT SELECT ON "__mj_BizAppsAccounting"."CompanyTaxNexus" TO "mj_rls_bypass";
+        GRANT USAGE ON SCHEMA __mj_bizappsaccounting TO "mj_rls_bypass";
+        GRANT SELECT ON __mj_bizappsaccounting."CompanyTaxNexus" TO "mj_rls_bypass";
         IF pg_has_role(current_user, 'mj_rls_bypass', 'MEMBER') THEN
-            ALTER FUNCTION "__mj_BizAppsAccounting"."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
+            ALTER FUNCTION __mj_bizappsaccounting."trgCompanyTaxNexus_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
         END IF;
     END IF;
 END $mj_rls_priv$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, "__mj", "__mj_BizAppsAccounting", pg_temp
+SET search_path = pg_catalog, "__mj", __mj_bizappsaccounting, pg_temp
 AS $fn$
 -- @mj-rls-policy-hash: 2af29b28d2849e48e36494179ab94675b65e49bc50a2ef2af2adbe7be696837e
 BEGIN
@@ -1104,50 +1112,50 @@ BEGIN
 END;
 $fn$;
 
-COMMENT ON FUNCTION "__mj_BizAppsAccounting"."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: 2af29b28d2849e48e36494179ab94675b65e49bc50a2ef2af2adbe7be696837e';
+COMMENT ON FUNCTION __mj_bizappsaccounting."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: 2af29b28d2849e48e36494179ab94675b65e49bc50a2ef2af2adbe7be696837e';
 
-REVOKE ALL ON FUNCTION "__mj_BizAppsAccounting"."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION __mj_bizappsaccounting."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
 
-DROP TRIGGER IF EXISTS "trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_ins" ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch";
+DROP TRIGGER IF EXISTS "trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_ins" ON __mj_bizappsaccounting."IntercompanyAccountMatch";
 
-DROP TRIGGER IF EXISTS "trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_upd" ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch";
+DROP TRIGGER IF EXISTS "trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_upd" ON __mj_bizappsaccounting."IntercompanyAccountMatch";
 
-DROP TRIGGER IF EXISTS "trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_del" ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch";
+DROP TRIGGER IF EXISTS "trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_del" ON __mj_bizappsaccounting."IntercompanyAccountMatch";
 
 CREATE TRIGGER "trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_ins"
-AFTER INSERT ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+AFTER INSERT ON __mj_bizappsaccounting."IntercompanyAccountMatch"
 REFERENCING NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_upd"
-AFTER UPDATE ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+AFTER UPDATE ON __mj_bizappsaccounting."IntercompanyAccountMatch"
 REFERENCING OLD TABLE AS old_tbl NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_del"
-AFTER DELETE ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch"
+AFTER DELETE ON __mj_bizappsaccounting."IntercompanyAccountMatch"
 REFERENCING OLD TABLE AS old_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"();
 
 DO $mj_rls_priv$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'mj_rls_bypass') THEN
-        GRANT USAGE ON SCHEMA "__mj_BizAppsAccounting" TO "mj_rls_bypass";
-        GRANT SELECT ON "__mj_BizAppsAccounting"."IntercompanyAccountMatch" TO "mj_rls_bypass";
+        GRANT USAGE ON SCHEMA __mj_bizappsaccounting TO "mj_rls_bypass";
+        GRANT SELECT ON __mj_bizappsaccounting."IntercompanyAccountMatch" TO "mj_rls_bypass";
         IF pg_has_role(current_user, 'mj_rls_bypass', 'MEMBER') THEN
-            ALTER FUNCTION "__mj_BizAppsAccounting"."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
+            ALTER FUNCTION __mj_bizappsaccounting."trgIntercompanyAccountMatch_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
         END IF;
     END IF;
 END $mj_rls_priv$;
 
-CREATE OR REPLACE FUNCTION "__mj_BizAppsAccounting"."trgFinanceException_ProjectEntityAccessPolicy_func"()
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."trgFinanceException_ProjectEntityAccessPolicy_func"()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, "__mj", "__mj_BizAppsAccounting", pg_temp
+SET search_path = pg_catalog, "__mj", __mj_bizappsaccounting, pg_temp
 AS $fn$
 -- @mj-rls-policy-hash: 5865aa42e68b87db7ba4d302b7d10c5ef29002781bd3656639f03e6390b3806e
 BEGIN
@@ -1253,41 +1261,41 @@ BEGIN
 END;
 $fn$;
 
-COMMENT ON FUNCTION "__mj_BizAppsAccounting"."trgFinanceException_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: 5865aa42e68b87db7ba4d302b7d10c5ef29002781bd3656639f03e6390b3806e';
+COMMENT ON FUNCTION __mj_bizappsaccounting."trgFinanceException_ProjectEntityAccessPolicy_func"() IS '@mj-rls-policy-hash: 5865aa42e68b87db7ba4d302b7d10c5ef29002781bd3656639f03e6390b3806e';
 
-REVOKE ALL ON FUNCTION "__mj_BizAppsAccounting"."trgFinanceException_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION __mj_bizappsaccounting."trgFinanceException_ProjectEntityAccessPolicy_func"() FROM PUBLIC;
 
-DROP TRIGGER IF EXISTS "trgFinanceException_ProjectEntityAccessPolicy_ins" ON "__mj_BizAppsAccounting"."FinanceException";
+DROP TRIGGER IF EXISTS "trgFinanceException_ProjectEntityAccessPolicy_ins" ON __mj_bizappsaccounting."FinanceException";
 
-DROP TRIGGER IF EXISTS "trgFinanceException_ProjectEntityAccessPolicy_upd" ON "__mj_BizAppsAccounting"."FinanceException";
+DROP TRIGGER IF EXISTS "trgFinanceException_ProjectEntityAccessPolicy_upd" ON __mj_bizappsaccounting."FinanceException";
 
-DROP TRIGGER IF EXISTS "trgFinanceException_ProjectEntityAccessPolicy_del" ON "__mj_BizAppsAccounting"."FinanceException";
+DROP TRIGGER IF EXISTS "trgFinanceException_ProjectEntityAccessPolicy_del" ON __mj_bizappsaccounting."FinanceException";
 
 CREATE TRIGGER "trgFinanceException_ProjectEntityAccessPolicy_ins"
-AFTER INSERT ON "__mj_BizAppsAccounting"."FinanceException"
+AFTER INSERT ON __mj_bizappsaccounting."FinanceException"
 REFERENCING NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgFinanceException_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgFinanceException_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgFinanceException_ProjectEntityAccessPolicy_upd"
-AFTER UPDATE ON "__mj_BizAppsAccounting"."FinanceException"
+AFTER UPDATE ON __mj_bizappsaccounting."FinanceException"
 REFERENCING OLD TABLE AS old_tbl NEW TABLE AS new_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgFinanceException_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgFinanceException_ProjectEntityAccessPolicy_func"();
 
 CREATE TRIGGER "trgFinanceException_ProjectEntityAccessPolicy_del"
-AFTER DELETE ON "__mj_BizAppsAccounting"."FinanceException"
+AFTER DELETE ON __mj_bizappsaccounting."FinanceException"
 REFERENCING OLD TABLE AS old_tbl
 FOR EACH STATEMENT
-EXECUTE FUNCTION "__mj_BizAppsAccounting"."trgFinanceException_ProjectEntityAccessPolicy_func"();
+EXECUTE FUNCTION __mj_bizappsaccounting."trgFinanceException_ProjectEntityAccessPolicy_func"();
 
 DO $mj_rls_priv$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'mj_rls_bypass') THEN
-        GRANT USAGE ON SCHEMA "__mj_BizAppsAccounting" TO "mj_rls_bypass";
-        GRANT SELECT ON "__mj_BizAppsAccounting"."FinanceException" TO "mj_rls_bypass";
+        GRANT USAGE ON SCHEMA __mj_bizappsaccounting TO "mj_rls_bypass";
+        GRANT SELECT ON __mj_bizappsaccounting."FinanceException" TO "mj_rls_bypass";
         IF pg_has_role(current_user, 'mj_rls_bypass', 'MEMBER') THEN
-            ALTER FUNCTION "__mj_BizAppsAccounting"."trgFinanceException_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
+            ALTER FUNCTION __mj_bizappsaccounting."trgFinanceException_ProjectEntityAccessPolicy_func"() OWNER TO "mj_rls_bypass";
         END IF;
     END IF;
 END $mj_rls_priv$;
@@ -1307,7 +1315,7 @@ WITH RECURSIVE _hier AS (
         t."ID" AS descendant_uuid,
         0 AS depth,
         ARRAY[t."ID"] AS visited
-    FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" AS t
+    FROM __mj_bizappsaccounting."AccountingCompanyProfile" AS t
     UNION ALL
     SELECT
         p.ancestor_uuid,
@@ -1315,7 +1323,7 @@ WITH RECURSIVE _hier AS (
         p.depth + 1 AS depth,
         p.visited || c."ID"
     FROM _hier AS p
-    INNER JOIN "__mj_BizAppsAccounting"."AccountingCompanyProfile" AS c
+    INNER JOIN __mj_bizappsaccounting."AccountingCompanyProfile" AS c
         ON c."ParentAccountingCompanyID" = p.descendant_uuid
     WHERE p.depth < 32
       AND NOT (c."ID" = ANY(p.visited))
@@ -1366,7 +1374,7 @@ FROM (
         '3E551198-AB66-478E-BEB6-C34EDBE242EC'::uuid AS "SourceEntityID",
         lower(src."ID"::text)::varchar(250) AS "SourceRecordKey",
         NULL::timestamptz AS "ExpiresAt"
-    FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" AS src
+    FROM __mj_bizappsaccounting."AccountingCompanyProfile" AS src
     WHERE src."ID" IS NOT NULL AND src."ID" IS NOT NULL
     UNION ALL
     SELECT
@@ -1386,7 +1394,7 @@ FROM (
         '3E551198-AB66-478E-BEB6-C34EDBE242EC'::uuid AS "SourceEntityID",
         lower(src."ID"::text)::varchar(250) AS "SourceRecordKey",
         NULL::timestamptz AS "ExpiresAt"
-    FROM "__mj_BizAppsAccounting"."AccountingCompanyProfile" AS src
+    FROM __mj_bizappsaccounting."AccountingCompanyProfile" AS src
     WHERE src."ID" IS NOT NULL AND src."ApprovalCFOUserID" IS NOT NULL
 ) AS u
 GROUP BY u."EntityID", u."RecordUUID", u."RecordKey", u."PrincipalType", u."PrincipalID", u."SourceKind", u."SourceEntityID", u."SourceRecordKey";
@@ -1424,7 +1432,7 @@ FROM (
         '690BE4C8-C8F2-4067-B48B-57C0671B05A5'::uuid AS "SourceEntityID",
         lower(src."ID"::text)::varchar(250) AS "SourceRecordKey",
         NULL::timestamptz AS "ExpiresAt"
-    FROM "__mj_BizAppsAccounting"."GLAccount" AS src
+    FROM __mj_bizappsaccounting."GLAccount" AS src
     WHERE src."ID" IS NOT NULL AND src."CompanyID" IS NOT NULL
 ) AS u
 GROUP BY u."EntityID", u."RecordUUID", u."RecordKey", u."PrincipalType", u."PrincipalID", u."SourceKind", u."SourceEntityID", u."SourceRecordKey";
@@ -1462,7 +1470,7 @@ FROM (
         '87AD37E9-62F9-4F0E-A15B-F64ADF009112'::uuid AS "SourceEntityID",
         lower(src."ID"::text)::varchar(250) AS "SourceRecordKey",
         NULL::timestamptz AS "ExpiresAt"
-    FROM "__mj_BizAppsAccounting"."JournalEntryBatch" AS src
+    FROM __mj_bizappsaccounting."JournalEntryBatch" AS src
     WHERE src."ID" IS NOT NULL AND src."CompanyID" IS NOT NULL
 ) AS u
 GROUP BY u."EntityID", u."RecordUUID", u."RecordKey", u."PrincipalType", u."PrincipalID", u."SourceKind", u."SourceEntityID", u."SourceRecordKey";
@@ -1500,7 +1508,7 @@ FROM (
         'C040A1FC-16CE-49CB-B0E2-4F233BD0D762'::uuid AS "SourceEntityID",
         lower(src."ID"::text)::varchar(250) AS "SourceRecordKey",
         NULL::timestamptz AS "ExpiresAt"
-    FROM "__mj_BizAppsAccounting"."JournalEntry" AS src
+    FROM __mj_bizappsaccounting."JournalEntry" AS src
     WHERE src."ID" IS NOT NULL AND src."CompanyID" IS NOT NULL
 ) AS u
 GROUP BY u."EntityID", u."RecordUUID", u."RecordKey", u."PrincipalType", u."PrincipalID", u."SourceKind", u."SourceEntityID", u."SourceRecordKey";
@@ -1538,7 +1546,7 @@ FROM (
         '225AD8BA-D5D8-4C9F-8FAF-55243A69518F'::uuid AS "SourceEntityID",
         lower(src."ID"::text)::varchar(250) AS "SourceRecordKey",
         NULL::timestamptz AS "ExpiresAt"
-    FROM "__mj_BizAppsAccounting"."TaxLiability" AS src
+    FROM __mj_bizappsaccounting."TaxLiability" AS src
     WHERE src."ID" IS NOT NULL AND src."CompanyID" IS NOT NULL
 ) AS u
 GROUP BY u."EntityID", u."RecordUUID", u."RecordKey", u."PrincipalType", u."PrincipalID", u."SourceKind", u."SourceEntityID", u."SourceRecordKey";
@@ -1576,7 +1584,7 @@ FROM (
         '7441813D-B9A2-47FC-BFF8-784628B7C78F'::uuid AS "SourceEntityID",
         lower(src."ID"::text)::varchar(250) AS "SourceRecordKey",
         NULL::timestamptz AS "ExpiresAt"
-    FROM "__mj_BizAppsAccounting"."CompanyTaxNexus" AS src
+    FROM __mj_bizappsaccounting."CompanyTaxNexus" AS src
     WHERE src."ID" IS NOT NULL AND src."CompanyID" IS NOT NULL
 ) AS u
 GROUP BY u."EntityID", u."RecordUUID", u."RecordKey", u."PrincipalType", u."PrincipalID", u."SourceKind", u."SourceEntityID", u."SourceRecordKey";
@@ -1614,7 +1622,7 @@ FROM (
         '0227DA4A-D978-462C-AEFC-5BAE640103EA'::uuid AS "SourceEntityID",
         lower(src."ID"::text)::varchar(250) AS "SourceRecordKey",
         NULL::timestamptz AS "ExpiresAt"
-    FROM "__mj_BizAppsAccounting"."IntercompanyAccountMatch" AS src
+    FROM __mj_bizappsaccounting."IntercompanyAccountMatch" AS src
     WHERE src."ID" IS NOT NULL AND src."SourceCompanyID" IS NOT NULL
     UNION ALL
     SELECT
@@ -1634,7 +1642,7 @@ FROM (
         '0227DA4A-D978-462C-AEFC-5BAE640103EA'::uuid AS "SourceEntityID",
         lower(src."ID"::text)::varchar(250) AS "SourceRecordKey",
         NULL::timestamptz AS "ExpiresAt"
-    FROM "__mj_BizAppsAccounting"."IntercompanyAccountMatch" AS src
+    FROM __mj_bizappsaccounting."IntercompanyAccountMatch" AS src
     WHERE src."ID" IS NOT NULL AND src."TargetCompanyID" IS NOT NULL
 ) AS u
 GROUP BY u."EntityID", u."RecordUUID", u."RecordKey", u."PrincipalType", u."PrincipalID", u."SourceKind", u."SourceEntityID", u."SourceRecordKey";
@@ -1672,7 +1680,7 @@ FROM (
         '25D46762-4EA5-4FD5-A99F-F5870F72164C'::uuid AS "SourceEntityID",
         lower(src."ID"::text)::varchar(250) AS "SourceRecordKey",
         NULL::timestamptz AS "ExpiresAt"
-    FROM "__mj_BizAppsAccounting"."FinanceException" AS src
+    FROM __mj_bizappsaccounting."FinanceException" AS src
     WHERE src."ID" IS NOT NULL AND src."CompanyID" IS NOT NULL
     UNION ALL
     SELECT
@@ -1692,7 +1700,7 @@ FROM (
         '25D46762-4EA5-4FD5-A99F-F5870F72164C'::uuid AS "SourceEntityID",
         lower(src."ID"::text)::varchar(250) AS "SourceRecordKey",
         NULL::timestamptz AS "ExpiresAt"
-    FROM "__mj_BizAppsAccounting"."FinanceException" AS src
+    FROM __mj_bizappsaccounting."FinanceException" AS src
     WHERE src."ID" IS NOT NULL AND src."SourceCreatedByUserID" IS NOT NULL
 ) AS u
 GROUP BY u."EntityID", u."RecordUUID", u."RecordKey", u."PrincipalType", u."PrincipalID", u."SourceKind", u."SourceEntityID", u."SourceRecordKey";
@@ -2647,7 +2655,7 @@ VALUES ('E8FDCD5B-4113-5AF2-AA28-07E1101944A8'::uuid, 'Record Access: Journal En
               )
           )
     )
-)', '{"FilterText":{"postgresql":"(\n    \"JournalEntryLineID\" IN (\n        SELECT j0.\"ID\"\n        FROM \"__mj_BizAppsAccounting\".\"JournalEntryLine\" AS j0\n        INNER JOIN \"__mj\".\"RecordAccessGrant\" AS rag\n            ON rag.\"EntityID\" = ''C040A1FC-16CE-49CB-B0E2-4F233BD0D762''\n           AND rag.\"RecordUUID\" = j0.\"JournalEntryID\"\n        INNER JOIN \"__mj\".\"vwUserEffectivePrincipals\" AS uep\n            ON uep.\"PrincipalType\" = rag.\"PrincipalType\"\n           AND uep.\"PrincipalID\" = rag.\"PrincipalID\"\n        WHERE uep.\"UserID\" = ''{{UserID}}''\n          AND rag.\"CanRead\" = TRUE\n          AND uep.\"MaxVisibilityTier\" <= rag.\"MaxVisibilityTier\"\n          AND (rag.\"InheritUpHierarchy\" = TRUE OR uep.\"ViaHierarchy\" = FALSE)\n          AND (rag.\"ExpiresAt\" IS NULL OR rag.\"ExpiresAt\" > NOW())\n    )\n    OR \"JournalEntryLineID\" IN (\n        SELECT j0.\"ID\"\n        FROM \"__mj_BizAppsAccounting\".\"JournalEntryLine\" AS j0\n        INNER JOIN \"__mj\".\"RecordAccessGrant\" AS rag_b\n            ON rag_b.\"EntityID\" = ''C040A1FC-16CE-49CB-B0E2-4F233BD0D762''\n           AND rag_b.\"RecordUUID\" = j0.\"JournalEntryID\"\n        WHERE rag_b.\"CanRead\" = TRUE\n          AND (rag_b.\"ExpiresAt\" IS NULL OR rag_b.\"ExpiresAt\" > NOW())\n          AND (\n              rag_b.\"PrincipalType\" = ''Public''\n              OR (\n                  rag_b.\"PrincipalType\" = ''Everyone''\n                  AND EXISTS (\n                      SELECT 1\n                      FROM \"__mj\".\"User\" AS eu\n                      WHERE eu.\"ID\" = ''{{UserID}}''\n                        AND eu.\"ID\" <> ''273910DF-28F1-45C1-A8F8-6E9AD8E5F008''\n                        AND ''{{IsAnonymous}}'' <> ''1''\n                  )\n              )\n          )\n    )\n)"},"_meta":{"translatedBy":"generator","sourceDialect":"sqlserver","verified":true}}')
+)', '{"FilterText":{"postgresql":"(\n    \"JournalEntryLineID\" IN (\n        SELECT j0.\"ID\"\n        FROM \"__mj_bizappsaccounting\".\"JournalEntryLine\" AS j0\n        INNER JOIN \"__mj\".\"RecordAccessGrant\" AS rag\n            ON rag.\"EntityID\" = ''C040A1FC-16CE-49CB-B0E2-4F233BD0D762''\n           AND rag.\"RecordUUID\" = j0.\"JournalEntryID\"\n        INNER JOIN \"__mj\".\"vwUserEffectivePrincipals\" AS uep\n            ON uep.\"PrincipalType\" = rag.\"PrincipalType\"\n           AND uep.\"PrincipalID\" = rag.\"PrincipalID\"\n        WHERE uep.\"UserID\" = ''{{UserID}}''\n          AND rag.\"CanRead\" = TRUE\n          AND uep.\"MaxVisibilityTier\" <= rag.\"MaxVisibilityTier\"\n          AND (rag.\"InheritUpHierarchy\" = TRUE OR uep.\"ViaHierarchy\" = FALSE)\n          AND (rag.\"ExpiresAt\" IS NULL OR rag.\"ExpiresAt\" > NOW())\n    )\n    OR \"JournalEntryLineID\" IN (\n        SELECT j0.\"ID\"\n        FROM \"__mj_bizappsaccounting\".\"JournalEntryLine\" AS j0\n        INNER JOIN \"__mj\".\"RecordAccessGrant\" AS rag_b\n            ON rag_b.\"EntityID\" = ''C040A1FC-16CE-49CB-B0E2-4F233BD0D762''\n           AND rag_b.\"RecordUUID\" = j0.\"JournalEntryID\"\n        WHERE rag_b.\"CanRead\" = TRUE\n          AND (rag_b.\"ExpiresAt\" IS NULL OR rag_b.\"ExpiresAt\" > NOW())\n          AND (\n              rag_b.\"PrincipalType\" = ''Public''\n              OR (\n                  rag_b.\"PrincipalType\" = ''Everyone''\n                  AND EXISTS (\n                      SELECT 1\n                      FROM \"__mj\".\"User\" AS eu\n                      WHERE eu.\"ID\" = ''{{UserID}}''\n                        AND eu.\"ID\" <> ''273910DF-28F1-45C1-A8F8-6E9AD8E5F008''\n                        AND ''{{IsAnonymous}}'' <> ''1''\n                  )\n              )\n          )\n    )\n)"},"_meta":{"translatedBy":"generator","sourceDialect":"sqlserver","verified":true}}')
 ON CONFLICT ("ID") DO UPDATE SET
     "Name" = EXCLUDED."Name",
     "Description" = EXCLUDED."Description",
@@ -2701,7 +2709,7 @@ VALUES ('89503886-87CB-5F69-965D-60AD42EA51E4'::uuid, 'Record Access: GL Account
               )
           )
     )
-)', '{"FilterText":{"postgresql":"(\n    \"GLAccountLinkID\" IN (\n        SELECT j0.\"ID\"\n        FROM \"__mj_BizAppsAccounting\".\"GLAccountLink\" AS j0\n        INNER JOIN \"__mj\".\"RecordAccessGrant\" AS rag\n            ON rag.\"EntityID\" = ''690BE4C8-C8F2-4067-B48B-57C0671B05A5''\n           AND rag.\"RecordUUID\" = j0.\"GLAccountID\"\n        INNER JOIN \"__mj\".\"vwUserEffectivePrincipals\" AS uep\n            ON uep.\"PrincipalType\" = rag.\"PrincipalType\"\n           AND uep.\"PrincipalID\" = rag.\"PrincipalID\"\n        WHERE uep.\"UserID\" = ''{{UserID}}''\n          AND rag.\"CanRead\" = TRUE\n          AND uep.\"MaxVisibilityTier\" <= rag.\"MaxVisibilityTier\"\n          AND (rag.\"InheritUpHierarchy\" = TRUE OR uep.\"ViaHierarchy\" = FALSE)\n          AND (rag.\"ExpiresAt\" IS NULL OR rag.\"ExpiresAt\" > NOW())\n    )\n    OR \"GLAccountLinkID\" IN (\n        SELECT j0.\"ID\"\n        FROM \"__mj_BizAppsAccounting\".\"GLAccountLink\" AS j0\n        INNER JOIN \"__mj\".\"RecordAccessGrant\" AS rag_b\n            ON rag_b.\"EntityID\" = ''690BE4C8-C8F2-4067-B48B-57C0671B05A5''\n           AND rag_b.\"RecordUUID\" = j0.\"GLAccountID\"\n        WHERE rag_b.\"CanRead\" = TRUE\n          AND (rag_b.\"ExpiresAt\" IS NULL OR rag_b.\"ExpiresAt\" > NOW())\n          AND (\n              rag_b.\"PrincipalType\" = ''Public''\n              OR (\n                  rag_b.\"PrincipalType\" = ''Everyone''\n                  AND EXISTS (\n                      SELECT 1\n                      FROM \"__mj\".\"User\" AS eu\n                      WHERE eu.\"ID\" = ''{{UserID}}''\n                        AND eu.\"ID\" <> ''273910DF-28F1-45C1-A8F8-6E9AD8E5F008''\n                        AND ''{{IsAnonymous}}'' <> ''1''\n                  )\n              )\n          )\n    )\n)"},"_meta":{"translatedBy":"generator","sourceDialect":"sqlserver","verified":true}}')
+)', '{"FilterText":{"postgresql":"(\n    \"GLAccountLinkID\" IN (\n        SELECT j0.\"ID\"\n        FROM \"__mj_bizappsaccounting\".\"GLAccountLink\" AS j0\n        INNER JOIN \"__mj\".\"RecordAccessGrant\" AS rag\n            ON rag.\"EntityID\" = ''690BE4C8-C8F2-4067-B48B-57C0671B05A5''\n           AND rag.\"RecordUUID\" = j0.\"GLAccountID\"\n        INNER JOIN \"__mj\".\"vwUserEffectivePrincipals\" AS uep\n            ON uep.\"PrincipalType\" = rag.\"PrincipalType\"\n           AND uep.\"PrincipalID\" = rag.\"PrincipalID\"\n        WHERE uep.\"UserID\" = ''{{UserID}}''\n          AND rag.\"CanRead\" = TRUE\n          AND uep.\"MaxVisibilityTier\" <= rag.\"MaxVisibilityTier\"\n          AND (rag.\"InheritUpHierarchy\" = TRUE OR uep.\"ViaHierarchy\" = FALSE)\n          AND (rag.\"ExpiresAt\" IS NULL OR rag.\"ExpiresAt\" > NOW())\n    )\n    OR \"GLAccountLinkID\" IN (\n        SELECT j0.\"ID\"\n        FROM \"__mj_bizappsaccounting\".\"GLAccountLink\" AS j0\n        INNER JOIN \"__mj\".\"RecordAccessGrant\" AS rag_b\n            ON rag_b.\"EntityID\" = ''690BE4C8-C8F2-4067-B48B-57C0671B05A5''\n           AND rag_b.\"RecordUUID\" = j0.\"GLAccountID\"\n        WHERE rag_b.\"CanRead\" = TRUE\n          AND (rag_b.\"ExpiresAt\" IS NULL OR rag_b.\"ExpiresAt\" > NOW())\n          AND (\n              rag_b.\"PrincipalType\" = ''Public''\n              OR (\n                  rag_b.\"PrincipalType\" = ''Everyone''\n                  AND EXISTS (\n                      SELECT 1\n                      FROM \"__mj\".\"User\" AS eu\n                      WHERE eu.\"ID\" = ''{{UserID}}''\n                        AND eu.\"ID\" <> ''273910DF-28F1-45C1-A8F8-6E9AD8E5F008''\n                        AND ''{{IsAnonymous}}'' <> ''1''\n                  )\n              )\n          )\n    )\n)"},"_meta":{"translatedBy":"generator","sourceDialect":"sqlserver","verified":true}}')
 ON CONFLICT ("ID") DO UPDATE SET
     "Name" = EXCLUDED."Name",
     "Description" = EXCLUDED."Description",

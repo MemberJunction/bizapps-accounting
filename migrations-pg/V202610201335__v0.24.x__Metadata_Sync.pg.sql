@@ -12,7 +12,7 @@
 --     every assignment is copied verbatim from the T-SQL file (BIT 1/0 as TRUE/FALSE).
 --   * The creates carry the T-SQL file's guards: skip when the ID or the table's unique key already
 --     exists, with parents re-resolved by name. Core schema uses the ${mjSchema} placeholder; the
---     accounting schema is quoted "__mj_BizAppsAccounting" (see migrations-pg/README.md).
+--     accounting schema is quoted __mj_bizappsaccounting (see migrations-pg/README.md).
 -- =============================================================================================
 
 SET standard_conforming_strings = on;
@@ -9754,10 +9754,10 @@ BEGIN
   p_ID_9e235e72fb35 := 'EC0DFA1E-4B57-4734-83B0-D20B72AC8968';
   IF EXISTS (
     SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-     WHERE n.nspname = '__mj_BizAppsAccounting' AND p.proname = 'spUpdateGLAccountRole'
+     WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spUpdateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spUpdateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spUpdateGLAccountRole"(p_data := jsonb_build_object(
     'Name', p_Name_9e235e72fb35,
     'Description', p_Description_9e235e72fb35,
     'Status', p_Status_9e235e72fb35,
@@ -9766,7 +9766,7 @@ BEGIN
     'ID', p_ID_9e235e72fb35
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spUpdateGLAccountRole"(p_Name := p_Name_9e235e72fb35, p_Description := p_Description_9e235e72fb35, p_Status := p_Status_9e235e72fb35, p_Sequence := p_Sequence_9e235e72fb35, p_Cardinality := p_Cardinality_9e235e72fb35, p_ID := p_ID_9e235e72fb35);
+    PERFORM __mj_bizappsaccounting."spUpdateGLAccountRole"(p_Name := p_Name_9e235e72fb35, p_Description := p_Description_9e235e72fb35, p_Status := p_Status_9e235e72fb35, p_Sequence := p_Sequence_9e235e72fb35, p_Cardinality := p_Cardinality_9e235e72fb35, p_ID := p_ID_9e235e72fb35);
   END IF;
 END $mj$;
 
@@ -9788,10 +9788,10 @@ BEGIN
   p_ID_cd6838c9fe76 := '2466C088-3DFA-4DC7-92A6-34D40EAF1A91';
   IF EXISTS (
     SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-     WHERE n.nspname = '__mj_BizAppsAccounting' AND p.proname = 'spUpdateGLAccountRole'
+     WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spUpdateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spUpdateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spUpdateGLAccountRole"(p_data := jsonb_build_object(
     'Name', p_Name_cd6838c9fe76,
     'Description', p_Description_cd6838c9fe76,
     'Status', p_Status_cd6838c9fe76,
@@ -9800,7 +9800,7 @@ BEGIN
     'ID', p_ID_cd6838c9fe76
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spUpdateGLAccountRole"(p_Name := p_Name_cd6838c9fe76, p_Description := p_Description_cd6838c9fe76, p_Status := p_Status_cd6838c9fe76, p_Sequence := p_Sequence_cd6838c9fe76, p_Cardinality := p_Cardinality_cd6838c9fe76, p_ID := p_ID_cd6838c9fe76);
+    PERFORM __mj_bizappsaccounting."spUpdateGLAccountRole"(p_Name := p_Name_cd6838c9fe76, p_Description := p_Description_cd6838c9fe76, p_Status := p_Status_cd6838c9fe76, p_Sequence := p_Sequence_cd6838c9fe76, p_Cardinality := p_Cardinality_cd6838c9fe76, p_ID := p_ID_cd6838c9fe76);
   END IF;
 END $mj$;
 
@@ -9822,10 +9822,10 @@ BEGIN
   p_ID_74b81eb6eae2 := '6D2EB237-F568-4372-8AA4-924995CD6834';
   IF EXISTS (
     SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-     WHERE n.nspname = '__mj_BizAppsAccounting' AND p.proname = 'spUpdateGLAccountRole'
+     WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spUpdateGLAccountRole'
        AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
   ) THEN
-    PERFORM "__mj_BizAppsAccounting"."spUpdateGLAccountRole"(p_data := jsonb_build_object(
+    PERFORM __mj_bizappsaccounting."spUpdateGLAccountRole"(p_data := jsonb_build_object(
     'Name', p_Name_74b81eb6eae2,
     'Description', p_Description_74b81eb6eae2,
     'Status', p_Status_74b81eb6eae2,
@@ -9834,7 +9834,7 @@ BEGIN
     'ID', p_ID_74b81eb6eae2
   ));
   ELSE
-    PERFORM "__mj_BizAppsAccounting"."spUpdateGLAccountRole"(p_Name := p_Name_74b81eb6eae2, p_Description := p_Description_74b81eb6eae2, p_Status := p_Status_74b81eb6eae2, p_Sequence := p_Sequence_74b81eb6eae2, p_Cardinality := p_Cardinality_74b81eb6eae2, p_ID := p_ID_74b81eb6eae2);
+    PERFORM __mj_bizappsaccounting."spUpdateGLAccountRole"(p_Name := p_Name_74b81eb6eae2, p_Description := p_Description_74b81eb6eae2, p_Status := p_Status_74b81eb6eae2, p_Sequence := p_Sequence_74b81eb6eae2, p_Cardinality := p_Cardinality_74b81eb6eae2, p_ID := p_ID_74b81eb6eae2);
   END IF;
 END $mj$;
 
@@ -9854,15 +9854,15 @@ BEGIN
   p_Status_5fabc81b6070 := 'Active';
   p_Sequence_5fabc81b6070 := 120;
   p_Cardinality_5fabc81b6070 := 'One';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."GLAccountRole"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."GLAccountRole"
                WHERE "ID" = p_ID_5fabc81b6070
                   OR ("Name" = p_Name_5fabc81b6070)) THEN
     IF EXISTS (
       SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-       WHERE n.nspname = '__mj_BizAppsAccounting' AND p.proname = 'spCreateGLAccountRole'
+       WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateGLAccountRole'
          AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
     ) THEN
-      PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_data := jsonb_build_object(
+      PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_data := jsonb_build_object(
       'ID', p_ID_5fabc81b6070,
       'Name', p_Name_5fabc81b6070,
       'Description', p_Description_5fabc81b6070,
@@ -9871,7 +9871,7 @@ BEGIN
       'Cardinality', p_Cardinality_5fabc81b6070
     ));
     ELSE
-      PERFORM "__mj_BizAppsAccounting"."spCreateGLAccountRole"(p_ID := p_ID_5fabc81b6070, p_Name := p_Name_5fabc81b6070, p_Description := p_Description_5fabc81b6070, p_Status := p_Status_5fabc81b6070, p_Sequence := p_Sequence_5fabc81b6070, p_Cardinality := p_Cardinality_5fabc81b6070);
+      PERFORM __mj_bizappsaccounting."spCreateGLAccountRole"(p_ID := p_ID_5fabc81b6070, p_Name := p_Name_5fabc81b6070, p_Description := p_Description_5fabc81b6070, p_Status := p_Status_5fabc81b6070, p_Sequence := p_Sequence_5fabc81b6070, p_Cardinality := p_Cardinality_5fabc81b6070);
     END IF;
   END IF;
 END $mj$;
@@ -9894,15 +9894,15 @@ BEGIN
   p_OwningApp_01cd188556ff := 'accounting';
   p_IsActive_01cd188556ff := TRUE;
   p_Configuration_01cd188556ff := '{}';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."FinanceExceptionType"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."FinanceExceptionType"
                WHERE "ID" = p_ID_01cd188556ff
                   OR ("Code" = p_Code_01cd188556ff)) THEN
     IF EXISTS (
       SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-       WHERE n.nspname = '__mj_BizAppsAccounting' AND p.proname = 'spCreateFinanceExceptionType'
+       WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateFinanceExceptionType'
          AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
     ) THEN
-      PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
+      PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
       'ID', p_ID_01cd188556ff,
       'Code', p_Code_01cd188556ff,
       'Name', p_Name_01cd188556ff,
@@ -9912,7 +9912,7 @@ BEGIN
       'Configuration', p_Configuration_01cd188556ff
     ));
     ELSE
-      PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_ID := p_ID_01cd188556ff, p_Code := p_Code_01cd188556ff, p_Name := p_Name_01cd188556ff, p_Description := p_Description_01cd188556ff, p_OwningApp := p_OwningApp_01cd188556ff, p_IsActive := p_IsActive_01cd188556ff, p_Configuration := p_Configuration_01cd188556ff);
+      PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_ID := p_ID_01cd188556ff, p_Code := p_Code_01cd188556ff, p_Name := p_Name_01cd188556ff, p_Description := p_Description_01cd188556ff, p_OwningApp := p_OwningApp_01cd188556ff, p_IsActive := p_IsActive_01cd188556ff, p_Configuration := p_Configuration_01cd188556ff);
     END IF;
   END IF;
 END $mj$;
@@ -9935,15 +9935,15 @@ BEGIN
   p_OwningApp_0f758f1b3149 := 'orders';
   p_IsActive_0f758f1b3149 := TRUE;
   p_Configuration_0f758f1b3149 := '{}';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."FinanceExceptionType"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."FinanceExceptionType"
                WHERE "ID" = p_ID_0f758f1b3149
                   OR ("Code" = p_Code_0f758f1b3149)) THEN
     IF EXISTS (
       SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-       WHERE n.nspname = '__mj_BizAppsAccounting' AND p.proname = 'spCreateFinanceExceptionType'
+       WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateFinanceExceptionType'
          AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
     ) THEN
-      PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
+      PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
       'ID', p_ID_0f758f1b3149,
       'Code', p_Code_0f758f1b3149,
       'Name', p_Name_0f758f1b3149,
@@ -9953,7 +9953,7 @@ BEGIN
       'Configuration', p_Configuration_0f758f1b3149
     ));
     ELSE
-      PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_ID := p_ID_0f758f1b3149, p_Code := p_Code_0f758f1b3149, p_Name := p_Name_0f758f1b3149, p_Description := p_Description_0f758f1b3149, p_OwningApp := p_OwningApp_0f758f1b3149, p_IsActive := p_IsActive_0f758f1b3149, p_Configuration := p_Configuration_0f758f1b3149);
+      PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_ID := p_ID_0f758f1b3149, p_Code := p_Code_0f758f1b3149, p_Name := p_Name_0f758f1b3149, p_Description := p_Description_0f758f1b3149, p_OwningApp := p_OwningApp_0f758f1b3149, p_IsActive := p_IsActive_0f758f1b3149, p_Configuration := p_Configuration_0f758f1b3149);
     END IF;
   END IF;
 END $mj$;
@@ -9976,15 +9976,15 @@ BEGIN
   p_OwningApp_a67cd0370e33 := 'orders';
   p_IsActive_a67cd0370e33 := TRUE;
   p_Configuration_a67cd0370e33 := '{}';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."FinanceExceptionType"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."FinanceExceptionType"
                WHERE "ID" = p_ID_a67cd0370e33
                   OR ("Code" = p_Code_a67cd0370e33)) THEN
     IF EXISTS (
       SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-       WHERE n.nspname = '__mj_BizAppsAccounting' AND p.proname = 'spCreateFinanceExceptionType'
+       WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateFinanceExceptionType'
          AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
     ) THEN
-      PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
+      PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
       'ID', p_ID_a67cd0370e33,
       'Code', p_Code_a67cd0370e33,
       'Name', p_Name_a67cd0370e33,
@@ -9994,7 +9994,7 @@ BEGIN
       'Configuration', p_Configuration_a67cd0370e33
     ));
     ELSE
-      PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_ID := p_ID_a67cd0370e33, p_Code := p_Code_a67cd0370e33, p_Name := p_Name_a67cd0370e33, p_Description := p_Description_a67cd0370e33, p_OwningApp := p_OwningApp_a67cd0370e33, p_IsActive := p_IsActive_a67cd0370e33, p_Configuration := p_Configuration_a67cd0370e33);
+      PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_ID := p_ID_a67cd0370e33, p_Code := p_Code_a67cd0370e33, p_Name := p_Name_a67cd0370e33, p_Description := p_Description_a67cd0370e33, p_OwningApp := p_OwningApp_a67cd0370e33, p_IsActive := p_IsActive_a67cd0370e33, p_Configuration := p_Configuration_a67cd0370e33);
     END IF;
   END IF;
 END $mj$;
@@ -10017,15 +10017,15 @@ BEGIN
   p_OwningApp_5357de4af8ef := 'orders';
   p_IsActive_5357de4af8ef := TRUE;
   p_Configuration_5357de4af8ef := '{}';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."FinanceExceptionType"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."FinanceExceptionType"
                WHERE "ID" = p_ID_5357de4af8ef
                   OR ("Code" = p_Code_5357de4af8ef)) THEN
     IF EXISTS (
       SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-       WHERE n.nspname = '__mj_BizAppsAccounting' AND p.proname = 'spCreateFinanceExceptionType'
+       WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateFinanceExceptionType'
          AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
     ) THEN
-      PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
+      PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
       'ID', p_ID_5357de4af8ef,
       'Code', p_Code_5357de4af8ef,
       'Name', p_Name_5357de4af8ef,
@@ -10035,7 +10035,7 @@ BEGIN
       'Configuration', p_Configuration_5357de4af8ef
     ));
     ELSE
-      PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_ID := p_ID_5357de4af8ef, p_Code := p_Code_5357de4af8ef, p_Name := p_Name_5357de4af8ef, p_Description := p_Description_5357de4af8ef, p_OwningApp := p_OwningApp_5357de4af8ef, p_IsActive := p_IsActive_5357de4af8ef, p_Configuration := p_Configuration_5357de4af8ef);
+      PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_ID := p_ID_5357de4af8ef, p_Code := p_Code_5357de4af8ef, p_Name := p_Name_5357de4af8ef, p_Description := p_Description_5357de4af8ef, p_OwningApp := p_OwningApp_5357de4af8ef, p_IsActive := p_IsActive_5357de4af8ef, p_Configuration := p_Configuration_5357de4af8ef);
     END IF;
   END IF;
 END $mj$;
@@ -10058,15 +10058,15 @@ BEGIN
   p_OwningApp_d22aac601209 := 'orders';
   p_IsActive_d22aac601209 := TRUE;
   p_Configuration_d22aac601209 := '{}';
-  IF NOT EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."FinanceExceptionType"
+  IF NOT EXISTS (SELECT 1 FROM __mj_bizappsaccounting."FinanceExceptionType"
                WHERE "ID" = p_ID_d22aac601209
                   OR ("Code" = p_Code_d22aac601209)) THEN
     IF EXISTS (
       SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-       WHERE n.nspname = '__mj_BizAppsAccounting' AND p.proname = 'spCreateFinanceExceptionType'
+       WHERE n.nspname = '__mj_bizappsaccounting' AND p.proname = 'spCreateFinanceExceptionType'
          AND p.pronargs = 1 AND p.proargtypes[0] = 'jsonb'::regtype
     ) THEN
-      PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
+      PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_data := jsonb_build_object(
       'ID', p_ID_d22aac601209,
       'Code', p_Code_d22aac601209,
       'Name', p_Name_d22aac601209,
@@ -10076,7 +10076,7 @@ BEGIN
       'Configuration', p_Configuration_d22aac601209
     ));
     ELSE
-      PERFORM "__mj_BizAppsAccounting"."spCreateFinanceExceptionType"(p_ID := p_ID_d22aac601209, p_Code := p_Code_d22aac601209, p_Name := p_Name_d22aac601209, p_Description := p_Description_d22aac601209, p_OwningApp := p_OwningApp_d22aac601209, p_IsActive := p_IsActive_d22aac601209, p_Configuration := p_Configuration_d22aac601209);
+      PERFORM __mj_bizappsaccounting."spCreateFinanceExceptionType"(p_ID := p_ID_d22aac601209, p_Code := p_Code_d22aac601209, p_Name := p_Name_d22aac601209, p_Description := p_Description_d22aac601209, p_OwningApp := p_OwningApp_d22aac601209, p_IsActive := p_IsActive_d22aac601209, p_Configuration := p_Configuration_d22aac601209);
     END IF;
   END IF;
 END $mj$;
