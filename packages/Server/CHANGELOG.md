@@ -1,5 +1,15 @@
 # @mj-biz-apps/accounting-server
 
+## 1.1.0
+
+### Patch Changes
+
+- Updated dependencies [b24886c]
+- Updated dependencies [62a5c44]
+  - @mj-biz-apps/accounting-entities@1.1.0
+  - @mj-biz-apps/accounting-core-entities-server@1.1.0
+  - @mj-biz-apps/accounting-actions@1.1.0
+
 ## 1.0.0
 
 ### Patch Changes

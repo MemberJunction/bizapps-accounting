@@ -1,5 +1,36 @@
 # @mj-biz-apps/accounting-ng
 
+## 1.1.0
+
+### Minor Changes
+
+- d23daa7: Rebuild the Journal Entry Batch record form around the journal entry it posts.
+
+  - **Header.** Batch number, status and company, with posting date, the date it posted, amount, entry count, target system and ERP reference, and a line for the latest thing that happened to the batch. The header was registered on a slot the form never mounts, so it did not show; it does now.
+  - **Actions on the batch.** Dispatch, Retry, Approve, Reject, Archive and Cancel sit in the header, each shown to the users the Batches screen shows it to, through the same reason dialog and the same ERP check on a retry. The form reads the batch again after each one. "All Batches" opens the Batches screen.
+  - **Summary journal entry.** The summary entry's lines with a column per dimension, computed totals and a balance check. Picking a line narrows the source entries to the ones netted into it.
+  - **Source entries.** Paged and searchable, with each entry's source record. A row opens to its lines: account, dimensions, debit, credit and net. A source record with no name of its own is labelled by its parent's.
+  - **Timeline.** Each step the batch went through, from its own timestamp and user, with the record's remaining fields under it.
+  - **Tables.** Every column sorts, and each table exports all of its rows to CSV, not only the page shown; the source entries export by entry or by line.
+
+  The fixed "Passed / Online / Optimal" indicators are gone, along with the generated field sections and related-entries grid the form's own sections replace.
+
+  The source label is shared with the Batches screen's batch detail, so a source record with no name of its own reads by its parent's there too. `JournalEntryBatchOverviewPanel` and `JournalEntryBatchOverviewComponent` are no longer exported: the journal panel replaces them.
+
+### Patch Changes
+
+- 84fdff4: Batches screen and Build Batch dialog: date range, filters, sorting, export and entry detail
+
+  The Journal Entry Batches list read the newest 500 batches and filtered them in the browser, so a site with more than 500 could not see the rest. It now reads a posting-date range (the last 90 days by default, both ends editable), and always lists Pending, Approved and Failed batches whatever their date. Added a company filter, sortable column headers and a CSV export of the batches listed. Dates read mm/dd/yyyy, ERPs read by name, and a failed read is reported instead of ignored.
+
+  The Build Batch dialog is wider, offers only the companies with pending entries, and lists entries only after a company is chosen. Each pending entry shows its source record as a link, and opens to its lines with account, dimension values, debit, credit and net. The list sorts by any column and exports to CSV, one row per entry or one row per line. "Preview summary entry" shows the summary journal entry the selected entries would post (account, dimension values, debit, credit, net and totals), netted by the function the build runs, with its own export. An optional "Effective date from" joins the existing cutoff (now "Effective date to"), each with a clear button. An "Entry types" dropdown of checkboxes replaces "Exclude subscription revenue recognition": it offers only the types with pending entries the batch could take, with revenue recognition and opening balances unticked to start, and reads "All types" with nothing to choose until a company is chosen. The source column shows the record's number alone, here and on the batch form. The warning that an unselected entry is older than a selected one was removed. Ticking an entry no longer redraws the list.
+
+  Wording on the screen, the dialog and the Reject, Archive, Cancel and retry dialogs was revised: sentence case, "entries", "ERP", and the retry dialog's back-out button reads "Don't retry".
+
+- Updated dependencies [b24886c]
+  - @mj-biz-apps/accounting-entities@1.1.0
+  - @mj-biz-apps/accounting-engine-base@1.1.0
+
 ## 1.0.0
 
 ### Minor Changes
