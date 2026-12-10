@@ -79,12 +79,12 @@ import {
 import { isSqlGuid } from './SqlGuards.js';
 
 /**
- * The Finance Exceptions table per platform. PostgreSQL folds unquoted names to lowercase, and the
- * schema, table and columns are created quoted and mixed-case, so every PostgreSQL name is quoted.
+ * The Finance Exceptions table per platform. On PostgreSQL the schema is lowercase
+ * `__mj_bizappsaccounting`, while the table and column names are created quoted and mixed-case.
  */
 const FINANCE_EXCEPTION_TABLE: Record<DatabasePlatform, string> = {
   sqlserver: '__mj_BizAppsAccounting.FinanceException',
-  postgresql: '"__mj_BizAppsAccounting"."FinanceException"',
+  postgresql: '"__mj_bizappsaccounting"."FinanceException"',
 };
 export const FINANCE_EXCEPTION_TYPE_ENTITY = 'MJ_BizApps_Accounting: Finance Exception Types';
 
