@@ -6,7 +6,7 @@ import { RetryConfirmBatch, RetryConfirmState } from './retry-confirm-dialog.sta
 
 /**
  * The retry confirmation Dispatch status and the Batches overview share (#466). An unsettled lookup
- * asks once; a Mismatch puts the override on the left and Cancel on the right as the primary
+ * asks once; a Mismatch puts the override on the left and Don't retry on the right as the primary
  * (default) action, and the override waits for the retyped batch number (#398).
  */
 const BATCH: RetryConfirmBatch = { JournalEntryBatchNumber: 'JEB-TEST-0466', TargetSystem: 'BusinessCentral' };
@@ -52,19 +52,19 @@ describe('RetryConfirmDialogComponent (#466, DOM)', () => {
 
     expect(el().querySelector('.mj-dialog-title')?.textContent?.trim()).toBe('Check the ERP before retrying');
     expect(el().textContent).toContain('the ERP lookup failed');
-    expect(buttons().map((b) => b.textContent?.trim())).toEqual(['It has not posted — retry', 'Cancel']);
+    expect(buttons().map((b) => b.textContent?.trim())).toEqual(['It has not posted — retry', "Don't retry"]);
     buttons()[0].click();
     expect(confirms).toBe(1);
   });
 
-  it('a Mismatch shows the override first, disabled, and Cancel second as the primary action', () => {
+  it("a Mismatch shows the override first, disabled, and Don't retry second as the primary action", () => {
     state.Open(BATCH, 'the ERP already holds this document', 'Mismatch');
     render();
 
     expect(el().querySelector('.mj-dialog-title')?.textContent?.trim()).toBe('The ERP already holds this document number');
-    expect(buttons().map((b) => b.textContent?.trim())).toEqual(['It is not this batch — post again', 'Cancel']);
+    expect(buttons().map((b) => b.textContent?.trim())).toEqual(['It is not this batch — post again', "Don't retry"]);
     expect(buttons()[0].disabled, 'the override waits for the retyped number').toBe(true);
-    expect(buttons()[1].getAttribute('variant'), 'Cancel stays the default action').toBe('primary');
+    expect(buttons()[1].getAttribute('variant'), "Don't retry stays the default action").toBe('primary');
 
     buttons()[1].click();
     expect(dismisses).toBe(1);

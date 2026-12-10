@@ -10,11 +10,20 @@ import { LoadJournalEntrySources, SourceLabel } from '../lib/custom/shared/je-so
 
 const NAMED = 'Test: Invoices';
 const UNNAMED = 'Test: Payment Lines';
+const CHILD = 'Test: Subscription Terms';
 
 /** Entity metadata shaped like EntityInfo for the three members the helper reads. */
-const ENTITIES: Record<string, { Name: string; DisplayNameOrName: string; NameField: { Name: string } | null; PrimaryKeys: Array<{ Name: string }> }> = {
-  [NAMED]: { Name: NAMED, DisplayNameOrName: 'Invoices', NameField: { Name: 'InvoiceNumber' }, PrimaryKeys: [{ Name: 'ID' }] },
-  [UNNAMED]: { Name: UNNAMED, DisplayNameOrName: 'Payment Lines', NameField: null, PrimaryKeys: [{ Name: 'ID' }] },
+type TestField = { Name: string; RelatedEntityNameFieldMap: string; Sequence?: number };
+const field = (Name: string, RelatedEntityNameFieldMap = '', Sequence?: number): TestField => ({ Name, RelatedEntityNameFieldMap, Sequence });
+const ENTITIES: Record<string, { Name: string; DisplayNameOrName: string; NameField: { Name: string } | null; PrimaryKeys: Array<{ Name: string }>; Fields: TestField[] }> = {
+  [NAMED]: { Name: NAMED, DisplayNameOrName: 'Invoices', NameField: { Name: 'InvoiceNumber' }, PrimaryKeys: [{ Name: 'ID' }], Fields: [field('ID'), field('InvoiceNumber')] },
+  [UNNAMED]: { Name: UNNAMED, DisplayNameOrName: 'Payment Lines', NameField: null, PrimaryKeys: [{ Name: 'ID' }], Fields: [field('ID'), field('Amount')] },
+  // No name of its own, but its view carries the name of the subscription it belongs to.
+  [CHILD]: {
+    Name: CHILD, DisplayNameOrName: 'Subscription Terms', NameField: null, PrimaryKeys: [{ Name: 'ID' }],
+    // Listed out of field order: the subscription is the earlier field, so it is the one that labels the term.
+    Fields: [field('ID', '', 1), field('TypeID', 'Type', 5), field('SubscriptionID', 'Subscription', 2), field('Subscription', '', 8), field('Type', '', 9)],
+  },
 };
 
 function provider(): IMetadataProvider {
@@ -62,6 +71,25 @@ describe('LoadJournalEntrySources', () => {
     expect(spy).not.toHaveBeenCalled();
     expect(sources.get('je-1')).toMatchObject({ EntityName: UNNAMED, RecordID: 'pl-1', RecordName: null });
     expect(SourceLabel(sources.get('je-1')!)).toBe('Payment Lines');
+  });
+
+  it('labels a record with no name of its own by the record it belongs to: its first such key in field order', async () => {
+    const spy = stubRunViews(() => [{ ID: 'term-1', Subscription: 'SUB-000001' }]);
+
+    const sources = await LoadJournalEntrySources(provider(), [{ ID: 'je-1', LinkedEntity: CHILD, LinkedRecordID: 'TERM-1' }]);
+
+    expect(spy.mock.calls[0][0][0].Fields).toEqual(['ID', 'Subscription']);
+    expect(SourceLabel(sources.get('je-1')!)).toBe('Subscription Terms · SUB-000001');
+  });
+
+  it('asks for a long list of records in chunks, still in one call', async () => {
+    const spy = stubRunViews(() => []);
+    const rows = Array.from({ length: 900 }, (_, i) => ({ ID: `je-${i}`, LinkedEntity: NAMED, LinkedRecordID: `inv-${i}` }));
+
+    await LoadJournalEntrySources(provider(), rows);
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0][0]).toHaveLength(3);
   });
 
   it('leaves manual entries out', async () => {

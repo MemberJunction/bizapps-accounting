@@ -1,5 +1,6 @@
-import { RunView, UserInfo } from '@memberjunction/core';
+import { IMetadataProvider, RunView, UserInfo } from '@memberjunction/core';
 import { NormalizeUUID, UUIDsEqual } from '@memberjunction/global';
+import { AccountingEngineBase } from '@mj-biz-apps/accounting-engine-base';
 import { mjBizAppsAccountingJournalEntryBatchEntity } from '@mj-biz-apps/accounting-entities';
 
 const COMPANY_PROFILE_ENTITY = 'MJ_BizApps_Accounting: Accounting Company Profiles';
@@ -33,6 +34,20 @@ export async function LoadCompanyApprovers(rv: RunView, contextUser?: UserInfo):
   if (!res.Success) return approvers;
   for (const p of res.Results ?? []) {
     if (p.ApprovalCFOUserID) approvers.set(NormalizeUUID(p.ID), p.ApprovalCFOUserID);
+  }
+  return approvers;
+}
+
+/** Read every company's configured approver from the cached AccountingEngineBase. */
+export async function LoadCompanyApproversFromEngine(provider?: IMetadataProvider | null): Promise<CompanyApprovers> {
+  const approvers = new Map<string, string>();
+  try {
+    await AccountingEngineBase.Instance.Config(false, provider?.CurrentUser, provider ?? undefined);
+    for (const p of AccountingEngineBase.Instance.CompanyProfiles ?? []) {
+      if (p.ApprovalCFOUserID) approvers.set(NormalizeUUID(p.ID), p.ApprovalCFOUserID);
+    }
+  } catch {
+    // Failed read answers an empty map; the server still decides.
   }
   return approvers;
 }
