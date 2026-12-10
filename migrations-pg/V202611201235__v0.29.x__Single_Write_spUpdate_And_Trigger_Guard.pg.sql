@@ -35,4 +35,4 @@
 -- Runs once, in order, after V202611131600.
 -- =============================================================================
 
-SET search_path TO "__mj_BizAppsAccounting", public;
+SET search_path TO __mj_bizappsaccounting, public;
