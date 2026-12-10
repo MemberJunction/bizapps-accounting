@@ -50,7 +50,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE NONCLUSTERED INDEX [IDX_JournalEntry_LinkedEntity_RecordUUID]
         ON [${flyway:defaultSchema}].[JournalEntry] ([LinkedEntityID], [LinkedRecordUUID])
-        WHERE [LinkedRecordUUID] IS NOT NULL;
+        WHERE [LinkedEntityID] IS NOT NULL;
 END;
 GO
 
@@ -79,7 +79,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE NONCLUSTERED INDEX [IDX_FinanceException_SourceEntity_RecordUUID]
         ON [${flyway:defaultSchema}].[FinanceException] ([SourceEntityID], [SourceRecordUUID])
-        WHERE [SourceRecordUUID] IS NOT NULL;
+        WHERE [SourceEntityID] IS NOT NULL;
 END;
 GO
 
@@ -108,7 +108,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE NONCLUSTERED INDEX [IDX_GLAccountLink_Entity_RecordUUID]
         ON [${flyway:defaultSchema}].[GLAccountLink] ([EntityID], [RecordUUID])
-        WHERE [RecordUUID] IS NOT NULL;
+        WHERE [EntityID] IS NOT NULL;
 END;
 GO
 

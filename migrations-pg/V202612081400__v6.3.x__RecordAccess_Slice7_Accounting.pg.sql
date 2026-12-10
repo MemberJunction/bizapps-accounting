@@ -39,7 +39,7 @@ ALTER TABLE "__mj_BizAppsAccounting"."JournalEntry"
 
 CREATE INDEX IF NOT EXISTS "IDX_JournalEntry_LinkedEntity_RecordUUID"
     ON "__mj_BizAppsAccounting"."JournalEntry" ("LinkedEntityID", "LinkedRecordUUID")
-    WHERE "LinkedRecordUUID" IS NOT NULL;
+    WHERE "LinkedEntityID" IS NOT NULL;
 
 -- Generated stored UUID column for polymorphic (SourceEntityID, SourceRecordID) seek parity
 ALTER TABLE "__mj_BizAppsAccounting"."FinanceException"
@@ -55,7 +55,7 @@ ALTER TABLE "__mj_BizAppsAccounting"."FinanceException"
 
 CREATE INDEX IF NOT EXISTS "IDX_FinanceException_SourceEntity_RecordUUID"
     ON "__mj_BizAppsAccounting"."FinanceException" ("SourceEntityID", "SourceRecordUUID")
-    WHERE "SourceRecordUUID" IS NOT NULL;
+    WHERE "SourceEntityID" IS NOT NULL;
 
 -- Generated stored UUID column for polymorphic (EntityID, RecordID) seek parity
 ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLink"
@@ -71,7 +71,7 @@ ALTER TABLE "__mj_BizAppsAccounting"."GLAccountLink"
 
 CREATE INDEX IF NOT EXISTS "IDX_GLAccountLink_Entity_RecordUUID"
     ON "__mj_BizAppsAccounting"."GLAccountLink" ("EntityID", "RecordUUID")
-    WHERE "RecordUUID" IS NOT NULL;
+    WHERE "EntityID" IS NOT NULL;
 
 -- -----------------------------------------------------------------------------
 -- Hierarchy Closure Triggers (MaintainClosure / Containment)
