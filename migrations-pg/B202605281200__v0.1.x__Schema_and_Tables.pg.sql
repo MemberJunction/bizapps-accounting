@@ -1,6 +1,9 @@
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
+-- Hand-finished: normalized schema references to lowercase __mj_bizappsaccounting,
+-- added CanonicalSchemaName to SchemaInfo, preserved canonical Application.Name,
+-- and fixed converter gaps for PostgreSQL 17 execution.
 -- ============================================================================
 
 -- Extensions
@@ -4516,6 +4519,7 @@ BEGIN
         (
         "ID",
         "SchemaName",
+        "CanonicalSchemaName",
         "EntityIDMin", "EntityIDMax",
         "Comments",
         "Description",
@@ -4525,11 +4529,17 @@ BEGIN
         (
         '7F2F85AF-0DCF-4DF3-939A-38EA459AC820',
         '__mj_bizappsaccounting',
+        '__mj_BizAppsAccounting', -- allow-canonical-name
         1, 1000000,
         NULL,
         'MemberJunction: Accounting Business App Data',
         'MJ_BizApps_Accounting: ', NULL
         );
+    ELSE
+        UPDATE ${mjSchema}."SchemaInfo"
+           SET "CanonicalSchemaName" = '__mj_BizAppsAccounting' -- allow-canonical-name
+         WHERE "SchemaName" = '__mj_bizappsaccounting'
+           AND "CanonicalSchemaName" IS NULL;
     END IF;
 END $$;
 
@@ -4596,7 +4606,7 @@ INSERT INTO ${mjSchema}."Entity" (
          , NOW()
       );
 
-/* SQL generated to create new application __mj_bizappsaccounting */
+/* SQL generated to create new application __mj_BizAppsAccounting */
 
 DO $$
 BEGIN
@@ -4604,7 +4614,7 @@ BEGIN
         SELECT 1 FROM ${mjSchema}."Application" WHERE "ID" = 'e609083d-d3e2-44ad-9df3-cb833bef381d'
     ) THEN
         INSERT INTO ${mjSchema}."Application" ("ID", "Name", "Description", "SchemaAutoAddNewEntities", "Path", "AutoUpdatePath", "DefaultForNewUser")
-        VALUES ('e609083d-d3e2-44ad-9df3-cb833bef381d', '__mj_bizappsaccounting', 'Generated for schema', '__mj_bizappsaccounting', 'mjbizappsaccounting', TRUE, FALSE);
+        VALUES ('e609083d-d3e2-44ad-9df3-cb833bef381d', '__mj_BizAppsAccounting', 'Generated for schema', '__mj_bizappsaccounting', 'mjbizappsaccounting', TRUE, FALSE); -- allow-canonical-name
     END IF;
 END $$;
 

@@ -3,11 +3,13 @@
 -- PostgreSQL counterpart of migrations/V202610201000__v0.24.x__JournalEntryBatch_CancelReason_1000.sql
 -- ============================================================================
 --
--- CONVERTED, THEN ONE STATEMENT FIXED BY HAND. `mj sql-convert` turns
--- `ALTER COLUMN CancelReason NVARCHAR(1000) NULL` into `DROP NOT NULL` and loses
--- the new length (MemberJunction/MJ#5539). The ALTER below is written by hand as
--- `TYPE VARCHAR(1000)`; everything else is the converter's output. Re-convert
--- once MJ#5539 is fixed, and keep this file only if the output matches.
+-- CONVERTED, THEN HAND-FINISHED:
+-- 1. `mj sql-convert` turns `ALTER COLUMN CancelReason NVARCHAR(1000) NULL` into
+--    `DROP NOT NULL` and loses the new length (MemberJunction/MJ#5539); the ALTER
+--    below is written by hand as `TYPE VARCHAR(1000)`.
+-- 2. Restored `spCreateJournalEntryBatch` / `spUpdateJournalEntryBatch` CRUD
+--    functions (starting at line ~299) after the `DROP VIEW ... CASCADE` rebuild.
+-- 3. Normalized schema references to lowercase `__mj_bizappsaccounting`.
 --
 
 -- Extensions
@@ -18,8 +20,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 --
 -- The schema name is emitted UNQUOTED in lowercase (__mj_bizappsaccounting), matching
 -- Skyway's defaultSchema and other BizApps PostgreSQL schemas so DDL, views, functions,
--- grants, and migration history all live in the same lowercase schema. The converter emits it unquoted, so the
--- quotes are added after conversion (see migrations-pg/README.md).
+-- grants, and migration history all live in the same lowercase schema.
 CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
 SET search_path TO __mj_bizappsaccounting, public;
 

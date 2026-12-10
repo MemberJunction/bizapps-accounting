@@ -1,6 +1,8 @@
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
+-- Hand-finished: normalized schema references to lowercase __mj_bizappsaccounting
+-- and adapted trigger/constraint logic for PostgreSQL 17.
 -- ============================================================================
 
 -- Extensions
@@ -11,8 +13,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 --
 -- The schema name is emitted UNQUOTED in lowercase (__mj_bizappsaccounting), matching
 -- Skyway's defaultSchema and other BizApps PostgreSQL schemas so DDL, views, functions,
--- grants, and migration history all live in the same lowercase schema. The converter emits it unquoted, so the
--- quotes are added after conversion (see migrations-pg/README.md).
+-- grants, and migration history all live in the same lowercase schema.
 CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
 SET search_path TO __mj_bizappsaccounting, public;
 

@@ -1,6 +1,8 @@
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
+-- Hand-finished: normalized schema references to lowercase __mj_bizappsaccounting
+-- and adapted metadata SP calls for PostgreSQL 17.
 -- ============================================================================
 
 -- Extensions

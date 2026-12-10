@@ -61,10 +61,12 @@ jobs:
         run: ./.github/scripts/validate-migration-filenames.sh migrations-pg
 
       # All PG objects and Skyway history live in lowercase __mj_bizappsaccounting.
+      # Canonical display/class-name metadata rows (SchemaInfo.CanonicalSchemaName,
+      # Application.Name) are explicitly marked `-- allow-canonical-name`.
       # See migrations-pg/README.md.
       - name: Verify no mixed-case schema name in PG migrations
         run: |
-          if grep -nE '("|'"'"'|\\")__mj_BizAppsAccounting("|'"'"'|\\")' migrations-pg/*.sql | grep -vE '^[^:]+:[0-9]+:[[:space:]]*--'; then
+          if grep -nE '("|'"'"'|\\")__mj_BizAppsAccounting("|'"'"'|\\")' migrations-pg/*.sql | grep -vE '^[^:]+:[0-9]+:[[:space:]]*--' | grep -v 'allow-canonical-name'; then
             echo "::error::Mixed-case __mj_BizAppsAccounting reference in migrations-pg/ (lines above). Use lowercase __mj_bizappsaccounting."
             exit 1
           fi

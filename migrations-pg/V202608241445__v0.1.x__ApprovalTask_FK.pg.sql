@@ -1,6 +1,8 @@
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Counterpart of V202608241445__v0.1.x__ApprovalTask_FK.sql
+-- Hand-authored/normalized: idempotent FK guard and lowercase __mj_bizappsaccounting
+-- / __mj_bizappstasks schema references for PostgreSQL 17.
 -- ============================================================================
 
 -- Extensions
