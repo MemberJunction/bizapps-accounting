@@ -1,5 +1,13 @@
 -- ============================================================================
--- MemberJunction PostgreSQL Migration — V202612081400__v6.3.x__RecordAccess_Slice7_Accounting.sql
+-- MemberJunction PostgreSQL Migration — V202612170000__v7.0.x__MJ_6_3_Consolidated_Edge.sql
+-- Description: Consolidated MJ 6.3 edge-only migration for BizApps Accounting (v7.0.x).
+--
+-- Consolidated source:
+--   1. V202612081400__v6.3.x__RecordAccess_Slice7_Accounting.pg.sql
+-- ============================================================================
+
+-- ============================================================================
+-- Section 1: Record Access & Hierarchy RLS Framework — Slice 7A: Accounting
 -- Record Access & Hierarchy RLS Framework — Slice 7A: Accounting
 -- ============================================================================
 -- Scoped RecordGrant entities (13):
