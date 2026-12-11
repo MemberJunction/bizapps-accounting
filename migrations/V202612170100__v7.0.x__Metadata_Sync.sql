@@ -188,7 +188,7 @@ Use this skill whenever the user asks about pending or posted journal entries, G
         ELSE
             INSERT INTO [${mjSchema}].[AISkillAction] ([ID], [SkillID], [ActionID], [Role], [ExposeToModel]) VALUES ('A1C03E10-7D24-4B8F-91A2-4E6B8D3F0101', 'FF33EF7B-22BB-4053-BFA3-60B503CA6DFB', @ActID_A1C03E10, N'Tool', 1);
     END
-    DECLARE @ActID_A1C03E10 UNIQUEIDENTIFIER = (SELECT TOP 1 [ID] FROM [${mjSchema}].[Action] WHERE [Name] = N'Get Record');
+    SET @ActID_A1C03E10 = (SELECT TOP 1 [ID] FROM [${mjSchema}].[Action] WHERE [Name] = N'Get Record');
     IF @ActID_A1C03E10 IS NOT NULL
     BEGIN
         IF EXISTS (SELECT 1 FROM [${mjSchema}].[AISkillAction] WHERE [ID] = 'A1C03E10-7D24-4B8F-91A2-4E6B8D3F0102' OR ([SkillID] = 'FF33EF7B-22BB-4053-BFA3-60B503CA6DFB' AND [ActionID] = @ActID_A1C03E10))
