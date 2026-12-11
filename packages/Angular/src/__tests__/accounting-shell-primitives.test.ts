@@ -17,7 +17,7 @@ function readRepoFile(relPath: string): string {
 }
 
 describe('Accounting Shell MJ UI Primitives Adoption (AC-S1-1 .. AC-S1-5)', () => {
-  it('AC-S1-1: declares @memberjunction/ui-primitives-core and @memberjunction/ng-dashboard-viewer as ^6.3.0-edge.1 peers & devDependencies only', () => {
+  it('AC-S1-1: declares @memberjunction/ui-primitives-core and @memberjunction/ng-dashboard-viewer as 6.3-line peers & devDependencies only', () => {
     const pkgJson = JSON.parse(readPkgFile('package.json')) as {
       dependencies?: Record<string, string>;
       peerDependencies?: Record<string, string>;
@@ -27,10 +27,10 @@ describe('Accounting Shell MJ UI Primitives Adoption (AC-S1-1 .. AC-S1-5)', () =
     expect(pkgJson.dependencies?.['@memberjunction/ui-primitives-core']).toBeUndefined();
     expect(pkgJson.dependencies?.['@memberjunction/ng-dashboard-viewer']).toBeUndefined();
 
-    expect(pkgJson.peerDependencies?.['@memberjunction/ui-primitives-core']).toBe('^6.3.0-edge.1');
-    expect(pkgJson.peerDependencies?.['@memberjunction/ng-dashboard-viewer']).toBe('^6.3.0-edge.1');
-    expect(pkgJson.devDependencies?.['@memberjunction/ui-primitives-core']).toBe('^6.3.0-edge.1');
-    expect(pkgJson.devDependencies?.['@memberjunction/ng-dashboard-viewer']).toBe('^6.3.0-edge.1');
+    expect(pkgJson.peerDependencies?.['@memberjunction/ui-primitives-core']).toMatch(/^>=6\.3\.\d+.* <6\.4\.0$/);
+    expect(pkgJson.peerDependencies?.['@memberjunction/ng-dashboard-viewer']).toMatch(/^>=6\.3\.\d+.* <6\.4\.0$/);
+    expect(pkgJson.devDependencies?.['@memberjunction/ui-primitives-core']).toMatch(/^6\.3\.\d+/);
+    expect(pkgJson.devDependencies?.['@memberjunction/ng-dashboard-viewer']).toMatch(/^6\.3\.\d+/);
   });
 
   it('AC-S1-2: shell module and category shells compose @memberjunction/ui-primitives-core/angular components', () => {

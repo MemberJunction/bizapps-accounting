@@ -29,7 +29,7 @@ function readWidgetFile(name: string): string {
 }
 
 describe('AccountingPeriodHealthWidget (Tier 1 Contract, Rollup & Hygiene)', () => {
-  it('AC-S1-1: declares @memberjunction/ng-dashboard-viewer and @memberjunction/ui-primitives-core as ^6.3.0-edge.1 peer & devDependencies', () => {
+  it('AC-S1-1: declares @memberjunction/ng-dashboard-viewer and @memberjunction/ui-primitives-core as 6.3-line peer & devDependencies', () => {
     const pkgJson = JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as {
       dependencies?: Record<string, string>;
       peerDependencies?: Record<string, string>;
@@ -38,10 +38,10 @@ describe('AccountingPeriodHealthWidget (Tier 1 Contract, Rollup & Hygiene)', () 
 
     expect(pkgJson.dependencies?.['@memberjunction/ng-dashboard-viewer']).toBeUndefined();
     expect(pkgJson.dependencies?.['@memberjunction/ui-primitives-core']).toBeUndefined();
-    expect(pkgJson.peerDependencies?.['@memberjunction/ng-dashboard-viewer']).toBe('^6.3.0-edge.1');
-    expect(pkgJson.peerDependencies?.['@memberjunction/ui-primitives-core']).toBe('^6.3.0-edge.1');
-    expect(pkgJson.devDependencies?.['@memberjunction/ng-dashboard-viewer']).toBe('^6.3.0-edge.1');
-    expect(pkgJson.devDependencies?.['@memberjunction/ui-primitives-core']).toBe('^6.3.0-edge.1');
+    expect(pkgJson.peerDependencies?.['@memberjunction/ng-dashboard-viewer']).toMatch(/^>=6\.3\.\d+.* <6\.4\.0$/);
+    expect(pkgJson.peerDependencies?.['@memberjunction/ui-primitives-core']).toMatch(/^>=6\.3\.\d+.* <6\.4\.0$/);
+    expect(pkgJson.devDependencies?.['@memberjunction/ng-dashboard-viewer']).toMatch(/^6\.3\.\d+/);
+    expect(pkgJson.devDependencies?.['@memberjunction/ui-primitives-core']).toMatch(/^6\.3\.\d+/);
   });
 
   it('AC-S1-2: registers under BaseDashboardPart, exposes WidgetDiscoveryMetadata, and anchors in public-api.ts', () => {
