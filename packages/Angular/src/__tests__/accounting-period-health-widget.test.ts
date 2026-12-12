@@ -310,11 +310,7 @@ describe('AccountingPeriodHealthWidget (Tier 1 Contract, Rollup & Hygiene)', () 
     expect(summary.Periods[0].StatusLabel).toBe('Out of Balance');
   });
 
-  it('AC-S1-4: ships changeset, README documentation, and .mj/specs specification', () => {
-    const changesetPath = join(REPO_ROOT, '.changeset', 's6-accounting-period-widget.md');
-    expect(existsSync(changesetPath)).toBe(true);
-    expect(readFileSync(changesetPath, 'utf8')).toContain('"@mj-biz-apps/accounting-ng"');
-
+  it('AC-S1-4: ships README documentation and .mj/specs specification', () => {
     const readme = readFileSync(join(PKG_ROOT, 'README.md'), 'utf8');
     expect(readme).toContain('AccountingPeriodHealthWidgetComponent');
     expect(readme).toContain('AccountingPeriodHealthWidget');

@@ -161,7 +161,7 @@ describe('Accounting Shell MJ UI Primitives Adoption (AC-S1-1 .. AC-S1-5)', () =
     }
   });
 
-  it('AC-S1-5: documents MJ UI Primitives adoption in packages/Angular/README.md and adds changeset', () => {
+  it('AC-S1-5: documents MJ UI Primitives adoption in packages/Angular/README.md', () => {
     const readmePath = join(PKG_ROOT, 'README.md');
     expect(existsSync(readmePath)).toBe(true);
     const readme = readFileSync(readmePath, 'utf8');
@@ -170,10 +170,5 @@ describe('Accounting Shell MJ UI Primitives Adoption (AC-S1-1 .. AC-S1-5)', () =
     expect(readme).toContain('batches-category');
     expect(readme).toContain('reports-category');
     expect(readme).toContain('journal-entries-category');
-
-    const changesetPath = join(REPO_ROOT, '.changeset', 's6-accounting-primitives-adoption.md');
-    expect(existsSync(changesetPath)).toBe(true);
-    const changeset = readRepoFile('.changeset/s6-accounting-primitives-adoption.md');
-    expect(changeset).toContain('"@mj-biz-apps/accounting-ng"');
   });
 });

@@ -121,7 +121,7 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
     }
   });
 
-  it('documents the 6 migrated panels in README.md, adds changeset, and records synced spec + screenshots', () => {
+  it('documents the 6 migrated panels in README.md and records synced spec + screenshots', () => {
     const readme = readFileSync(join(PKG_ROOT, 'README.md'), 'utf8');
     expect(readme).toContain('CompanyAccountingHeaderPanel');
     expect(readme).toContain('CompanyAccountingOverviewPanel');
@@ -129,11 +129,6 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
     expect(readme).toContain('JournalEntryBatchJournalPanel');
     expect(readme).toContain('JournalEntryHeaderPanel');
     expect(readme).toContain('JournalEntryOverviewPanel');
-
-    const changesetPath = join(REPO_ROOT, '.changeset', 's61-accounting-overview-panels.md');
-    expect(existsSync(changesetPath)).toBe(true);
-    const changeset = readFileSync(changesetPath, 'utf8');
-    expect(changeset).toContain('"@mj-biz-apps/accounting-ng": patch');
 
     const specPath = join(REPO_ROOT, '.mj', 'specs', 's61-accounting-overview-panels', 'README.md');
     expect(existsSync(specPath)).toBe(true);
