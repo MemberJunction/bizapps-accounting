@@ -1402,3 +1402,23 @@ BEGIN
         END IF;
     END IF;
 END $mj$;
+
+-- Bind Finance role ReadRLSFilterID on MJ_BizApps_Accounting: Finance Exceptions (metadata/entity-permissions/.entity-permissions.json)
+DO $mj$
+DECLARE
+    v_ent_id UUID;
+    v_role_id UUID;
+    v_rls_id UUID;
+BEGIN
+    SELECT "ID" INTO v_ent_id FROM ${mjSchema}."Entity" WHERE "Name" = 'MJ_BizApps_Accounting: Finance Exceptions' LIMIT 1;
+    SELECT "ID" INTO v_role_id FROM ${mjSchema}."Role" WHERE "Name" = 'Finance' LIMIT 1;
+    SELECT "ID" INTO v_rls_id FROM ${mjSchema}."RowLevelSecurityFilter" WHERE "Name" = 'Record Access: Finance Exceptions - Readable Rows' LIMIT 1;
+    IF v_ent_id IS NOT NULL AND v_role_id IS NOT NULL AND v_rls_id IS NOT NULL THEN
+        IF EXISTS (SELECT 1 FROM ${mjSchema}."EntityPermission" WHERE "ID" = '6D95DAAB-5D05-4003-B67F-26F92A72565F' OR ("EntityID" = v_ent_id AND "RoleID" = v_role_id AND "Type" = 'Allow')) THEN
+            UPDATE ${mjSchema}."EntityPermission" SET "ReadRLSFilterID" = v_rls_id WHERE "ID" = '6D95DAAB-5D05-4003-B67F-26F92A72565F' OR ("EntityID" = v_ent_id AND "RoleID" = v_role_id AND "Type" = 'Allow');
+        ELSE
+            INSERT INTO ${mjSchema}."EntityPermission" ("ID", "EntityID", "RoleID", "Type", "CanRead", "CanCreate", "CanUpdate", "CanDelete", "ReadRLSFilterID")
+            VALUES ('6D95DAAB-5D05-4003-B67F-26F92A72565F', v_ent_id, v_role_id, 'Allow', TRUE, FALSE, FALSE, FALSE, v_rls_id);
+        END IF;
+    END IF;
+END $mj$;

@@ -2427,3 +2427,19 @@ BEGIN
     END
 END
 GO
+
+-- Bind Finance role ReadRLSFilterID on MJ_BizApps_Accounting: Finance Exceptions (metadata/entity-permissions/.entity-permissions.json)
+BEGIN
+    DECLARE @PEntID UNIQUEIDENTIFIER = (SELECT TOP 1 [ID] FROM [${mjSchema}].[Entity] WHERE [Name] = N'MJ_BizApps_Accounting: Finance Exceptions');
+    DECLARE @PRoleID UNIQUEIDENTIFIER = (SELECT TOP 1 [ID] FROM [${mjSchema}].[Role] WHERE [Name] = N'Finance');
+    DECLARE @PRlsID UNIQUEIDENTIFIER = (SELECT TOP 1 [ID] FROM [${mjSchema}].[RowLevelSecurityFilter] WHERE [Name] = N'Record Access: Finance Exceptions - Readable Rows');
+    IF @PEntID IS NOT NULL AND @PRoleID IS NOT NULL AND @PRlsID IS NOT NULL
+    BEGIN
+        IF EXISTS (SELECT 1 FROM [${mjSchema}].[EntityPermission] WHERE [ID] = '6D95DAAB-5D05-4003-B67F-26F92A72565F' OR ([EntityID] = @PEntID AND [RoleID] = @PRoleID AND [Type] = N'Allow'))
+            UPDATE [${mjSchema}].[EntityPermission] SET [ReadRLSFilterID] = @PRlsID WHERE [ID] = '6D95DAAB-5D05-4003-B67F-26F92A72565F' OR ([EntityID] = @PEntID AND [RoleID] = @PRoleID AND [Type] = N'Allow');
+        ELSE
+            INSERT INTO [${mjSchema}].[EntityPermission] ([ID], [EntityID], [RoleID], [Type], [CanRead], [CanCreate], [CanUpdate], [CanDelete], [ReadRLSFilterID])
+            VALUES ('6D95DAAB-5D05-4003-B67F-26F92A72565F', @PEntID, @PRoleID, N'Allow', 1, 0, 0, 0, @PRlsID);
+    END
+END
+GO
