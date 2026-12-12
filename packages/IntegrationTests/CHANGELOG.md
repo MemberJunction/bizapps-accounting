@@ -1,5 +1,14 @@
 # @mj-biz-apps/accounting-integration-tests
 
+## 7.0.0
+
+### Patch Changes
+
+- Updated dependencies [e00f315]
+- Updated dependencies [478cfb5]
+- Updated dependencies [a9d3638]
+  - @mj-biz-apps/accounting-entities@7.0.0
+
 ## 0.28.1
 
 ### Patch Changes
