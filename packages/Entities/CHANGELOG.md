@@ -1,21 +1,18 @@
 # @mj-biz-apps/accounting-entities
 
-## 1.1.0
-
-### Minor Changes
-
-- b24886c: Achieve 100% PostgreSQL migration parity for `lts/6.2` / `lts/6.1` (all missing `migrations-pg/*.pg.sql` counterparts added and verified on clean-room PostgreSQL 17).
-
-## 1.0.0
+## 7.0.0
 
 ### Major Changes
 
-- 3b8eab9: Accounting leaves 0.x: its first release from the `lts/6.2` release line is 1.0.0. Apps that depend on accounting must accept 1.x (for example `>=0.24.0 <2.0.0`).
+- a9d3638: Release BizApps Accounting `v7.0.0` for MemberJunction `6.3` (`>=6.3.0-edge.4 <6.4.0`), `@mj-biz-apps/common-*` `7.x` (`>=7.0.0 <8.0.0`), and `@mj-biz-apps/tasks-*` `7.x` (`>=7.0.0 <8.0.0`). Ships consolidated MJ 6.3 edge migrations (`V202612170000`) and full v7.0.x metadata sync (`V202612170100`) on SQL Server and PostgreSQL.
 
 ### Minor Changes
 
-- 65dd999: A GL account can name the Business Central bank account it sits behind (`GLAccount.ExternalBankAccountNumber`). A batch then sends that account's lines to Business Central as Bank Account lines, so they post through the bank ledger, and a cash account with Direct Posting turned off no longer fails the batch. The GL account forms show the field; only Business Central asset accounts can carry it.
-- 6e277c1: Adds the PostgreSQL counterpart of the single-write `__mj_UpdatedAt` migration (V202611201235). It changes nothing on PostgreSQL, where the `__mj_UpdatedAt` trigger already stamps the row in place before the update, so a save is already one write.
+- e00f315: Fix SQL Server `Msg 10609` filtered-index creation failure in `V202612081400__v6.3.x__RecordAccess_Slice7_Accounting` (and its PostgreSQL twin) by filtering on the non-computed `*EntityID` columns instead of persisted computed `*RecordUUID` columns, and remove the duplicate `AccountingCompanyProfile.ParentAccountingCompanyID` hierarchy entry from `.entity-field-hierarchy-configurations.json` (superseded by `.record-access-hierarchy.json`).
+
+### Patch Changes
+
+- 478cfb5: `next` now builds against MJ 6.3: every `@memberjunction/*` range, the overrides and `mj-app.json`'s `mjVersionRange` start at `6.3.0-edge.1`, the newest 6.3 build, as every BizApps Open App now does. Release lines keep their own MJ caps.
 
 ## 0.28.1
 

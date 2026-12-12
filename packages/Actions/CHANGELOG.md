@@ -1,29 +1,18 @@
 # @mj-biz-apps/accounting-actions
 
-## 1.1.0
+## 7.0.0
 
-### Minor Changes
+### Major Changes
 
-- 62a5c44: Approving or rejecting a journal entry batch's approval task in the Tasks app now approves or cancels the batch (#468). Before, the task recorded the decision and the batch stayed Pending. New batches get a `Journal Entry Batch Approval` task type (metadata) whose complete and reject hooks run the new `Accounting.ApplyJournalEntryBatchTaskDecision` action. It applies the decision through the step the Accounting app's own decision now shares, with the same approver and separation-of-duties checks, under a per-batch lock so the two never act on one batch at once. A decision from someone who may not make it leaves the batch Pending and reopens the task with a comment. The approval task's description no longer sends approvers to the Accounting app. Batches built before this change keep the generic Approval Request type, and their decision is still made in the Accounting app.
-
-### Patch Changes
-
-- Updated dependencies [62a5c44]
-  - @mj-biz-apps/accounting-core-entities-server@1.1.0
-
-## 1.0.0
-
-### Minor Changes
-
-- 65dd999: A GL account can name the Business Central bank account it sits behind (`GLAccount.ExternalBankAccountNumber`). A batch then sends that account's lines to Business Central as Bank Account lines, so they post through the bank ledger, and a cash account with Direct Posting turned off no longer fails the batch. The GL account forms show the field; only Business Central asset accounts can carry it.
+- a9d3638: Release BizApps Accounting `v7.0.0` for MemberJunction `6.3` (`>=6.3.0-edge.4 <6.4.0`), `@mj-biz-apps/common-*` `7.x` (`>=7.0.0 <8.0.0`), and `@mj-biz-apps/tasks-*` `7.x` (`>=7.0.0 <8.0.0`). Ships consolidated MJ 6.3 edge migrations (`V202612170000`) and full v7.0.x metadata sync (`V202612170100`) on SQL Server and PostgreSQL.
 
 ### Patch Changes
 
-- 381efc4: Restrict the `Accounting.BuildJournalEntryBatches` (attended path) and `Accounting.RunERPSync` scheduled actions to the MJ system user (failing closed when the user cache does not hold the system user), and route the remaining batch/GL-account `ExtraFilter` UUID interpolations in `JournalEntryBatchEngine` and `JournalEntryBatchEntityServer` through `sqlGuidLiteral`.
-- Updated dependencies [65dd999]
-- Updated dependencies [381efc4]
-- Updated dependencies [337333e]
-  - @mj-biz-apps/accounting-core-entities-server@1.0.0
+- Updated dependencies [7fb6d30]
+- Updated dependencies [a9d3638]
+- Updated dependencies [ba85479]
+- Updated dependencies [d38da1b]
+  - @mj-biz-apps/accounting-core-entities-server@7.0.0
 
 ## 0.28.1
 

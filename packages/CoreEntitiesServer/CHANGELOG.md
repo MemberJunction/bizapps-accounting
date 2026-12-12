@@ -1,33 +1,28 @@
 # @mj-biz-apps/accounting-core-entities-server
 
-## 1.1.0
+## 7.0.0
+
+### Major Changes
+
+- a9d3638: Release BizApps Accounting `v7.0.0` for MemberJunction `6.3` (`>=6.3.0-edge.4 <6.4.0`), `@mj-biz-apps/common-*` `7.x` (`>=7.0.0 <8.0.0`), and `@mj-biz-apps/tasks-*` `7.x` (`>=7.0.0 <8.0.0`). Ships consolidated MJ 6.3 edge migrations (`V202612170000`) and full v7.0.x metadata sync (`V202612170100`) on SQL Server and PostgreSQL.
 
 ### Minor Changes
 
-- 62a5c44: Approving or rejecting a journal entry batch's approval task in the Tasks app now approves or cancels the batch (#468). Before, the task recorded the decision and the batch stayed Pending. New batches get a `Journal Entry Batch Approval` task type (metadata) whose complete and reject hooks run the new `Accounting.ApplyJournalEntryBatchTaskDecision` action. It applies the decision through the step the Accounting app's own decision now shares, with the same approver and separation-of-duties checks, under a per-batch lock so the two never act on one batch at once. A decision from someone who may not make it leaves the batch Pending and reopens the task with a comment. The approval task's description no longer sends approvers to the Accounting app. Batches built before this change keep the generic Approval Request type, and their decision is still made in the Accounting app.
+- ba85479: - **Approval task assignment authorization (`ManualJournalEntryApproval` & `TasksAppApprovalGate`)**: pass `this.provider` and a `BeforeSave` hook calling `AuthorizeApprovalAssignment()` when creating manual-JE and batch approval tasks so non-Owner Finance Controllers can submit approval requests under `bizapps-tasks@6.3`.
+  - **Batch-summary line deletion guard (`ManualJournalEntryApproval.AssertStandaloneLineChangeAllowed`)**: exempt `JournalEntryBatchSummary` entries so cancelling or rejecting a pending ERP batch on a company with `ManualJournalEntryApprovalThreshold` enabled cleanly deletes the summary JE's lines and releases member JEs back to `Pending`.
+  - **Overview volume chart badge (`AccountingOverviewComponent`)**: show the total charted journal entries count (`TotalChartEntries`) instead of `KPIs.PendingJournalEntries`.
+  - **Overview form panel card footer metrics (`JournalEntryBatchOverviewPanel` & `CompanyAccountingOverviewPanel`)**: add missing `.card-metric` flex-row spacing styles so card footer labels and values render cleanly aligned instead of colliding.
+- d38da1b: Onboard Accounting (13 scoped business entities) to the MJ Core Cross-Entity Record Access & Hierarchy RLS Framework (Slice 7A): declarative `MJ: Entity Access Policies`, dual-DB SQL Server & PostgreSQL projection triggers and atomic backfill-before-flip migrations, and `Native / Native` RLS filters leaving zero entities in `'LegacyRowFilter'`.
 
 ### Patch Changes
 
-- Updated dependencies [b24886c]
-  - @mj-biz-apps/accounting-entities@1.1.0
-  - @mj-biz-apps/accounting-engine-base@1.1.0
-
-## 1.0.0
-
-### Minor Changes
-
-- 65dd999: A GL account can name the Business Central bank account it sits behind (`GLAccount.ExternalBankAccountNumber`). A batch then sends that account's lines to Business Central as Bank Account lines, so they post through the bank ledger, and a cash account with Direct Posting turned off no longer fails the batch. The GL account forms show the field; only Business Central asset accounts can carry it.
-- 337333e: Wave 4 performance optimizations: O(1) Map-indexed lookups in AccountingEngineBase and bulk hydration for journal entry batch lock and post.
-
-### Patch Changes
-
-- 381efc4: Restrict the `Accounting.BuildJournalEntryBatches` (attended path) and `Accounting.RunERPSync` scheduled actions to the MJ system user (failing closed when the user cache does not hold the system user), and route the remaining batch/GL-account `ExtraFilter` UUID interpolations in `JournalEntryBatchEngine` and `JournalEntryBatchEntityServer` through `sqlGuidLiteral`.
-- Updated dependencies [3b8eab9]
-- Updated dependencies [65dd999]
-- Updated dependencies [6e277c1]
-- Updated dependencies [337333e]
-  - @mj-biz-apps/accounting-entities@1.0.0
-  - @mj-biz-apps/accounting-engine-base@1.0.0
+- 7fb6d30: Perf Wave 3: upgrade `AccountingEngineBase` with remaining bounded reference/config entities (`Accounting Engine Extensions`, `Finance Exception Types`, `Tax Authorities`, `Tax Jurisdictions`, `Tax Rates`, `Company Tax Nexus`), `CacheLocal: true`, O(1) indexed lookup helpers, multi-provider `ProviderToUse`, client-side user-change eviction, `InvalidateCache()`, and `IsConfiguredForUser()`; collapse unbatched `RunView` waterfalls and replace repeated taxonomy `RunView`s with `AccountingEngineBase` reads and single-request `RunViews` batches across Angular dashboards/panels and server entities.
+- Updated dependencies [7fb6d30]
+- Updated dependencies [e00f315]
+- Updated dependencies [478cfb5]
+- Updated dependencies [a9d3638]
+  - @mj-biz-apps/accounting-engine-base@7.0.0
+  - @mj-biz-apps/accounting-entities@7.0.0
 
 ## 0.28.1
 

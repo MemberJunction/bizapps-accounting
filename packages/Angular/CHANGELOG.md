@@ -1,51 +1,38 @@
 # @mj-biz-apps/accounting-ng
 
-## 1.1.0
+## 7.0.0
+
+### Major Changes
+
+- a9d3638: Release BizApps Accounting `v7.0.0` for MemberJunction `6.3` (`>=6.3.0-edge.4 <6.4.0`), `@mj-biz-apps/common-*` `7.x` (`>=7.0.0 <8.0.0`), and `@mj-biz-apps/tasks-*` `7.x` (`>=7.0.0 <8.0.0`). Ships consolidated MJ 6.3 edge migrations (`V202612170000`) and full v7.0.x metadata sync (`V202612170100`) on SQL Server and PostgreSQL.
 
 ### Minor Changes
 
-- d23daa7: Rebuild the Journal Entry Batch record form around the journal entry it posts.
-
-  - **Header.** Batch number, status and company, with posting date, the date it posted, amount, entry count, target system and ERP reference, and a line for the latest thing that happened to the batch. The header was registered on a slot the form never mounts, so it did not show; it does now.
-  - **Actions on the batch.** Dispatch, Retry, Approve, Reject, Archive and Cancel sit in the header, each shown to the users the Batches screen shows it to, through the same reason dialog and the same ERP check on a retry. The form reads the batch again after each one. "All Batches" opens the Batches screen.
-  - **Summary journal entry.** The summary entry's lines with a column per dimension, computed totals and a balance check. Picking a line narrows the source entries to the ones netted into it.
-  - **Source entries.** Paged and searchable, with each entry's source record. A row opens to its lines: account, dimensions, debit, credit and net. A source record with no name of its own is labelled by its parent's.
-  - **Timeline.** Each step the batch went through, from its own timestamp and user, with the record's remaining fields under it.
-  - **Tables.** Every column sorts, and each table exports all of its rows to CSV, not only the page shown; the source entries export by entry or by line.
-
-  The fixed "Passed / Online / Optimal" indicators are gone, along with the generated field sections and related-entries grid the form's own sections replace.
-
-  The source label is shared with the Batches screen's batch detail, so a source record with no name of its own reads by its parent's there too. `JournalEntryBatchOverviewPanel` and `JournalEntryBatchOverviewComponent` are no longer exported: the journal panel replaces them.
+- 66bc8cd: The Overview, Journal Entries and Batches dashboards carry common's company and period filter bar. The company picker is the app-wide company scope, so the rail chip and the bar always show the same selection, and the dashboards now re-read when the scope changes from either. The period (this, last or next quarter, this or last year, all time, a custom range) is shared by the three dashboards, saved per user, and counts quarters from the fiscal year start of the companies in view. Figures with a date are bounded by it: journal entries on `EffectiveDate`, batches on `PostingDate`. Work queues (Pending entries, awaiting approval, failed dispatches, oldest unposted) count every date, and their tooltips say so. The Overview adds a per-company What Needs Action section with clickable tiles for Pending approval, Approved not sent, Failed, and Unbatched past cutoff that filter the batch list or load unbatched entries through the company cutoff day. The Batches dashboard is now company-scoped throughout, and its dispatch breakdown includes Archived. The Overview reads its figures with filtered server reads instead of a capped sample, its chart follows the period, and a failed read shows the reason and dashes instead of placeholder numbers. Requires `@mj-biz-apps/common-ng` 5.55.0.
+- 1e753a0: Set `Accounting` application to `DefaultForNewUser: false` and `DefaultSequence: 540`, and declaratively disable the generated `__mj_BizAppsAccounting` schema application via `metadata/applications/.schema-app-disabled.json`.
+- 678a7ab: Register the compiled `AccountingPeriodHealthWidget` dashboard part in `metadata/applications/.bizapps-accounting-application.json` under `relatedEntities["MJ: Components"]` for central Part Gallery discovery and lazy loading.
+- 467eb59: Add compiled Angular `AccountingPeriodHealthWidgetComponent` (`@RegisterClass(BaseDashboardPart, 'AccountingPeriodHealthWidget')`) composing `<mj-card>`, `<mj-stat-tile>`, and `<mj-badge>` from `@memberjunction/ui-primitives-core/angular` for `home`, `dashboard`, and `desktop-widget` surfaces.
+- 00730da: Adopt `@memberjunction/ui-primitives-core/angular` (`<mj-surface>`, `<mj-card>`, `<mj-stat-tile>`, `<mj-metric>`, `<mj-badge>`, `<mj-row>`) across the Accounting category shells (`accounts-category`, `batches-category`, `reports-category`, `journal-entries-category`, `configuration-category`) and shell dashboard KPI/summary strips, and declare `@memberjunction/ui-primitives-core` and `@memberjunction/ng-dashboard-viewer` (`^6.3.0-edge.1`) in `packages/Angular/package.json`.
 
 ### Patch Changes
 
-- 84fdff4: Batches screen and Build Batch dialog: date range, filters, sorting, export and entry detail
+- 7fb6d30: Perf Wave 3: upgrade `AccountingEngineBase` with remaining bounded reference/config entities (`Accounting Engine Extensions`, `Finance Exception Types`, `Tax Authorities`, `Tax Jurisdictions`, `Tax Rates`, `Company Tax Nexus`), `CacheLocal: true`, O(1) indexed lookup helpers, multi-provider `ProviderToUse`, client-side user-change eviction, `InvalidateCache()`, and `IsConfiguredForUser()`; collapse unbatched `RunView` waterfalls and replace repeated taxonomy `RunView`s with `AccountingEngineBase` reads and single-request `RunViews` batches across Angular dashboards/panels and server entities.
+- ba85479: - **Approval task assignment authorization (`ManualJournalEntryApproval` & `TasksAppApprovalGate`)**: pass `this.provider` and a `BeforeSave` hook calling `AuthorizeApprovalAssignment()` when creating manual-JE and batch approval tasks so non-Owner Finance Controllers can submit approval requests under `bizapps-tasks@6.3`.
+  - **Batch-summary line deletion guard (`ManualJournalEntryApproval.AssertStandaloneLineChangeAllowed`)**: exempt `JournalEntryBatchSummary` entries so cancelling or rejecting a pending ERP batch on a company with `ManualJournalEntryApprovalThreshold` enabled cleanly deletes the summary JE's lines and releases member JEs back to `Pending`.
+  - **Overview volume chart badge (`AccountingOverviewComponent`)**: show the total charted journal entries count (`TotalChartEntries`) instead of `KPIs.PendingJournalEntries`.
+  - **Overview form panel card footer metrics (`JournalEntryBatchOverviewPanel` & `CompanyAccountingOverviewPanel`)**: add missing `.card-metric` flex-row spacing styles so card footer labels and values render cleanly aligned instead of colliding.
+- bbdb3df: Overview: count the volume chart's months in one read
 
-  The Journal Entry Batches list read the newest 500 batches and filtered them in the browser, so a site with more than 500 could not see the rest. It now reads a posting-date range (the last 90 days by default, both ends editable), and always lists Pending, Approved and Failed batches whatever their date. Added a company filter, sortable column headers and a CSV export of the batches listed. Dates read mm/dd/yyyy, ERPs read by name, and a failed read is reported instead of ignored.
+  The journal entry volume chart read one count per month, up to 24 reads, each scanning the journal entries. It now asks for every month's count in a single read with one aggregate per month, so the table is scanned once. A failed, refused or malformed month count shows an error instead of a quiet month.
 
-  The Build Batch dialog is wider, offers only the companies with pending entries, and lists entries only after a company is chosen. Each pending entry shows its source record as a link, and opens to its lines with account, dimension values, debit, credit and net. The list sorts by any column and exports to CSV, one row per entry or one row per line. "Preview summary entry" shows the summary journal entry the selected entries would post (account, dimension values, debit, credit, net and totals), netted by the function the build runs, with its own export. An optional "Effective date from" joins the existing cutoff (now "Effective date to"), each with a clear button. An "Entry types" dropdown of checkboxes replaces "Exclude subscription revenue recognition": it offers only the types with pending entries the batch could take, with revenue recognition and opening balances unticked to start, and reads "All types" with nothing to choose until a company is chosen. The source column shows the record's number alone, here and on the batch form. The warning that an unselected entry is older than a selected one was removed. Ticking an entry no longer redraws the list.
-
-  Wording on the screen, the dialog and the Reject, Archive, Cancel and retry dialogs was revised: sentence case, "entries", "ERP", and the retry dialog's back-out button reads "Don't retry".
-
-- Updated dependencies [b24886c]
-  - @mj-biz-apps/accounting-entities@1.1.0
-  - @mj-biz-apps/accounting-engine-base@1.1.0
-
-## 1.0.0
-
-### Minor Changes
-
-- 65dd999: A GL account can name the Business Central bank account it sits behind (`GLAccount.ExternalBankAccountNumber`). A batch then sends that account's lines to Business Central as Bank Account lines, so they post through the bank ledger, and a cash account with Direct Posting turned off no longer fails the batch. The GL account forms show the field; only Business Central asset accounts can carry it.
-- 2842288: Adopt the declarative `[mjRecordLink]` directive across custom accounting form panels.
-
-### Patch Changes
-
-- Updated dependencies [3b8eab9]
-- Updated dependencies [65dd999]
-- Updated dependencies [6e277c1]
-- Updated dependencies [337333e]
-  - @mj-biz-apps/accounting-entities@1.0.0
-  - @mj-biz-apps/accounting-engine-base@1.0.0
+- 315a6c7: Remove committed S6.1 standalone-harness PNG assets from `.mj/specs/s61-accounting-overview-panels` and record live MJ Explorer verification pending status.
+- b36b7a7: Migrate the 6 accounting header and overview form panels (`CompanyAccountingHeaderPanel`, `CompanyAccountingOverviewPanel`, `JournalEntryBatchHeaderPanel`, `JournalEntryBatchOverviewPanel`, `JournalEntryHeaderPanel`, `JournalEntryOverviewPanel`) to `@memberjunction/ui-primitives-core/angular`, add a loading-safe Journal Entry balance badge helper (`deriveJournalBalanceState`), and harden `RunView` scope guards and error logging.
+- Updated dependencies [7fb6d30]
+- Updated dependencies [e00f315]
+- Updated dependencies [478cfb5]
+- Updated dependencies [a9d3638]
+  - @mj-biz-apps/accounting-engine-base@7.0.0
+  - @mj-biz-apps/accounting-entities@7.0.0
 
 ## 0.28.1
 

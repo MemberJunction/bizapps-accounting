@@ -57,6 +57,12 @@ import { LoadPeriodsResource } from './lib/custom/resources/periods-resource.com
 import { LoadApprovalsResource, ApprovalsResourceComponent } from './lib/custom/resources/approvals-resource.component';
 import { LoadDimensionsResource, DimensionsResourceComponent } from './lib/custom/resources/dimensions-resource.component';
 
+// Pluggable compiled-Angular dashboard widgets (P13 BaseDashboardPart)
+import {
+    AccountingPeriodHealthWidgetComponent,
+    LoadAccountingPeriodHealthWidget,
+} from './lib/widgets/accounting-period-health-widget.component';
+
 // Import class registrations manifest
 import { CLASS_REGISTRATIONS } from './lib/generated/class-registrations-manifest';
 
@@ -170,6 +176,24 @@ export { PeriodsResourceComponent, LoadPeriodsResource } from './lib/custom/reso
 export { ApprovalsResourceComponent, LoadApprovalsResource } from './lib/custom/resources/approvals-resource.component';
 export { DimensionsResourceComponent, LoadDimensionsResource } from './lib/custom/resources/dimensions-resource.component';
 
+// Pluggable compiled-Angular dashboard widgets (P13 BaseDashboardPart)
+export {
+    ACCOUNTING_PERIOD_HEALTH_WIDGET_CLASS,
+    AccountingPeriodHealthWidgetComponent,
+    LoadAccountingPeriodHealthWidget,
+    NormalizeCalendarDay,
+    SummarizeFiscalPeriodHealth,
+    type BatchStatus,
+    type CompanyPeriodHealthItem,
+    type FiscalPeriodHealthSummary,
+    type JournalEntryStatus,
+    type PeriodHealthBatchRow,
+    type PeriodHealthCompanyProfileRow,
+    type PeriodHealthJournalEntryRow,
+    type PeriodHealthState,
+    type PeriodHealthTone,
+} from './lib/widgets/accounting-period-health-widget.component';
+
 /**
  * Bootstrap function called during MJExplorer initialization.
  * Static imports above handle most registration; the explicit Load* calls below
@@ -215,4 +239,8 @@ export function LoadBizAppsAccountingClient(): void {
     LoadReportsCategory();
     LoadReportsCategoryResource();
     void AccountingShellModule;
+
+    // Compiled-Angular dashboard widgets (P13)
+    LoadAccountingPeriodHealthWidget();
+    void AccountingPeriodHealthWidgetComponent;
 }

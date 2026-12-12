@@ -5,6 +5,8 @@
   },
   "directoryOrder": [
     "entities",
+    "entity-access-policies",
+    "row-level-security-filters",
     "entity-fields",
     "currencies",
     "journal-entry-types",
@@ -26,7 +28,8 @@
     "authorizations",
     "roles",
     "entity-permissions",
-    "authorization-roles"
+    "authorization-roles",
+    "chief-of-staff-skills"
   ],
   "sqlLogging": {
     "enabled": true,

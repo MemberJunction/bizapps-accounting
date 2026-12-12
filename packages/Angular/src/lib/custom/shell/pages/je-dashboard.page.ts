@@ -2,7 +2,6 @@ import { Component, ChangeDetectionStrategy, inject, OnInit, OnDestroy } from '@
 import { PageRefreshService } from '../../../transfer-pending/shell-refresh/page-refresh.service';
 import { RunView, RunViewParams } from '@memberjunction/core';
 import { mjBizAppsAccountingJournalEntryEntityType } from '@mj-biz-apps/accounting-entities';
-import { CompanyScopeService } from '../../shared/company-scope.service';
 import {
   AccountingDashboardBase,
   DashboardList,
@@ -48,9 +47,16 @@ const JE_LIST_FIELDS: (keyof JournalEntryListRow)[] = [
   'Company',
 ];
 
-/** Every count the page reads, carried together so the cards can source their headers from them. */
+/**
+ * Every count the page reads, carried together so the cards can source their headers from them.
+ *
+ * `inPeriod`, `pendingInPeriod`, `batched` and `glPosted` are bounded by the filter bar's period on
+ * `EffectiveDate`. `pending` and `awaiting` are work queues and count every date: an entry left
+ * Pending since last year is still waiting.
+ */
 interface JeCounts {
-  thisMonth: number;
+  inPeriod: number;
+  pendingInPeriod: number;
   pending: number;
   batched: number;
   glPosted: number;
@@ -82,7 +88,6 @@ export class JeDashboardPageComponent extends AccountingDashboardBase implements
   /** The shell header's Refresh reaches this page only while it is the mounted one. */
   private pageRefresh = inject(PageRefreshService);
   private refreshSub: { unsubscribe: () => void } | null = null;
-  public Scope = inject(CompanyScopeService);
   public Title = 'Journal Entries';
   public Subtitle = 'What needs attention in the ledger';
 
@@ -102,6 +107,7 @@ export class JeDashboardPageComponent extends AccountingDashboardBase implements
 
   ngOnInit(): void {
     this.refreshSub = this.pageRefresh.OnRefresh(() => this.Refresh());
+    this.reloadOnFilterChange(() => this.Refresh());
     void this.load();
   }
 
@@ -114,74 +120,126 @@ export class JeDashboardPageComponent extends AccountingDashboardBase implements
   }
 
   private async load(): Promise<void> {
+    const isCurrent = this.beginLoad();
     this.IsLoading = true;
     this.LoadError = null;
     this.cdr.markForCheck();
     try {
-      // Counts and list rows are independent reads — run them together rather than stacking waits.
-      // The cards are built AFTER both settle because a card's header count comes from the COUNT,
-      // not from however many rows we chose to show (see DashboardList.Count).
-      const [counts, rows] = await Promise.all([this.loadCounts(), this.loadListRows()]);
+      // Every count and every list card in ONE batched RunViews round-trip (6 counts + 3 lists).
+      const { counts, rows } = await this.loadDashboardBatch();
+      if (!isCurrent()) return;
       this.Stats = this.buildStats(counts);
       this.Breakdowns = this.buildBreakdowns(counts);
       this.Lists = this.buildLists(rows, counts);
     } catch (e) {
+      if (!isCurrent()) return;
       this.LoadError = e instanceof Error ? e.message : String(e);
       this.Stats = [];
       this.Breakdowns = [];
       this.Lists = [];
     } finally {
-      this.IsLoading = false;
-      this.cdr.markForCheck();
+      if (isCurrent()) {
+        this.IsLoading = false;
+        this.cdr.markForCheck();
+      }
     }
   }
 
   /**
-   * Every count this page shows, in one place. All are `MaxRows: 1` + `TotalRowCount` — SQL counts,
-   * one row transfers — which is the only kind of number §0 allows on demand.
-   *
-   * **No "out of balance" count.** It looks like the most useful card on the page and it is not
-   * buildable: the balanced-JE invariant is enforced by a DEFERRABLE constraint trigger, so an
-   * unbalanced entry cannot be committed in the first place. Counting them would need a
-   * `SUM(Debit)<>SUM(Credit)` GROUP BY over every line in the ledger — the exact heavy aggregate §0
-   * forbids — to always return 0. A card that costs a ledger scan to prove a DB constraint works is
-   * not worth its price.
+   * Every count + list card this page shows, in ONE batched `RunViews` call.
+   * All counts are `MaxRows: 1` + `TotalRowCount` — SQL counts, one row transfers — and all
+   * list cards are `MaxRows: 5` top-Ns over an indexed sort column (§0-legal).
    */
-  private async loadCounts(): Promise<JeCounts> {
-    const monthStart = this.monthStartBusiness();
+  private async loadDashboardBatch(): Promise<{ counts: JeCounts; rows: JeListRows }> {
+    const period = this.periodFilter('EffectiveDate');
     const scoped = (own: string | null): string => this.Scope.ComposeFilter(own);
+    const inPeriod = (own: string | null): string => scoped(this.allOf(own, period));
+    const list = (own: string | null, orderBy: string): RunViewParams => ({
+      EntityName: JE_ENTITY,
+      ExtraFilter: scoped(own),
+      Fields: JE_LIST_FIELDS,
+      OrderBy: orderBy,
+      MaxRows: DASHBOARD_LIST_ROWS,
+      ResultType: 'simple',
+    });
 
+    const rv = RunView.FromMetadataProvider(this.ProviderToUse);
     // NO scheduled-entries count: the ScheduledJournalEntry system was retired (D15) — its count
     // here made the WHOLE dashboard load reject with "entity not found" (red LoadError card).
-    const [thisMonth, pending, batched, glPosted, awaiting] = await Promise.all([
-      this.count({ EntityName: JE_ENTITY, ExtraFilter: scoped(`EffectiveDate >= '${monthStart}'`) }),
-      this.count({ EntityName: JE_ENTITY, ExtraFilter: scoped(`Status='Pending'`) }),
-      this.count({ EntityName: JE_ENTITY, ExtraFilter: scoped(`Status='Batched'`) }),
-      this.count({ EntityName: JE_ENTITY, ExtraFilter: scoped(`Status='GLPosted'`) }),
-      // C.8: a Pending MANUAL entry is sitting behind the CFO gate — it will not be batched.
-      this.count({ EntityName: JE_ENTITY, ExtraFilter: scoped(`Status='Pending' AND EntryType='Manual'`) }),
-    ]);
+    const [
+      entriesRes,
+      pendingInPeriodRes,
+      pendingRes,
+      batchedRes,
+      glPostedRes,
+      awaitingRes,
+      recent,
+      awaiting,
+      oldest,
+    ] = await rv.RunViews(
+      [
+        this.countParams({ EntityName: JE_ENTITY, ExtraFilter: inPeriod(null) }),
+        this.countParams({ EntityName: JE_ENTITY, ExtraFilter: inPeriod(`Status='Pending'`) }),
+        this.countParams({ EntityName: JE_ENTITY, ExtraFilter: scoped(`Status='Pending'`) }),
+        this.countParams({ EntityName: JE_ENTITY, ExtraFilter: inPeriod(`Status='Batched'`) }),
+        this.countParams({ EntityName: JE_ENTITY, ExtraFilter: inPeriod(`Status='GLPosted'`) }),
+        // C.8: a Pending MANUAL entry is sitting behind the CFO gate — it will not be batched.
+        this.countParams({ EntityName: JE_ENTITY, ExtraFilter: scoped(`Status='Pending' AND EntryType='Manual'`) }),
+        // The period bounds the recent card; the two queues below count every date.
+        list(period, 'EffectiveDate DESC'),
+        // C.8 again — the same population the "Awaiting CFO approval" stat counts, now named.
+        list(`EntryType='Manual' AND Status='Pending'`, 'EffectiveDate DESC'),
+        // ASC, not DESC: the point of this card is the entry that has been sitting UNPOSTED longest.
+        list(`Status='Pending'`, 'EffectiveDate ASC'),
+      ],
+      this.ProviderToUse.CurrentUser,
+    );
 
-    return { thisMonth, pending, batched, glPosted, awaiting };
+    const readCount = (res: { Success: boolean; ErrorMessage?: string; TotalRowCount?: number } | undefined): number => {
+      if (!res?.Success) throw new Error(res?.ErrorMessage ?? 'Could not load the dashboard totals. Refresh the page to try again.');
+      return res.TotalRowCount ?? 0;
+    };
+
+    const counts: JeCounts = {
+      inPeriod: readCount(entriesRes),
+      pendingInPeriod: readCount(pendingInPeriodRes),
+      pending: readCount(pendingRes),
+      batched: readCount(batchedRes),
+      glPosted: readCount(glPostedRes),
+      awaiting: readCount(awaitingRes),
+    };
+
+    // RunView reports failure in the result, it does not throw — so check, don't assume.
+    if (!recent?.Success) throw new Error(recent?.ErrorMessage ?? 'Could not load recent journal entries. Refresh the page to try again.');
+    if (!awaiting?.Success) throw new Error(awaiting?.ErrorMessage ?? 'Could not load entries awaiting approval. Refresh the page to try again.');
+    if (!oldest?.Success) throw new Error(oldest?.ErrorMessage ?? 'Could not load the oldest unposted entries. Refresh the page to try again.');
+
+    const rows: JeListRows = {
+      recent: (recent.Results ?? []) as JournalEntryListRow[],
+      awaiting: (awaiting.Results ?? []) as JournalEntryListRow[],
+      oldest: (oldest.Results ?? []) as JournalEntryListRow[],
+    };
+    return { counts, rows };
   }
 
   /**
-   * The status breakdown + the two time-shaped counts. Pending / Batched / GLPosted are the WHOLE
-   * `JournalEntry.Status` value list, so the three together account for every entry in scope.
+   * The period's entries, two of their statuses, and the two work queues. The queues (Pending,
+   * Awaiting CFO approval) are not bounded by the period, and their tooltips say so.
    */
   private buildStats(c: JeCounts): DashboardStat[] {
+    const effective = `with an effective date in ${this.periodPhrase} (${this.windowText})`;
     return [
-      { Id: 'month', Label: 'Entries this month', Value: c.thisMonth, Icon: 'fa-solid fa-book-open', GoTo: 'all-entries',
-        Tooltip: 'Journal entries with an effective date in the current calendar month, in the business time zone.' },
+      { Id: 'period', Label: 'Entries', Value: c.inPeriod, Icon: 'fa-solid fa-book-open', GoTo: 'all-entries',
+        Tooltip: `Journal entries ${effective}.` },
       { Id: 'pending', Label: 'Pending', Value: c.pending, Icon: 'fa-solid fa-layer-group', GoTo: 'all-entries',
-        Tooltip: 'Not yet batched — the candidate pool a JE batch build would sweep.' },
+        Tooltip: 'Not yet batched — the candidate pool a JE batch build would sweep. Every date, not only the selected period: an entry still waiting is counted however old it is.' },
       { Id: 'batched', Label: 'Batched', Value: c.batched, Icon: 'fa-solid fa-box-archive', GoTo: 'all-batches',
-        Tooltip: 'Locked into a journal entry batch and on their way to the ERP. Immutable from here (BA trigger).' },
+        Tooltip: `Entries ${effective}, locked into a journal entry batch and on their way to the ERP. Immutable from here (BA trigger).` },
       { Id: 'glposted', Label: 'GL posted', Value: c.glPosted, Icon: 'fa-solid fa-circle-check', GoTo: 'all-entries',
-        Tooltip: 'Confirmed landed in the ERP general ledger — the end of the line for an entry.' },
+        Tooltip: `Entries ${effective}, confirmed landed in the ERP general ledger — the end of the line for an entry.` },
       { Id: 'awaiting', Label: 'Awaiting CFO approval', Value: c.awaiting, Icon: 'fa-solid fa-user-check',
         GoTo: 'approvals', Warn: c.awaiting > 0,
-        Tooltip: 'Pending MANUAL entries. They are excluded from batching until approved (C.8) — this is why an entry can look "stuck".' },
+        Tooltip: 'Pending MANUAL entries. They are excluded from batching until approved (C.8) — this is why an entry can look "stuck". Every date, not only the selected period.' },
     ];
   }
 
@@ -189,8 +247,9 @@ export class JeDashboardPageComponent extends AccountingDashboardBase implements
    * The pipeline shape, at zero read cost — every segment is a count `loadCounts` already ran.
    *
    * Pending / Batched / GLPosted is the WHOLE `JournalEntry.Status` value list, which is what makes
-   * this bar honest: the three segments account for every entry in scope, so the proportions are
-   * real shares of a real total rather than three unrelated numbers sharing an axis. If a migration
+   * this bar honest: the three segments account for every entry in scope and period, so the
+   * proportions are real shares of a real total rather than three unrelated numbers sharing an axis.
+   * All three are bounded by the period, including Pending, unlike the Pending stat card. If a migration
    * widens the Status CHECK constraint, a fourth segment belongs here — the value list is the
    * contract this card depends on.
    *
@@ -202,10 +261,10 @@ export class JeDashboardPageComponent extends AccountingDashboardBase implements
         Id: 'pipeline',
         Title: 'Ledger pipeline',
         Icon: 'fa-solid fa-diagram-project',
-        Caption: 'Every entry in scope, by status',
-        EmptyMessage: 'No journal entries in this company scope yet.',
+        Caption: `Entries effective in ${this.periodPhrase}, by status`,
+        EmptyMessage: `No journal entries in this company scope for ${this.periodPhrase}.`,
         Segments: [
-          { Id: 'pending', Label: 'Pending', Value: c.pending, Tone: 'brand',
+          { Id: 'pending', Label: 'Pending', Value: c.pendingInPeriod, Tone: 'brand',
             Tooltip: 'Not yet batched — the candidate pool a JE batch build would sweep.' },
           { Id: 'batched', Label: 'Batched', Value: c.batched, Tone: 'info',
             Tooltip: 'Locked into a journal entry batch and on their way to the ERP. Immutable from here (BA trigger).' },
@@ -216,40 +275,6 @@ export class JeDashboardPageComponent extends AccountingDashboardBase implements
     ];
   }
 
-  /**
-   * Every list card's rows, in ONE batched round-trip. Three `MaxRows: 5` top-Ns over an indexed
-   * sort column — never a read per card, let alone per row.
-   */
-  private async loadListRows(): Promise<JeListRows> {
-    const rv = RunView.FromMetadataProvider(this.ProviderToUse);
-    const list = (own: string | null, orderBy: string): RunViewParams => ({
-      EntityName: JE_ENTITY,
-      ExtraFilter: this.Scope.ComposeFilter(own),
-      Fields: JE_LIST_FIELDS,
-      OrderBy: orderBy,
-      MaxRows: DASHBOARD_LIST_ROWS,
-      ResultType: 'simple',
-    });
-
-    const [recent, awaiting, oldest] = await rv.RunViews<JournalEntryListRow>(
-      [
-        list(null, 'EffectiveDate DESC'),
-        // C.8 again — the same population the "Awaiting CFO approval" stat counts, now named.
-        list(`EntryType='Manual' AND Status='Pending'`, 'EffectiveDate DESC'),
-        // ASC, not DESC: the point of this card is the entry that has been sitting UNPOSTED longest.
-        list(`Status='Pending'`, 'EffectiveDate ASC'),
-      ],
-      this.ProviderToUse.CurrentUser,
-    );
-
-    // RunView reports failure in the result, it does not throw — so check, don't assume.
-    if (!recent.Success) throw new Error(recent.ErrorMessage ?? 'Could not load recent journal entries. Refresh the page to try again.');
-    if (!awaiting.Success) throw new Error(awaiting.ErrorMessage ?? 'Could not load entries awaiting approval. Refresh the page to try again.');
-    if (!oldest.Success) throw new Error(oldest.ErrorMessage ?? 'Could not load the oldest unposted entries. Refresh the page to try again.');
-
-    return { recent: recent.Results ?? [], awaiting: awaiting.Results ?? [], oldest: oldest.Results ?? [] };
-  }
-
   /** @param c supplies each card's header count — the TRUE total, not the five rows we fetched. */
   private buildLists(rows: JeListRows, c: JeCounts): DashboardList[] {
     return [
@@ -257,9 +282,9 @@ export class JeDashboardPageComponent extends AccountingDashboardBase implements
         Id: 'recent',
         Title: 'Recent journal entries',
         Icon: 'fa-solid fa-clock-rotate-left',
-        // The "recent" card is a top-5 of everything, so its own row count IS its honest header.
-        Count: rows.recent.length,
-        EmptyMessage: 'No journal entries in this company scope yet.',
+        // The latest five of the period's entries; the header is the period's count.
+        Count: c.inPeriod,
+        EmptyMessage: `No journal entries in this company scope for ${this.periodPhrase}.`,
         Items: rows.recent.map((r) => this.toItem(r, false)),
       },
       {

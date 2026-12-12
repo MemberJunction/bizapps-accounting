@@ -4,7 +4,7 @@ import { Metadata } from '@memberjunction/core';
 import { BaseFormPanel } from '@memberjunction/ng-base-forms';
 import { NavigationService } from '@memberjunction/ng-shared';
 import type { MJAlertVariant } from '@memberjunction/ng-ui-components';
-export type PrimitiveTone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
+import type { PrimitiveTone } from '@memberjunction/ui-primitives-core';
 import type { mjBizAppsAccountingJournalEntryBatchEntity } from '@mj-biz-apps/accounting-entities';
 import { formatJournalDate } from './journal-entry-panel.helpers';
 import type { BatchFormActionOutcome } from './journal-entry-batch-actions.component';
@@ -58,11 +58,11 @@ interface BatchHeaderAlert {
     styleUrls: ['./journal-entry-batch-form.css'],
     template: `
         @if (Record.IsSaved) {
-            <div class="mja-bf-surface">
-                <section class="mja-bf-head" aria-label="Journal entry batch summary">
+            <mj-surface Level="bare" [Frameless]="true" Padding="none">
+                <mj-card class="mja-bf-head" Level="elevated" Elevation="none" Padding="none" Gap="none" AriaLabel="Journal entry batch summary">
                     <div class="mja-bf-head__top">
                         <h2 class="mja-bf-head__number">{{ Record.JournalEntryBatchNumber }}</h2>
-                        <span [class]="'mja-bf-badge mja-bf-badge--' + StatusTone">{{ Record.Status }}</span>
+                        <mj-badge [Tone]="StatusTone" Variant="subtle" Size="sm" Pill>{{ Record.Status }}</mj-badge>
                         <span class="mja-bf-head__company">{{ Record.Company }}</span>
                         <span class="mja-bf-head__spacer"></span>
                         @if (!EditMode) {
@@ -84,12 +84,12 @@ interface BatchHeaderAlert {
                     }
 
                     <div class="mja-bf-facts">
-                        <div class="mja-bf-metric"><span class="mja-bf-metric__label">Posting date</span><span class="mja-bf-metric__value">{{ PostingDateLabel }}</span></div>
-                        <div class="mja-bf-metric"><span class="mja-bf-metric__label">Posted on</span><span class="mja-bf-metric__value">{{ PostedOnLabel }}</span></div>
-                        <div class="mja-bf-metric"><span class="mja-bf-metric__label">Amount</span><span class="mja-bf-metric__value">{{ AmountLabel }}</span></div>
-                        <div class="mja-bf-metric"><span class="mja-bf-metric__label">Entries</span><span class="mja-bf-metric__value">{{ EntriesLabel }}</span></div>
-                        <div class="mja-bf-metric"><span class="mja-bf-metric__label">Target system</span><span class="mja-bf-metric__value">{{ TargetLabel }}</span></div>
-                        <div class="mja-bf-metric"><span class="mja-bf-metric__label">ERP reference</span><span class="mja-bf-metric__value">{{ Record.ExternalJournalEntryBatchRef || '—' }}</span></div>
+                        <mj-metric Label="Posting date" [Value]="PostingDateLabel" Tone="neutral" Size="xs" Density="xs" />
+                        <mj-metric Label="Posted on" [Value]="PostedOnLabel" Tone="neutral" Size="xs" Density="xs" />
+                        <mj-metric Label="Amount" [Value]="AmountLabel" Tone="neutral" Size="xs" Density="xs" />
+                        <mj-metric Label="Entries" [Value]="EntriesLabel" Tone="neutral" Size="xs" Density="xs" />
+                        <mj-metric Label="Target system" [Value]="TargetLabel" Tone="neutral" Size="xs" Density="xs" />
+                        <mj-metric Label="ERP reference" [Value]="Record.ExternalJournalEntryBatchRef || '—'" Tone="neutral" Size="xs" Density="xs" />
                     </div>
 
                     @if (StatusNote; as note) {
@@ -97,8 +97,8 @@ interface BatchHeaderAlert {
                             <strong>{{ note.Label }}</strong>{{ StatusNoteTail(note) }}
                         </p>
                     }
-                </section>
-            </div>
+                </mj-card>
+            </mj-surface>
         }
     `,
 })

@@ -19,8 +19,27 @@ import {
   MJEmptyStateComponent,
   MjSlidePanelComponent,
   MJAlertComponent, MJDropdownComponent, MJDialogComponent, MJDialogActionsComponent } from '@memberjunction/ng-ui-components';
+import {
+  MJBadgeComponent,
+  MJCardBodyDirective,
+  MJCardComponent,
+  MJCardFooterDirective,
+  MJCardHeaderDirective,
+  MJIconComponent,
+  MJMetricComponent,
+  MJRowComponent,
+  MJRowContentDirective,
+  MJRowLeadingDirective,
+  MJRowTrailingDirective,
+  MJStatTileComponent,
+  MJSurfaceBodyDirective,
+  MJSurfaceComponent,
+  MJSurfaceFooterDirective,
+  MJSurfaceHeaderDirective,
+} from '@memberjunction/ui-primitives-core/angular';
 
 import { CompanyScopeChipComponent } from '../shared/company-scope-chip.component';
+import { AccountingDashboardFiltersComponent } from '../shared/dashboard-filters.component';
 import { PageRefreshService } from '../../transfer-pending/shell-refresh/page-refresh.service';
 import { GlResolutionPreviewComponent } from '../shared/gl-resolution-preview.component';
 import { WorkspaceTabStripComponent } from '../../transfer-pending/workspace-tabs/workspace-tab-strip.component';
@@ -139,9 +158,26 @@ import { DimensionsResourceComponent } from '../resources/dimensions-resource.co
     MJAlertComponent,
     MJDialogComponent,
     MJDialogActionsComponent,
+    MJBadgeComponent,
+    MJCardBodyDirective,
+    MJCardComponent,
+    MJCardFooterDirective,
+    MJCardHeaderDirective,
+    MJIconComponent,
+    MJMetricComponent,
+    MJRowComponent,
+    MJRowContentDirective,
+    MJRowLeadingDirective,
+    MJRowTrailingDirective,
+    MJStatTileComponent,
+    MJSurfaceBodyDirective,
+    MJSurfaceComponent,
+    MJSurfaceFooterDirective,
+    MJSurfaceHeaderDirective,
     BatchActionDialogComponent, // the shared Reject / Archive / Cancel dialog (#405)
     RetryConfirmDialogComponent, // the shared retry confirmation for a Failed batch (#466)
     CompanyScopeChipComponent,
+    AccountingDashboardFiltersComponent, // standalone — common's filter bar bound to the scope + period services
     GlResolutionPreviewComponent,
     WorkspaceTabStripComponent,
     WorkspaceCardComponent,

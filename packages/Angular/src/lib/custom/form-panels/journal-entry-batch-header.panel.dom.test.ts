@@ -72,7 +72,7 @@ describe('JournalEntryBatchHeaderPanel (DOM + ClassFactory + ui-primitives-core)
     }
 
     const metric = (el: HTMLElement, label: string): string | undefined =>
-        Array.from(el.querySelectorAll('.mja-bf-metric')).find((m) => m.textContent?.includes(label))?.textContent?.replace(label, '').trim();
+        Array.from(el.querySelectorAll('mj-metric')).find((m) => m.textContent?.includes(label))?.textContent?.replace(label, '').trim();
 
     it('registers in a slot the form has, as a bare strip above every group', () => {
         const reg = MJGlobal.Instance.ClassFactory.GetRegistration(BaseFormPanel, 'form-panel:JournalEntryBatches:header');
@@ -103,9 +103,9 @@ describe('JournalEntryBatchHeaderPanel (DOM + ClassFactory + ui-primitives-core)
             SentAt: new Date('2026-03-03T15:05:00Z'), SendAttemptCount: 1,
             PostedAt: new Date('2026-03-03T15:05:30Z'), ExternalJournalEntryBatchRef: 'GJ-0042',
         }));
-        expect(el.querySelector('.mja-bf-surface .mja-bf-head')).not.toBeNull();
+        expect(el.querySelector('mj-surface mj-card.mja-bf-head')).not.toBeNull();
         expect(el.querySelector('.mja-bf-head__number')?.textContent).toBe('BATCH-000014');
-        expect(el.querySelector('.mja-bf-badge')?.textContent?.trim()).toBe('Posted');
+        expect(el.querySelector('mj-badge')?.textContent?.trim()).toBe('Posted');
         expect(metric(el, 'Posting date')).toBe('03/02/2026');
         expect(metric(el, 'Posted on')).toContain('03/03/2026');
         expect(metric(el, 'Amount')).toBe('$48,250.00');
