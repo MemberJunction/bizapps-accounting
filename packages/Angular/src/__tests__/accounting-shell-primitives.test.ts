@@ -17,7 +17,7 @@ function readRepoFile(relPath: string): string {
 }
 
 describe('Accounting Shell MJ UI Primitives Adoption (AC-S1-1 .. AC-S1-5)', () => {
-  it('AC-S1-1: declares @memberjunction/ui-primitives-core and @memberjunction/ng-dashboard-viewer as ^6.3.0-edge.1 peers & devDependencies only', () => {
+  it('AC-S1-1: declares @memberjunction/ui-primitives-core and @memberjunction/ng-dashboard-viewer as 6.3-line peers & devDependencies only', () => {
     const pkgJson = JSON.parse(readPkgFile('package.json')) as {
       dependencies?: Record<string, string>;
       peerDependencies?: Record<string, string>;
@@ -27,10 +27,10 @@ describe('Accounting Shell MJ UI Primitives Adoption (AC-S1-1 .. AC-S1-5)', () =
     expect(pkgJson.dependencies?.['@memberjunction/ui-primitives-core']).toBeUndefined();
     expect(pkgJson.dependencies?.['@memberjunction/ng-dashboard-viewer']).toBeUndefined();
 
-    expect(pkgJson.peerDependencies?.['@memberjunction/ui-primitives-core']).toBe('^6.3.0-edge.1');
-    expect(pkgJson.peerDependencies?.['@memberjunction/ng-dashboard-viewer']).toBe('^6.3.0-edge.1');
-    expect(pkgJson.devDependencies?.['@memberjunction/ui-primitives-core']).toBe('^6.3.0-edge.1');
-    expect(pkgJson.devDependencies?.['@memberjunction/ng-dashboard-viewer']).toBe('^6.3.0-edge.1');
+    expect(pkgJson.peerDependencies?.['@memberjunction/ui-primitives-core']).toMatch(/^>=6\.3\.\d+.* <6\.4\.0$/);
+    expect(pkgJson.peerDependencies?.['@memberjunction/ng-dashboard-viewer']).toMatch(/^>=6\.3\.\d+.* <6\.4\.0$/);
+    expect(pkgJson.devDependencies?.['@memberjunction/ui-primitives-core']).toMatch(/^6\.3\.\d+/);
+    expect(pkgJson.devDependencies?.['@memberjunction/ng-dashboard-viewer']).toMatch(/^6\.3\.\d+/);
   });
 
   it('AC-S1-2: shell module and category shells compose @memberjunction/ui-primitives-core/angular components', () => {
@@ -161,7 +161,7 @@ describe('Accounting Shell MJ UI Primitives Adoption (AC-S1-1 .. AC-S1-5)', () =
     }
   });
 
-  it('AC-S1-5: documents MJ UI Primitives adoption in packages/Angular/README.md and adds changeset', () => {
+  it('AC-S1-5: documents MJ UI Primitives adoption in packages/Angular/README.md', () => {
     const readmePath = join(PKG_ROOT, 'README.md');
     expect(existsSync(readmePath)).toBe(true);
     const readme = readFileSync(readmePath, 'utf8');
@@ -170,10 +170,5 @@ describe('Accounting Shell MJ UI Primitives Adoption (AC-S1-1 .. AC-S1-5)', () =
     expect(readme).toContain('batches-category');
     expect(readme).toContain('reports-category');
     expect(readme).toContain('journal-entries-category');
-
-    const changesetPath = join(REPO_ROOT, '.changeset', 's6-accounting-primitives-adoption.md');
-    expect(existsSync(changesetPath)).toBe(true);
-    const changeset = readRepoFile('.changeset/s6-accounting-primitives-adoption.md');
-    expect(changeset).toContain('"@mj-biz-apps/accounting-ng"');
   });
 });

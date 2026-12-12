@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { CompositeKey, IMetadataProvider, RunView } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
+import type { JsonObject } from '@memberjunction/interactive-component-types';
 import {
   BaseDashboardPart,
   BuildWidgetDiscoveryFromCompiledClass,
@@ -531,7 +532,7 @@ export class AccountingPeriodHealthWidgetComponent
   @Input() public UserStateScope: string | null = null;
   @Input() public CompanyId: string | null = null;
   @Input() public MaxCompanies: number = DEFAULT_MAX_COMPANIES;
-  @Output() public UserSettingsChanged = new EventEmitter<WidgetJsonObject>();
+  @Output() public UserSettingsChanged: EventEmitter<JsonObject> = new EventEmitter<JsonObject>();
 
   // ── WidgetHostProps contract implementation ──
   public readonly componentRole = 'widget' as const;
