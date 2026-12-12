@@ -1,5 +1,28 @@
 # @mj-biz-apps/accounting-server
 
+## 7.0.0
+
+### Major Changes
+
+- a9d3638: Release BizApps Accounting `v7.0.0` for MemberJunction `6.3` (`>=6.3.0-edge.4 <6.4.0`), `@mj-biz-apps/common-*` `7.x` (`>=7.0.0 <8.0.0`), and `@mj-biz-apps/tasks-*` `7.x` (`>=7.0.0 <8.0.0`). Ships consolidated MJ 6.3 edge migrations (`V202612170000`) and full v7.0.x metadata sync (`V202612170100`) on SQL Server and PostgreSQL.
+
+### Minor Changes
+
+- 8e8743c: Add the `Accounting & Subledger` Chief of Staff skill under `metadata/chief-of-staff-skills/`, granted to `@lookup:MJ: AI Agents.Name=Chief of Staff`, along with metadata integrity and two-user RLS isolation tests.
+- dffe40d: Distill MJ 6.3 edge-only migration (`V202612081400__v6.3.x__RecordAccess_Slice7_Accounting`) into a single consolidated migration pair (`V202612170000__v7.0.x__MJ_6_3_Consolidated_Edge.sql` / `.pg.sql`) stamped +1 week after the latest `lts/6.2` migration (`V202612092330__v1.1.x__Metadata_Sync.sql`), port the band-aware timestamp watermark to `changes.yml`, and add the hardened `prepare-metadata-sync.yml` workflow.
+
+### Patch Changes
+
+- Updated dependencies [7fb6d30]
+- Updated dependencies [e00f315]
+- Updated dependencies [478cfb5]
+- Updated dependencies [a9d3638]
+- Updated dependencies [ba85479]
+- Updated dependencies [d38da1b]
+  - @mj-biz-apps/accounting-core-entities-server@7.0.0
+  - @mj-biz-apps/accounting-entities@7.0.0
+  - @mj-biz-apps/accounting-actions@7.0.0
+
 ## 0.28.1
 
 ### Patch Changes

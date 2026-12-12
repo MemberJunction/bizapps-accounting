@@ -1,5 +1,19 @@
 # @mj-biz-apps/accounting-entities
 
+## 7.0.0
+
+### Major Changes
+
+- a9d3638: Release BizApps Accounting `v7.0.0` for MemberJunction `6.3` (`>=6.3.0-edge.4 <6.4.0`), `@mj-biz-apps/common-*` `7.x` (`>=7.0.0 <8.0.0`), and `@mj-biz-apps/tasks-*` `7.x` (`>=7.0.0 <8.0.0`). Ships consolidated MJ 6.3 edge migrations (`V202612170000`) and full v7.0.x metadata sync (`V202612170100`) on SQL Server and PostgreSQL.
+
+### Minor Changes
+
+- e00f315: Fix SQL Server `Msg 10609` filtered-index creation failure in `V202612081400__v6.3.x__RecordAccess_Slice7_Accounting` (and its PostgreSQL twin) by filtering on the non-computed `*EntityID` columns instead of persisted computed `*RecordUUID` columns, and remove the duplicate `AccountingCompanyProfile.ParentAccountingCompanyID` hierarchy entry from `.entity-field-hierarchy-configurations.json` (superseded by `.record-access-hierarchy.json`).
+
+### Patch Changes
+
+- 478cfb5: `next` now builds against MJ 6.3: every `@memberjunction/*` range, the overrides and `mj-app.json`'s `mjVersionRange` start at `6.3.0-edge.1`, the newest 6.3 build, as every BizApps Open App now does. Release lines keep their own MJ caps.
+
 ## 0.28.1
 
 ## 0.28.0
