@@ -12,7 +12,9 @@
            breathing room (the .jed top gutter) — never flush against it. -->
       <div class="jed__chips">
         <mj-stat-badge [Label]="h.Status" [Variant]="StatusVariant"></mj-stat-badge>
-        <mj-stat-badge [Label]="h.EntryType" Variant="default"></mj-stat-badge>
+        @if (h.EntryType) {
+          <mj-stat-badge [Label]="h.EntryType" Variant="default"></mj-stat-badge>
+        }
         @if (AwaitsApproval) {
           <!-- C.8 is designed but NOT enforced server-side (see je-rules.awaitsApproval). The chip
                reports the state; it must not imply a block that does not exist. -->

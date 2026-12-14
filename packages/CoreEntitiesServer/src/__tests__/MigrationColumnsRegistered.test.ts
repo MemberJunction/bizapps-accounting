@@ -227,7 +227,7 @@ const RECORD_UUID_VIEWS: Readonly<Record<string, readonly string[]>> = {
 /**
  * PostgreSQL only: columns its base views do not return, so they must NOT be registered (MJ's refresh
  * deletes such a field, and these 314-338 character generated expressions overflow
- * EntityField.DefaultValue). See V202612170200__v7.0.x__RecordUUID_EntityFields.pg.sql. The exemption
+ * EntityField.DefaultValue). See V202612170200__v7.1.x__RecordUUID_EntityFields.pg.sql. The exemption
  * holds only while no later PG migration recreates one of the views, which the test below enforces.
  */
 const PG_NOT_IN_BASE_VIEW = new Set(Object.keys(RECORD_UUID_VIEWS));
@@ -308,5 +308,72 @@ describe('every column a migration adds is registered and generated (issue #563)
       }
     }
     expect([...problems], 'run CodeGen against a database built from migrations and commit its output').toEqual([]);
+  });
+});
+
+/**
+ * Review findings on PR #574 (the #563 fix). Each guards a way the fix could be undone or not reach a
+ * host, so the next migration cannot repeat it.
+ */
+describe('the #563 fix stays safe on every platform and host', () => {
+  /** The `UPDATE … EntityField … SET … IncludeInGeneratedForm …` statements of the SQL Server migrations. */
+  function formFlagUpdates(migrations: MigrationFile[]): string[] {
+    const updates: string[] = [];
+    for (const m of migrations) {
+      for (const stmt of stripComments(m.sql).split(/;\s*\n|\n\s*GO\b/i)) {
+        if (/\bUPDATE\b/i.test(stmt) && /EntityField/i.test(stmt) && /IncludeInGeneratedForm/i.test(stmt)) updates.push(stmt);
+      }
+    }
+    return updates;
+  }
+
+  it('postgresql: no migration registers a #563 column (a converted copy of the T-SQL twin would)', () => {
+    // The PG twin is hand-written: converting the T-SQL file emits these three inserts, which MJ's PG
+    // refresh would delete (the views do not return the columns) or which would overflow
+    // EntityField.DefaultValue (MJ#6511) once a view does.
+    const migrations = loadMigrations('postgresql');
+    const blocks = entityFieldInsertBlocks(migrations);
+    const entities = entitiesByTable(migrations);
+    const exempt = liveAddedColumns('postgresql').filter((c) => PG_NOT_IN_BASE_VIEW.has(key(c)));
+    expect(exempt).toHaveLength(3);
+    const registered = exempt.filter((c) => isRegistered(c, blocks, entities)).map(key);
+    expect(registered, 'keep migrations-pg/*RecordUUID_EntityFields.pg.sql hand-written; do not re-convert it').toEqual([]);
+  });
+
+  it('sqlserver: the form-flag update finds each #563 field by its entity and name, not by a field ID', () => {
+    // A database that already registered a field under another ID skips CodeGen's insert (it matches
+    // by entity and name too); an update keyed by the inserted ID would then change nothing there.
+    const migrations = loadMigrations('sqlserver');
+    const entities = entitiesByTable(migrations);
+    const updates = formFlagUpdates(migrations);
+    const unmatched = liveAddedColumns('sqlserver')
+      .filter((c) => key(c) in RECORD_UUID_VIEWS)
+      .filter((c) => {
+        const entity = entities.get(c.table.toLowerCase());
+        return !updates.some((u) => entity !== undefined && u.toLowerCase().includes(`'${entity.id}'`) && new RegExp(String.raw`Name\]?\s*=\s*N?'${c.column}'`, 'i').test(u));
+      })
+      .map(key);
+    expect(unmatched).toEqual([]);
+  });
+
+  it('sqlserver: from the #563 fix on, hand-written SQL and the CodeGen banner are 50+ blank lines apart', () => {
+    // MJ's migration layout: hand-written SQL, at least 50 blank lines, the CodeGen banner, CodeGen output.
+    const FIRST = '202612170200';
+    const dir = path.join(REPO_ROOT, 'migrations');
+    const tooClose = loadMigrations('sqlserver')
+      .filter((m) => (/^V(\d{12})__/.exec(m.name)?.[1] ?? '') >= FIRST)
+      .filter((m) => {
+        // Raw text: loadMigrations strips comments, and the banner is a comment.
+        const lines = fs.readFileSync(path.join(dir, m.name), 'utf8').split('\n');
+        const banner = lines.findIndex((l) => /^--\s*CODEGEN OUTPUT/i.test(l));
+        if (banner === -1) return false;
+        let i = banner - 1;
+        while (i >= 0 && /^--\s*=+\s*$/.test(lines[i])) i--;
+        let blanks = 0;
+        while (i >= 0 && lines[i].trim() === '') { blanks++; i--; }
+        return blanks < 50;
+      })
+      .map((m) => m.name);
+    expect(tooClose).toEqual([]);
   });
 });

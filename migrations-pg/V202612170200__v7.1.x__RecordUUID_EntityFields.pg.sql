@@ -1,5 +1,13 @@
+-- #############################################################################
+-- DO NOT RE-CONVERT THIS FILE. It is hand-written on purpose. Converting its
+-- T-SQL twin (mj sql-convert, or deleting this and running mj migrate convert)
+-- registers the three *RecordUUID fields on PostgreSQL, which MJ's refresh
+-- deletes, or which fail every later refresh (MJ#6511); see below.
+-- MigrationColumnsRegistered.test.ts fails the build if any PG migration
+-- registers them.
+-- #############################################################################
 -- =============================================================================
--- Migration: V202612170200__v7.0.x__RecordUUID_EntityFields.pg.sql  [PostgreSQL]
+-- Migration: V202612170200__v7.1.x__RecordUUID_EntityFields.pg.sql  [PostgreSQL]
 -- Counterpart of the T-SQL migration of the same name (#563). Hand-written:
 -- its T-SQL twin is CodeGen output for SQL Server state that PostgreSQL does
 -- not have, so converting it would be wrong (see below).

@@ -42,7 +42,9 @@
 >   here 2026-12-13 with #563): `GLAccountLink.RecordUUID`, `JournalEntry.LinkedRecordUUID`,
 >   `FinanceException.SourceRecordUUID` — persisted, read-only, the UUID inside the record-ID column,
 >   indexed with its entity column. Registered as entity fields on SQL Server by `V202612170200`;
->   on PostgreSQL the base views do not return them, so they are not registered there.
+>   on PostgreSQL the base views do not return them, so they are not registered there. The generated
+>   classes carry them on both platforms, so on PostgreSQL they always read `null`: do not filter
+>   or join on them through MJ there (the table columns and their indexes exist on both).
 >
 > **Earlier (to 2026-08-29):**
 > - **NEW `AccountingEngineExtension`** (ERP provider layer Rev 2) — host registry for Open App
