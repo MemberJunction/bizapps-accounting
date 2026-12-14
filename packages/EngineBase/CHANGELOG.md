@@ -1,5 +1,13 @@
 # @mj-biz-apps/accounting-engine-base
 
+## 7.1.0
+
+### Patch Changes
+
+- Updated dependencies [64194b1]
+- Updated dependencies [8051960]
+  - @mj-biz-apps/accounting-entities@7.1.0
+
 ## 7.0.0
 
 ### Major Changes
