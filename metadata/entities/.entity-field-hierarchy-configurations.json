@@ -91,5 +91,52 @@
     "primaryKey": {
       "ID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Dimension Values"
     }
+  },
+  {
+    "_comments": [
+      "Opts JournalEntry.ReversesJournalEntryID and ReversedByJournalEntryID out of MJ hierarchy generation. MJ 6.3 CodeGen seeds IsHierarchy=true on a self-referencing FK whose fn<Table><FK>_GetRootID function still exists (its one-time pre-6.1 upgrade step), which would add Root/Path/Depth/IsLeaf/ChildCount columns for each to vwJournalEntries. These are reversal pointers between two entries, not a tree, and the shipped entity never had those columns (#563; same as bizapps-orders #1226)."
+    ],
+    "fields": {
+      "Name": "MJ_BizApps_Accounting: Journal Entries"
+    },
+    "relatedEntities": {
+      "MJ: Entity Fields": [
+        {
+          "fields": {
+            "Configuration": {
+              "Hierarchy": {
+                "IsHierarchy": false
+              }
+            }
+          },
+          "primaryKey": {
+            "ID": "@lookup:MJ: Entity Fields.EntityID=@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entries&Name=ReversesJournalEntryID"
+          },
+          "sync": {
+            "lastModified": "2026-12-14T04:31:40.852Z",
+            "checksum": "d02287b3479b4e9f0cb12cdb142b5c3b8dd3fbec670867c2894acd8dc0b1e35a"
+          }
+        },
+        {
+          "fields": {
+            "Configuration": {
+              "Hierarchy": {
+                "IsHierarchy": false
+              }
+            }
+          },
+          "primaryKey": {
+            "ID": "@lookup:MJ: Entity Fields.EntityID=@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entries&Name=ReversedByJournalEntryID"
+          },
+          "sync": {
+            "lastModified": "2026-12-14T04:31:40.888Z",
+            "checksum": "d02287b3479b4e9f0cb12cdb142b5c3b8dd3fbec670867c2894acd8dc0b1e35a"
+          }
+        }
+      ]
+    },
+    "primaryKey": {
+      "ID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entries"
+    }
   }
 ]

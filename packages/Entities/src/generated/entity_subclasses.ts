@@ -1,5 +1,5 @@
 import { BaseEntity, EntitySaveOptions, EntityDeleteOptions, CompositeKey, ValidationResult, ValidationErrorInfo, ValidationErrorType, Metadata, ProviderType, DatabaseProviderBase, RunView } from "@memberjunction/core";
-import { RegisterClass } from "@memberjunction/global";
+import { RegisterClass, UUIDsEqual } from "@memberjunction/global";
 import { z } from "zod";
 
 export const loadModule = () => {
@@ -177,7 +177,7 @@ export const mjBizAppsAccountingAccountingCompanyProfileSchema = z.object({
         * * Field Name: Domain
         * * Display Name: Domain
         * * SQL Data Type: nvarchar(255)`),
-    FunctionalCurrencyCode_Virtual: z.string().describe(`
+    FunctionalCurrencyCode_Virtual: z.string().nullable().describe(`
         * * Field Name: FunctionalCurrencyCode_Virtual
         * * Display Name: Functional Currency Code (Virtual)
         * * SQL Data Type: nvarchar(80)`),
@@ -379,11 +379,11 @@ export const mjBizAppsAccountingCompanyTaxNexusSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    Company: z.string().describe(`
+    Company: z.string().nullable().describe(`
         * * Field Name: Company
         * * Display Name: Company Name
         * * SQL Data Type: nvarchar(50)`),
-    TaxJurisdiction: z.string().describe(`
+    TaxJurisdiction: z.string().nullable().describe(`
         * * Field Name: TaxJurisdiction
         * * Display Name: Jurisdiction Name
         * * SQL Data Type: nvarchar(200)`),
@@ -483,11 +483,11 @@ export const mjBizAppsAccountingCurrencySpotRateSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    FromCurrencyCode_Virtual: z.string().describe(`
+    FromCurrencyCode_Virtual: z.string().nullable().describe(`
         * * Field Name: FromCurrencyCode_Virtual
         * * Display Name: From Currency
         * * SQL Data Type: nvarchar(80)`),
-    ToCurrencyCode_Virtual: z.string().describe(`
+    ToCurrencyCode_Virtual: z.string().nullable().describe(`
         * * Field Name: ToCurrencyCode_Virtual
         * * Display Name: To Currency
         * * SQL Data Type: nvarchar(80)`),
@@ -553,7 +553,7 @@ export const mjBizAppsAccountingDimensionValueSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    Dimension: z.string().describe(`
+    Dimension: z.string().nullable().describe(`
         * * Field Name: Dimension
         * * Display Name: Dimension Name
         * * SQL Data Type: nvarchar(100)`),
@@ -798,15 +798,20 @@ export const mjBizAppsAccountingFinanceExceptionSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    FinanceExceptionType: z.string().describe(`
+    SourceRecordUUID: z.string().nullable().describe(`
+        * * Field Name: SourceRecordUUID
+        * * Display Name: Source Record UUID
+        * * SQL Data Type: uniqueidentifier
+        * * Description: The UUID inside SourceRecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (SourceEntityID, SourceRecordUUID) can use an index. NULL when SourceRecordID holds no UUID. Read-only.`),
+    FinanceExceptionType: z.string().nullable().describe(`
         * * Field Name: FinanceExceptionType
         * * Display Name: Finance Exception Type
         * * SQL Data Type: nvarchar(100)`),
-    SourceEntity: z.string().describe(`
+    SourceEntity: z.string().nullable().describe(`
         * * Field Name: SourceEntity
         * * Display Name: Source Entity
         * * SQL Data Type: nvarchar(255)`),
-    Company: z.string().describe(`
+    Company: z.string().nullable().describe(`
         * * Field Name: Company
         * * Display Name: Company
         * * SQL Data Type: nvarchar(50)`),
@@ -859,7 +864,7 @@ export const mjBizAppsAccountingGLAccountLinkDimensionSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    Dimension: z.string().describe(`
+    Dimension: z.string().nullable().describe(`
         * * Field Name: Dimension
         * * Display Name: Dimension Name
         * * SQL Data Type: nvarchar(100)`),
@@ -935,15 +940,20 @@ export const mjBizAppsAccountingGLAccountLinkSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    GLAccount: z.string().describe(`
+    RecordUUID: z.string().nullable().describe(`
+        * * Field Name: RecordUUID
+        * * Display Name: Record UUID
+        * * SQL Data Type: uniqueidentifier
+        * * Description: The UUID inside RecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (EntityID, RecordUUID) can use an index. NULL when RecordID holds no UUID. Read-only.`),
+    GLAccount: z.string().nullable().describe(`
         * * Field Name: GLAccount
         * * Display Name: GL Account Name
         * * SQL Data Type: nvarchar(200)`),
-    GLAccountRole: z.string().describe(`
+    GLAccountRole: z.string().nullable().describe(`
         * * Field Name: GLAccountRole
         * * Display Name: GL Account Role Name
         * * SQL Data Type: nvarchar(100)`),
-    Entity: z.string().describe(`
+    Entity: z.string().nullable().describe(`
         * * Field Name: Entity
         * * Display Name: Target Entity Name
         * * SQL Data Type: nvarchar(255)`),
@@ -1108,7 +1118,7 @@ export const mjBizAppsAccountingGLAccountSchema = z.object({
         * * Display Name: External Bank Account Number
         * * SQL Data Type: nvarchar(20)
         * * Description: The No. of the Business Central bank account this GL account sits behind. When set, a journal entry batch sends this account's lines to Business Central as Bank Account lines with this No., so they post through the bank ledger and the bank's posting group. NULL posts them as G/L Account lines. Business Central only; asset accounts only.`),
-    Company: z.string().describe(`
+    Company: z.string().nullable().describe(`
         * * Field Name: Company
         * * Display Name: Company Name
         * * SQL Data Type: nvarchar(50)`),
@@ -1196,7 +1206,7 @@ export const mjBizAppsAccountingIntercompanyAccountMatchDimensionSchema = z.obje
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    Dimension: z.string().describe(`
+    Dimension: z.string().nullable().describe(`
         * * Field Name: Dimension
         * * Display Name: Dimension Name
         * * SQL Data Type: nvarchar(100)`),
@@ -1277,19 +1287,19 @@ export const mjBizAppsAccountingIntercompanyAccountMatchSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    SourceCompany: z.string().describe(`
+    SourceCompany: z.string().nullable().describe(`
         * * Field Name: SourceCompany
         * * Display Name: Source Company Name
         * * SQL Data Type: nvarchar(50)`),
-    TargetCompany: z.string().describe(`
+    TargetCompany: z.string().nullable().describe(`
         * * Field Name: TargetCompany
         * * Display Name: Target Company Name
         * * SQL Data Type: nvarchar(50)`),
-    DueToGLAccount: z.string().describe(`
+    DueToGLAccount: z.string().nullable().describe(`
         * * Field Name: DueToGLAccount
         * * Display Name: Due To Account Name
         * * SQL Data Type: nvarchar(200)`),
-    DueFromGLAccount: z.string().describe(`
+    DueFromGLAccount: z.string().nullable().describe(`
         * * Field Name: DueFromGLAccount
         * * Display Name: Due From Account Name
         * * SQL Data Type: nvarchar(200)`),
@@ -1453,11 +1463,16 @@ export const mjBizAppsAccountingJournalEntrySchema = z.object({
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
         * * Description: The user who approved the manual entry: never ApprovalRequestedByUserID. Set together with ApprovedAt.`),
-    Company: z.string().describe(`
+    LinkedRecordUUID: z.string().nullable().describe(`
+        * * Field Name: LinkedRecordUUID
+        * * Display Name: Linked Record UUID
+        * * SQL Data Type: uniqueidentifier
+        * * Description: The UUID inside LinkedRecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (LinkedEntityID, LinkedRecordUUID) can use an index. NULL when LinkedRecordID holds no UUID. Read-only.`),
+    Company: z.string().nullable().describe(`
         * * Field Name: Company
         * * Display Name: Company Name
         * * SQL Data Type: nvarchar(50)`),
-    EntryType: z.string().describe(`
+    EntryType: z.string().nullable().describe(`
         * * Field Name: EntryType
         * * Display Name: Entry Type Name
         * * SQL Data Type: nvarchar(100)`),
@@ -1773,7 +1788,7 @@ export const mjBizAppsAccountingJournalEntryBatchSchema = z.object({
         * * Display Name: Seal Mismatch Detected At
         * * SQL Data Type: datetimeoffset
         * * Description: When a retry of this Failed batch found its journal already in the ERP and recorded it Posted, with no second post, although the batch no longer matched its approved-content seal (a summary line's dimension tags changed after approval). The local tags then differ from what the ERP holds; review them. NULL when the seal matched or the batch was never adopted this way.`),
-    Company: z.string().describe(`
+    Company: z.string().nullable().describe(`
         * * Field Name: Company
         * * Display Name: Company
         * * SQL Data Type: nvarchar(50)`),
@@ -1781,7 +1796,7 @@ export const mjBizAppsAccountingJournalEntryBatchSchema = z.object({
         * * Field Name: SummaryJournalEntry
         * * Display Name: Summary Journal Entry
         * * SQL Data Type: nvarchar(40)`),
-    BatchedByUser: z.string().describe(`
+    BatchedByUser: z.string().nullable().describe(`
         * * Field Name: BatchedByUser
         * * Display Name: Batched By User
         * * SQL Data Type: nvarchar(100)`),
@@ -1851,11 +1866,11 @@ export const mjBizAppsAccountingJournalEntryLineDimensionSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    Dimension: z.string().describe(`
+    Dimension: z.string().nullable().describe(`
         * * Field Name: Dimension
         * * Display Name: Dimension Name
         * * SQL Data Type: nvarchar(100)`),
-    DimensionValue: z.string().describe(`
+    DimensionValue: z.string().nullable().describe(`
         * * Field Name: DimensionValue
         * * Display Name: Dimension Value Name
         * * SQL Data Type: nvarchar(200)`),
@@ -1936,11 +1951,11 @@ export const mjBizAppsAccountingJournalEntryLineSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    JournalEntry: z.string().describe(`
+    JournalEntry: z.string().nullable().describe(`
         * * Field Name: JournalEntry
         * * Display Name: Journal Entry Details
         * * SQL Data Type: nvarchar(40)`),
-    GLAccount: z.string().describe(`
+    GLAccount: z.string().nullable().describe(`
         * * Field Name: GLAccount
         * * Display Name: GL Account Details
         * * SQL Data Type: nvarchar(200)`),
@@ -1980,7 +1995,7 @@ export const mjBizAppsAccountingJournalEntrySequenceSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    Company: z.string().describe(`
+    Company: z.string().nullable().describe(`
         * * Field Name: Company
         * * Display Name: Company Name
         * * SQL Data Type: nvarchar(50)`),
@@ -2175,7 +2190,7 @@ export const mjBizAppsAccountingTaxJurisdictionSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    TaxAuthority: z.string().describe(`
+    TaxAuthority: z.string().nullable().describe(`
         * * Field Name: TaxAuthority
         * * Display Name: Tax Authority
         * * SQL Data Type: nvarchar(200)`),
@@ -2294,15 +2309,15 @@ export const mjBizAppsAccountingTaxLiabilitySchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    Company: z.string().describe(`
+    Company: z.string().nullable().describe(`
         * * Field Name: Company
         * * Display Name: Company Name
         * * SQL Data Type: nvarchar(50)`),
-    TaxAuthority: z.string().describe(`
+    TaxAuthority: z.string().nullable().describe(`
         * * Field Name: TaxAuthority
         * * Display Name: Tax Authority Name
         * * SQL Data Type: nvarchar(200)`),
-    TaxJurisdiction: z.string().describe(`
+    TaxJurisdiction: z.string().nullable().describe(`
         * * Field Name: TaxJurisdiction
         * * Display Name: Tax Jurisdiction Name
         * * SQL Data Type: nvarchar(200)`),
@@ -2369,7 +2384,7 @@ export const mjBizAppsAccountingTaxRateSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
-    TaxJurisdiction: z.string().describe(`
+    TaxJurisdiction: z.string().nullable().describe(`
         * * Field Name: TaxJurisdiction
         * * Display Name: Tax Jurisdiction
         * * SQL Data Type: nvarchar(200)`),
@@ -2414,6 +2429,7 @@ export class mjBizAppsAccountingAccountingCompanyProfileEntity extends BaseEntit
     * * CompanyCode: The company code must be uppercase, contain only alphanumeric characters, underscores, or hyphens, and be between 2 and 20 characters in length.
     * * FiscalYearStartDay: The fiscal year start day must be a valid day of the month, between 1 and 31.
     * * FiscalYearStartMonth: The fiscal year start month must be a valid calendar month between 1 (January) and 12 (December).
+    * * ManualJournalEntryApprovalThreshold: Manual journal entry approval threshold, when specified, must be 0 or greater
     * * Table-Level: A company cannot be set as its own parent company. This prevents circular parent-child relationships in the accounting company hierarchy.
     * @public
     * @method
@@ -2424,6 +2440,7 @@ export class mjBizAppsAccountingAccountingCompanyProfileEntity extends BaseEntit
         this.ValidateCompanyCodeFormatAndLength(result);
         this.ValidateFiscalYearStartDayRange(result);
         this.ValidateFiscalYearStartMonthRange(result);
+        this.ValidateManualJournalEntryApprovalThresholdNonNegative(result);
         this.ValidateParentAccountingCompanyIDNotSelfReferencing(result);
         result.Success = result.Success && (result.Errors.length === 0);
 
@@ -2489,13 +2506,30 @@ export class mjBizAppsAccountingAccountingCompanyProfileEntity extends BaseEntit
     }
 
     /**
+    * Manual journal entry approval threshold, when specified, must be 0 or greater
+    * @param result - the ValidationResult object to add any errors or warnings to
+    * @public
+    * @method
+    */
+    public ValidateManualJournalEntryApprovalThresholdNonNegative(result: ValidationResult) {
+    	if (this.ManualJournalEntryApprovalThreshold != null && this.ManualJournalEntryApprovalThreshold < 0) {
+    		result.Errors.push(new ValidationErrorInfo(
+    			"ManualJournalEntryApprovalThreshold",
+    			"Manual journal entry approval threshold must be 0 or greater.",
+    			this.ManualJournalEntryApprovalThreshold,
+    			ValidationErrorType.Failure
+    		));
+    	}
+    }
+
+    /**
     * A company cannot be set as its own parent company. This prevents circular parent-child relationships in the accounting company hierarchy.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
     public ValidateParentAccountingCompanyIDNotSelfReferencing(result: ValidationResult) {
-    	if (this.ParentAccountingCompanyID != null && this.ParentAccountingCompanyID === this.ID) {
+    	if (this.ParentAccountingCompanyID != null && UUIDsEqual(this.ParentAccountingCompanyID, this.ID)) {
     		result.Errors.push(new ValidationErrorInfo(
     			"ParentAccountingCompanyID",
     			"A company cannot be its own parent company.",
@@ -2890,7 +2924,7 @@ export class mjBizAppsAccountingAccountingCompanyProfileEntity extends BaseEntit
     * * Display Name: Functional Currency Code (Virtual)
     * * SQL Data Type: nvarchar(80)
     */
-    get FunctionalCurrencyCode_Virtual(): string {
+    get FunctionalCurrencyCode_Virtual(): string | null {
         return this.Get('FunctionalCurrencyCode_Virtual');
     }
 
@@ -3213,25 +3247,19 @@ export class mjBizAppsAccountingAccountingEngineExtensionEntity extends BaseEnti
         this.Set('Configuration', value);
     }
 
-    private _ConfigurationObject_cached: mjBizAppsAccountingAccountingEngineExtensionEntity_IAccountingEngineExtensionConfiguration | null | undefined = undefined;
-    private _ConfigurationObject_lastRaw: string | null = null;
     /**
-    * Typed accessor for Configuration — returns parsed JSON as mjBizAppsAccountingAccountingEngineExtensionEntity_IAccountingEngineExtensionConfiguration.
-    * Uses lazy parsing with cache invalidation when the underlying raw value changes.
+    * Typed accessor for Configuration — a live view of the parsed JSON as mjBizAppsAccountingAccountingEngineExtensionEntity_IAccountingEngineExtensionConfiguration.
+    * Edits made through it, at any depth (`obj.a.b = 1`, `arr.push(x)`, `delete obj.k`), update the
+    * underlying Configuration field, so it becomes dirty and Save() persists them. If the raw value changes by
+    * any other route (Load, Set, revert) the next read re-parses, and objects obtained earlier are
+    * detached: writing through one throws. To clone, structuredClone or postMessage the value use
+    * ToPlainJSON() from @memberjunction/core.
     */
     get ConfigurationObject(): mjBizAppsAccountingAccountingEngineExtensionEntity_IAccountingEngineExtensionConfiguration | null {
-        const raw = this.Configuration;
-        if (raw !== this._ConfigurationObject_lastRaw) {
-            this._ConfigurationObject_cached = raw ? JSON.parse(raw) : null;
-            this._ConfigurationObject_lastRaw = raw;
-        }
-        return this._ConfigurationObject_cached!;
+        return this.GetJSONFieldObject<mjBizAppsAccountingAccountingEngineExtensionEntity_IAccountingEngineExtensionConfiguration>('Configuration');
     }
     set ConfigurationObject(value: mjBizAppsAccountingAccountingEngineExtensionEntity_IAccountingEngineExtensionConfiguration | null) {
-        const raw = value ? JSON.stringify(value) : null;
-        this.Configuration = raw;
-        this._ConfigurationObject_cached = value;
-        this._ConfigurationObject_lastRaw = raw;
+        this.SetJSONFieldObject<mjBizAppsAccountingAccountingEngineExtensionEntity_IAccountingEngineExtensionConfiguration>('Configuration', value);
     }
 
     /**
@@ -3500,7 +3528,7 @@ export class mjBizAppsAccountingCompanyTaxNexusEntity extends BaseEntity<mjBizAp
     * * Display Name: Company Name
     * * SQL Data Type: nvarchar(50)
     */
-    get Company(): string {
+    get Company(): string | null {
         return this.Get('Company');
     }
 
@@ -3509,7 +3537,7 @@ export class mjBizAppsAccountingCompanyTaxNexusEntity extends BaseEntity<mjBizAp
     * * Display Name: Jurisdiction Name
     * * SQL Data Type: nvarchar(200)
     */
-    get TaxJurisdiction(): string {
+    get TaxJurisdiction(): string | null {
         return this.Get('TaxJurisdiction');
     }
 }
@@ -3869,7 +3897,7 @@ export class mjBizAppsAccountingCurrencySpotRateEntity extends BaseEntity<mjBizA
     * * Display Name: From Currency
     * * SQL Data Type: nvarchar(80)
     */
-    get FromCurrencyCode_Virtual(): string {
+    get FromCurrencyCode_Virtual(): string | null {
         return this.Get('FromCurrencyCode_Virtual');
     }
 
@@ -3878,7 +3906,7 @@ export class mjBizAppsAccountingCurrencySpotRateEntity extends BaseEntity<mjBizA
     * * Display Name: To Currency
     * * SQL Data Type: nvarchar(80)
     */
-    get ToCurrencyCode_Virtual(): string {
+    get ToCurrencyCode_Virtual(): string | null {
         return this.Get('ToCurrencyCode_Virtual');
     }
 }
@@ -4081,7 +4109,7 @@ export class mjBizAppsAccountingDimensionValueEntity extends BaseEntity<mjBizApp
     * * Display Name: Dimension Name
     * * SQL Data Type: nvarchar(100)
     */
-    get Dimension(): string {
+    get Dimension(): string | null {
         return this.Get('Dimension');
     }
 
@@ -4824,11 +4852,21 @@ export class mjBizAppsAccountingFinanceExceptionEntity extends BaseEntity<mjBizA
     }
 
     /**
+    * * Field Name: SourceRecordUUID
+    * * Display Name: Source Record UUID
+    * * SQL Data Type: uniqueidentifier
+    * * Description: The UUID inside SourceRecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (SourceEntityID, SourceRecordUUID) can use an index. NULL when SourceRecordID holds no UUID. Read-only.
+    */
+    get SourceRecordUUID(): string | null {
+        return this.Get('SourceRecordUUID');
+    }
+
+    /**
     * * Field Name: FinanceExceptionType
     * * Display Name: Finance Exception Type
     * * SQL Data Type: nvarchar(100)
     */
-    get FinanceExceptionType(): string {
+    get FinanceExceptionType(): string | null {
         return this.Get('FinanceExceptionType');
     }
 
@@ -4837,7 +4875,7 @@ export class mjBizAppsAccountingFinanceExceptionEntity extends BaseEntity<mjBizA
     * * Display Name: Source Entity
     * * SQL Data Type: nvarchar(255)
     */
-    get SourceEntity(): string {
+    get SourceEntity(): string | null {
         return this.Get('SourceEntity');
     }
 
@@ -4846,7 +4884,7 @@ export class mjBizAppsAccountingFinanceExceptionEntity extends BaseEntity<mjBizA
     * * Display Name: Company
     * * SQL Data Type: nvarchar(50)
     */
-    get Company(): string {
+    get Company(): string | null {
         return this.Get('Company');
     }
 
@@ -4980,7 +5018,7 @@ export class mjBizAppsAccountingGLAccountLinkDimensionEntity extends BaseEntity<
     * * Display Name: Dimension Name
     * * SQL Data Type: nvarchar(100)
     */
-    get Dimension(): string {
+    get Dimension(): string | null {
         return this.Get('Dimension');
     }
 }
@@ -5199,11 +5237,21 @@ export class mjBizAppsAccountingGLAccountLinkEntity extends BaseEntity<mjBizApps
     }
 
     /**
+    * * Field Name: RecordUUID
+    * * Display Name: Record UUID
+    * * SQL Data Type: uniqueidentifier
+    * * Description: The UUID inside RecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (EntityID, RecordUUID) can use an index. NULL when RecordID holds no UUID. Read-only.
+    */
+    get RecordUUID(): string | null {
+        return this.Get('RecordUUID');
+    }
+
+    /**
     * * Field Name: GLAccount
     * * Display Name: GL Account Name
     * * SQL Data Type: nvarchar(200)
     */
-    get GLAccount(): string {
+    get GLAccount(): string | null {
         return this.Get('GLAccount');
     }
 
@@ -5212,7 +5260,7 @@ export class mjBizAppsAccountingGLAccountLinkEntity extends BaseEntity<mjBizApps
     * * Display Name: GL Account Role Name
     * * SQL Data Type: nvarchar(100)
     */
-    get GLAccountRole(): string {
+    get GLAccountRole(): string | null {
         return this.Get('GLAccountRole');
     }
 
@@ -5221,7 +5269,7 @@ export class mjBizAppsAccountingGLAccountLinkEntity extends BaseEntity<mjBizApps
     * * Display Name: Target Entity Name
     * * SQL Data Type: nvarchar(255)
     */
-    get Entity(): string {
+    get Entity(): string | null {
         return this.Get('Entity');
     }
 }
@@ -5420,7 +5468,7 @@ export class mjBizAppsAccountingGLAccountEntity extends BaseEntity<mjBizAppsAcco
     * @method
     */
     public ValidateParentGLAccountIDNotEqualToID(result: ValidationResult) {
-    	if (this.ParentGLAccountID != null && this.ParentGLAccountID === this.ID) {
+    	if (this.ParentGLAccountID != null && UUIDsEqual(this.ParentGLAccountID, this.ID)) {
     		result.Errors.push(new ValidationErrorInfo(
     			"ParentGLAccountID",
     			"A GL account cannot be its own parent account.",
@@ -5651,7 +5699,7 @@ export class mjBizAppsAccountingGLAccountEntity extends BaseEntity<mjBizAppsAcco
     * * Display Name: Company Name
     * * SQL Data Type: nvarchar(50)
     */
-    get Company(): string {
+    get Company(): string | null {
         return this.Get('Company');
     }
 
@@ -5861,7 +5909,7 @@ export class mjBizAppsAccountingIntercompanyAccountMatchDimensionEntity extends 
     * * Display Name: Dimension Name
     * * SQL Data Type: nvarchar(100)
     */
-    get Dimension(): string {
+    get Dimension(): string | null {
         return this.Get('Dimension');
     }
 
@@ -5932,7 +5980,7 @@ export class mjBizAppsAccountingIntercompanyAccountMatchEntity extends BaseEntit
     * @method
     */
     public ValidateDueToAndDueFromGLAccountsAreDifferent(result: ValidationResult) {
-    	if (this.DueToGLAccountID === this.DueFromGLAccountID) {
+    	if (UUIDsEqual(this.DueToGLAccountID, this.DueFromGLAccountID)) {
     		result.Errors.push(new ValidationErrorInfo(
     			"DueToGLAccountID",
     			"The Due To GL Account cannot be the same as the Due From GL Account.",
@@ -5970,7 +6018,7 @@ export class mjBizAppsAccountingIntercompanyAccountMatchEntity extends BaseEntit
     * @method
     */
     public ValidateSourceCompanyNotEqualToTargetCompany(result: ValidationResult) {
-    	if (this.SourceCompanyID && this.TargetCompanyID && this.SourceCompanyID === this.TargetCompanyID) {
+    	if (this.SourceCompanyID && this.TargetCompanyID && UUIDsEqual(this.SourceCompanyID, this.TargetCompanyID)) {
     		result.Errors.push(new ValidationErrorInfo(
     			"TargetCompanyID",
     			"The target company must be different from the source company.",
@@ -6132,7 +6180,7 @@ export class mjBizAppsAccountingIntercompanyAccountMatchEntity extends BaseEntit
     * * Display Name: Source Company Name
     * * SQL Data Type: nvarchar(50)
     */
-    get SourceCompany(): string {
+    get SourceCompany(): string | null {
         return this.Get('SourceCompany');
     }
 
@@ -6141,7 +6189,7 @@ export class mjBizAppsAccountingIntercompanyAccountMatchEntity extends BaseEntit
     * * Display Name: Target Company Name
     * * SQL Data Type: nvarchar(50)
     */
-    get TargetCompany(): string {
+    get TargetCompany(): string | null {
         return this.Get('TargetCompany');
     }
 
@@ -6150,7 +6198,7 @@ export class mjBizAppsAccountingIntercompanyAccountMatchEntity extends BaseEntit
     * * Display Name: Due To Account Name
     * * SQL Data Type: nvarchar(200)
     */
-    get DueToGLAccount(): string {
+    get DueToGLAccount(): string | null {
         return this.Get('DueToGLAccount');
     }
 
@@ -6159,7 +6207,7 @@ export class mjBizAppsAccountingIntercompanyAccountMatchEntity extends BaseEntit
     * * Display Name: Due From Account Name
     * * SQL Data Type: nvarchar(200)
     */
-    get DueFromGLAccount(): string {
+    get DueFromGLAccount(): string | null {
         return this.Get('DueFromGLAccount');
     }
 }
@@ -6217,6 +6265,9 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
 
     /**
     * Validate() method override for MJ_BizApps_Accounting: Journal Entries entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
+    * * Table-Level: Approval timestamp, approver user, and approval level must all be provided together when a journal entry is approved, or both the approval timestamp and approver user must be empty when it is not approved.
+    * * Table-Level: Approval level and the user who requested approval must either both be provided or both be left blank
+    * * Table-Level: A journal entry assigned to a batch cannot have an approval level unless it has been approved
     * * Table-Level: If a record's status is set to 'GLPosted', a GL Posted Date must be provided to record when the transaction was posted.
     * * Table-Level: A journal entry must either be in 'Pending' status or be associated with a journal entry batch. Journal entries with any other status are required to have a batch assigned.
     * * Table-Level: Both the Linked Entity and Linked Record must be provided together, or both must be left empty, to ensure a complete link reference.
@@ -6228,6 +6279,9 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     */
     public override Validate(): ValidationResult {
         const result = super.Validate();
+        this.ValidateApprovalFieldsConsistency(result);
+        this.ValidateApprovalLevelAndRequestedByUser(result);
+        this.ValidateApprovalLevelWithJournalEntryBatchID(result);
         this.ValidateGLPostedAtWhenStatusIsGLPosted(result);
         this.ValidateJournalEntryBatchIDRequiredWhenNotPending(result);
         this.ValidateLinkedEntityAndRecordBothOrNeither(result);
@@ -6236,6 +6290,61 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
         result.Success = result.Success && (result.Errors.length === 0);
 
         return result;
+    }
+
+    /**
+    * Approval timestamp, approver user, and approval level must all be provided together when a journal entry is approved, or both the approval timestamp and approver user must be empty when it is not approved.
+    * @param result - the ValidationResult object to add any errors or warnings to
+    * @public
+    * @method
+    */
+    public ValidateApprovalFieldsConsistency(result: ValidationResult) {
+    	const isUnapproved = this.ApprovedAt == null && this.ApprovedByUserID == null;
+    	const isFullyApproved = this.ApprovedAt != null && this.ApprovedByUserID != null && this.ApprovalLevel != null;
+    	if (!isUnapproved && !isFullyApproved) {
+    		result.Errors.push(new ValidationErrorInfo(
+    			"ApprovedAt",
+    			"When a journal entry is approved, Approval Timestamp, Approved By User, and Approval Level must all be provided. When unapproved, Approval Timestamp and Approved By User must both be empty.",
+    			this.ApprovedAt,
+    			ValidationErrorType.Failure
+    		));
+    	}
+    }
+
+    /**
+    * Approval level and the user who requested approval must either both be provided or both be left blank
+    * @param result - the ValidationResult object to add any errors or warnings to
+    * @public
+    * @method
+    */
+    public ValidateApprovalLevelAndRequestedByUser(result: ValidationResult) {
+    	const hasApprovalLevel = this.ApprovalLevel != null;
+    	const hasRequestedByUser = this.ApprovalRequestedByUserID != null;
+    	if (hasApprovalLevel !== hasRequestedByUser) {
+    		result.Errors.push(new ValidationErrorInfo(
+    			"ApprovalLevel",
+    			"Approval level and approval requested by user must either both be set or both be empty.",
+    			this.ApprovalLevel,
+    			ValidationErrorType.Failure
+    		));
+    	}
+    }
+
+    /**
+    * A journal entry assigned to a batch cannot have an approval level unless it has been approved
+    * @param result - the ValidationResult object to add any errors or warnings to
+    * @public
+    * @method
+    */
+    public ValidateApprovalLevelWithJournalEntryBatchID(result: ValidationResult) {
+    	if (this.ApprovalLevel != null && this.JournalEntryBatchID != null && this.ApprovedAt == null) {
+    		result.Errors.push(new ValidationErrorInfo(
+    			"ApprovedAt",
+    			"A journal entry in a batch with an approval level must have an approval date.",
+    			this.ApprovedAt,
+    			ValidationErrorType.Failure
+    		));
+    	}
     }
 
     /**
@@ -6299,7 +6408,7 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     * @method
     */
     public ValidateReversedByJournalEntryIDNotEqualToID(result: ValidationResult) {
-    	if (this.ReversedByJournalEntryID != null && this.ReversedByJournalEntryID === this.ID) {
+    	if (this.ReversedByJournalEntryID != null && UUIDsEqual(this.ReversedByJournalEntryID, this.ID)) {
     		result.Errors.push(new ValidationErrorInfo(
     			"ReversedByJournalEntryID",
     			"A journal entry cannot be reversed by itself. Please select a different journal entry.",
@@ -6316,7 +6425,7 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     * @method
     */
     public ValidateReversesJournalEntryIDNotEqualToID(result: ValidationResult) {
-    	if (this.ReversesJournalEntryID != null && this.ReversesJournalEntryID === this.ID) {
+    	if (this.ReversesJournalEntryID != null && UUIDsEqual(this.ReversesJournalEntryID, this.ID)) {
     		result.Errors.push(new ValidationErrorInfo(
     			"ReversesJournalEntryID",
     			"A journal entry cannot reverse itself. The Reverses Journal Entry ID must be different from the Journal Entry ID.",
@@ -6673,11 +6782,21 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     }
 
     /**
+    * * Field Name: LinkedRecordUUID
+    * * Display Name: Linked Record UUID
+    * * SQL Data Type: uniqueidentifier
+    * * Description: The UUID inside LinkedRecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (LinkedEntityID, LinkedRecordUUID) can use an index. NULL when LinkedRecordID holds no UUID. Read-only.
+    */
+    get LinkedRecordUUID(): string | null {
+        return this.Get('LinkedRecordUUID');
+    }
+
+    /**
     * * Field Name: Company
     * * Display Name: Company Name
     * * SQL Data Type: nvarchar(50)
     */
-    get Company(): string {
+    get Company(): string | null {
         return this.Get('Company');
     }
 
@@ -6686,7 +6805,7 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     * * Display Name: Entry Type Name
     * * SQL Data Type: nvarchar(100)
     */
-    get EntryType(): string {
+    get EntryType(): string | null {
         return this.Get('EntryType');
     }
 
@@ -7679,7 +7798,7 @@ export class mjBizAppsAccountingJournalEntryBatchEntity extends BaseEntity<mjBiz
     * * Display Name: Company
     * * SQL Data Type: nvarchar(50)
     */
-    get Company(): string {
+    get Company(): string | null {
         return this.Get('Company');
     }
 
@@ -7697,7 +7816,7 @@ export class mjBizAppsAccountingJournalEntryBatchEntity extends BaseEntity<mjBiz
     * * Display Name: Batched By User
     * * SQL Data Type: nvarchar(100)
     */
-    get BatchedByUser(): string {
+    get BatchedByUser(): string | null {
         return this.Get('BatchedByUser');
     }
 
@@ -7868,7 +7987,7 @@ export class mjBizAppsAccountingJournalEntryLineDimensionEntity extends BaseEnti
     * * Display Name: Dimension Name
     * * SQL Data Type: nvarchar(100)
     */
-    get Dimension(): string {
+    get Dimension(): string | null {
         return this.Get('Dimension');
     }
 
@@ -7877,7 +7996,7 @@ export class mjBizAppsAccountingJournalEntryLineDimensionEntity extends BaseEnti
     * * Display Name: Dimension Value Name
     * * SQL Data Type: nvarchar(200)
     */
-    get DimensionValue(): string {
+    get DimensionValue(): string | null {
         return this.Get('DimensionValue');
     }
 }
@@ -8245,7 +8364,7 @@ export class mjBizAppsAccountingJournalEntryLineEntity extends BaseEntity<mjBizA
     * * Display Name: Journal Entry Details
     * * SQL Data Type: nvarchar(40)
     */
-    get JournalEntry(): string {
+    get JournalEntry(): string | null {
         return this.Get('JournalEntry');
     }
 
@@ -8254,7 +8373,7 @@ export class mjBizAppsAccountingJournalEntryLineEntity extends BaseEntity<mjBizA
     * * Display Name: GL Account Details
     * * SQL Data Type: nvarchar(200)
     */
-    get GLAccount(): string {
+    get GLAccount(): string | null {
         return this.Get('GLAccount');
     }
 
@@ -8396,7 +8515,7 @@ export class mjBizAppsAccountingJournalEntrySequenceEntity extends BaseEntity<mj
     * * Display Name: Company Name
     * * SQL Data Type: nvarchar(50)
     */
-    get Company(): string {
+    get Company(): string | null {
         return this.Get('Company');
     }
 }
@@ -8900,7 +9019,7 @@ export class mjBizAppsAccountingTaxJurisdictionEntity extends BaseEntity<mjBizAp
     * * Display Name: Tax Authority
     * * SQL Data Type: nvarchar(200)
     */
-    get TaxAuthority(): string {
+    get TaxAuthority(): string | null {
         return this.Get('TaxAuthority');
     }
 
@@ -9210,7 +9329,7 @@ export class mjBizAppsAccountingTaxLiabilityEntity extends BaseEntity<mjBizAppsA
     * * Display Name: Company Name
     * * SQL Data Type: nvarchar(50)
     */
-    get Company(): string {
+    get Company(): string | null {
         return this.Get('Company');
     }
 
@@ -9219,7 +9338,7 @@ export class mjBizAppsAccountingTaxLiabilityEntity extends BaseEntity<mjBizAppsA
     * * Display Name: Tax Authority Name
     * * SQL Data Type: nvarchar(200)
     */
-    get TaxAuthority(): string {
+    get TaxAuthority(): string | null {
         return this.Get('TaxAuthority');
     }
 
@@ -9228,7 +9347,7 @@ export class mjBizAppsAccountingTaxLiabilityEntity extends BaseEntity<mjBizAppsA
     * * Display Name: Tax Jurisdiction Name
     * * SQL Data Type: nvarchar(200)
     */
-    get TaxJurisdiction(): string {
+    get TaxJurisdiction(): string | null {
         return this.Get('TaxJurisdiction');
     }
 }
@@ -9444,7 +9563,7 @@ export class mjBizAppsAccountingTaxRateEntity extends BaseEntity<mjBizAppsAccoun
     * * Display Name: Tax Jurisdiction
     * * SQL Data Type: nvarchar(200)
     */
-    get TaxJurisdiction(): string {
+    get TaxJurisdiction(): string | null {
         return this.Get('TaxJurisdiction');
     }
 }
