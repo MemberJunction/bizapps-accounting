@@ -189,6 +189,8 @@
 /* ── Tables (summary lines, source entries, an entry's lines) ─────────────── */
 .mja-bf-scroll {
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
     border: 1px solid var(--mj-border-default);
     border-radius: var(--mj-radius-md);
     background: var(--mj-bg-surface);
@@ -518,5 +520,15 @@
 /* An entry left out of the batch stays readable and can be selected again. */
 .mja-bf-table tr.mja-bf-row--off > td:not(.mja-bf-check):not(.mja-bf-expand) {
     opacity: 0.55;
+}
+
+@media (max-width: 640px) {
+    .mja-bf-tl__text,
+    .mja-bf-tech dl {
+        grid-template-columns: 1fr;
+    }
+    .mja-bf-tl__detail {
+        grid-column: 1;
+    }
 }
 

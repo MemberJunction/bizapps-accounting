@@ -142,3 +142,15 @@
 .dash-kpi-surface { margin-bottom: var(--mj-dash-gap); }
 .dash-stats--primitives { margin-bottom: 0; }
 .dash-stat-tile { flex: 1 1 180px; min-width: 180px; }
+
+@media (max-width: 640px) {
+  .dash-breakdowns,
+  .dash-lists {
+    grid-template-columns: 1fr;
+  }
+  .dash-stat,
+  .dash-stat-tile {
+    min-width: 0;
+    flex: 1 1 140px;
+  }
+}
