@@ -1288,6 +1288,22 @@ function countOf(count: number, one: string, many: string): string {
             color: var(--mj-text-muted);
             font-size: 13px;
         }
+        @media (max-width: 640px) {
+            .mja-batches-layout {
+                padding: 12px;
+            }
+            .mja-head-card {
+                padding: 14px;
+            }
+            .mja-search-box {
+                min-width: 0;
+                max-width: none;
+                flex: 1 1 100%;
+            }
+            .mja-modal-facts {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
     `]
 })
 export class AccountingBatchesPageComponent implements OnInit {

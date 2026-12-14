@@ -8,6 +8,7 @@
   flex-direction: column;
   gap: 14px;
   padding: 16px 24px 24px;
+  min-width: 0;
 }
 
 .jed__chips,
@@ -32,6 +33,8 @@
 .jed__facts dd {
   margin: 0;
   color: var(--mj-text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .jed__h {
@@ -39,6 +42,13 @@
   font-size: 13px;
   font-weight: 700;
   color: var(--mj-text-secondary);
+}
+
+.jed__lines-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .jed__lines {
@@ -123,4 +133,20 @@
 .jed__empty {
   color: var(--mj-text-muted);
   font-style: italic;
+}
+
+@media (max-width: 640px) {
+  .jed {
+    padding: var(--mj-space-3) var(--mj-space-4) var(--mj-space-5);
+  }
+  .jed__facts {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .jed__facts dd {
+    margin-bottom: var(--mj-space-2);
+  }
+  .jed__lines {
+    min-width: 460px;
+  }
 }

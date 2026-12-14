@@ -101,55 +101,57 @@
            (§8.1 asks for these inline in the grid; AG Grid Community has no master/detail, so they
            live here — see the component doc comment.) -->
       <h4 class="jed__h">Lines</h4>
-      <table class="jed__lines">
-        <thead>
-          <tr>
-            <th scope="col">#</th>
-            <th scope="col">Account</th>
-            <th scope="col" class="jed__num">Debit</th>
-            <th scope="col" class="jed__num">Credit</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (l of Lines; track l.LineNumber) {
+      <div class="jed__lines-wrap">
+        <table class="jed__lines">
+          <thead>
             <tr>
-              <td>{{ l.LineNumber }}</td>
-              <td>
-                <div class="jed__acct">
-                  <span class="jed__acctcode">{{ l.AccountCode }}</span>
-                  <span class="jed__acctname">{{ l.AccountName }}</span>
-                  @if (l.AccountType) {
-                    <span class="jed__accttype">{{ l.AccountType }}</span>
-                  }
-                </div>
-                @if (l.Description) {
-                  <div class="jed__linedesc">{{ l.Description }}</div>
-                }
-                @if (l.Dimensions.length > 0) {
-                  <div class="jed__dims">
-                    @for (d of l.Dimensions; track d) {
-                      <span class="jed__dim">{{ d }}</span>
+              <th scope="col">#</th>
+              <th scope="col">Account</th>
+              <th scope="col" class="jed__num">Debit</th>
+              <th scope="col" class="jed__num">Credit</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of Lines; track l.LineNumber) {
+              <tr>
+                <td>{{ l.LineNumber }}</td>
+                <td>
+                  <div class="jed__acct">
+                    <span class="jed__acctcode">{{ l.AccountCode }}</span>
+                    <span class="jed__acctname">{{ l.AccountName }}</span>
+                    @if (l.AccountType) {
+                      <span class="jed__accttype">{{ l.AccountType }}</span>
                     }
                   </div>
-                }
-              </td>
-              <td class="jed__num">{{ l.Debit ? (l.Debit | number: '1.2-2') : '' }}</td>
-              <td class="jed__num">{{ l.Credit ? (l.Credit | number: '1.2-2') : '' }}</td>
+                  @if (l.Description) {
+                    <div class="jed__linedesc">{{ l.Description }}</div>
+                  }
+                  @if (l.Dimensions.length > 0) {
+                    <div class="jed__dims">
+                      @for (d of l.Dimensions; track d) {
+                        <span class="jed__dim">{{ d }}</span>
+                      }
+                    </div>
+                  }
+                </td>
+                <td class="jed__num">{{ l.Debit ? (l.Debit | number: '1.2-2') : '' }}</td>
+                <td class="jed__num">{{ l.Credit ? (l.Credit | number: '1.2-2') : '' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="jed__empty">This entry has no lines.</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr [class.jed__unbalanced]="!IsBalanced">
+              <td colspan="2">Totals</td>
+              <td class="jed__num">{{ TotalDebits | number: '1.2-2' }}</td>
+              <td class="jed__num">{{ TotalCredits | number: '1.2-2' }}</td>
             </tr>
-          } @empty {
-            <tr>
-              <td colspan="4" class="jed__empty">This entry has no lines.</td>
-            </tr>
-          }
-        </tbody>
-        <tfoot>
-          <tr [class.jed__unbalanced]="!IsBalanced">
-            <td colspan="2">Totals</td>
-            <td class="jed__num">{{ TotalDebits | number: '1.2-2' }}</td>
-            <td class="jed__num">{{ TotalCredits | number: '1.2-2' }}</td>
-          </tr>
-        </tfoot>
-      </table>
+          </tfoot>
+        </table>
+      </div>
     }
   </div>
 </mj-slide-panel>
