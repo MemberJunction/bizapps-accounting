@@ -798,6 +798,11 @@ export const mjBizAppsAccountingFinanceExceptionSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
+    SourceRecordUUID: z.string().nullable().describe(`
+        * * Field Name: SourceRecordUUID
+        * * Display Name: Source Record UUID
+        * * SQL Data Type: uniqueidentifier
+        * * Description: The UUID inside SourceRecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (SourceEntityID, SourceRecordUUID) can use an index. NULL when SourceRecordID holds no UUID. Read-only.`),
     FinanceExceptionType: z.string().describe(`
         * * Field Name: FinanceExceptionType
         * * Display Name: Finance Exception Type
@@ -935,6 +940,11 @@ export const mjBizAppsAccountingGLAccountLinkSchema = z.object({
         * * Display Name: Updated At
         * * SQL Data Type: datetimeoffset
         * * Default Value: getutcdate()`),
+    RecordUUID: z.string().nullable().describe(`
+        * * Field Name: RecordUUID
+        * * Display Name: Record UUID
+        * * SQL Data Type: uniqueidentifier
+        * * Description: The UUID inside RecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (EntityID, RecordUUID) can use an index. NULL when RecordID holds no UUID. Read-only.`),
     GLAccount: z.string().describe(`
         * * Field Name: GLAccount
         * * Display Name: GL Account Name
@@ -1453,6 +1463,11 @@ export const mjBizAppsAccountingJournalEntrySchema = z.object({
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
         * * Description: The user who approved the manual entry: never ApprovalRequestedByUserID. Set together with ApprovedAt.`),
+    LinkedRecordUUID: z.string().nullable().describe(`
+        * * Field Name: LinkedRecordUUID
+        * * Display Name: Linked Record UUID
+        * * SQL Data Type: uniqueidentifier
+        * * Description: The UUID inside LinkedRecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (LinkedEntityID, LinkedRecordUUID) can use an index. NULL when LinkedRecordID holds no UUID. Read-only.`),
     Company: z.string().describe(`
         * * Field Name: Company
         * * Display Name: Company Name
@@ -4824,6 +4839,16 @@ export class mjBizAppsAccountingFinanceExceptionEntity extends BaseEntity<mjBizA
     }
 
     /**
+    * * Field Name: SourceRecordUUID
+    * * Display Name: Source Record UUID
+    * * SQL Data Type: uniqueidentifier
+    * * Description: The UUID inside SourceRecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (SourceEntityID, SourceRecordUUID) can use an index. NULL when SourceRecordID holds no UUID. Read-only.
+    */
+    get SourceRecordUUID(): string | null {
+        return this.Get('SourceRecordUUID');
+    }
+
+    /**
     * * Field Name: FinanceExceptionType
     * * Display Name: Finance Exception Type
     * * SQL Data Type: nvarchar(100)
@@ -5196,6 +5221,16 @@ export class mjBizAppsAccountingGLAccountLinkEntity extends BaseEntity<mjBizApps
     */
     get __mj_UpdatedAt(): Date {
         return this.Get('__mj_UpdatedAt');
+    }
+
+    /**
+    * * Field Name: RecordUUID
+    * * Display Name: Record UUID
+    * * SQL Data Type: uniqueidentifier
+    * * Description: The UUID inside RecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (EntityID, RecordUUID) can use an index. NULL when RecordID holds no UUID. Read-only.
+    */
+    get RecordUUID(): string | null {
+        return this.Get('RecordUUID');
     }
 
     /**
@@ -6670,6 +6705,16 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     }
     set ApprovedByUserID(value: string | null) {
         this.Set('ApprovedByUserID', value);
+    }
+
+    /**
+    * * Field Name: LinkedRecordUUID
+    * * Display Name: Linked Record UUID
+    * * SQL Data Type: uniqueidentifier
+    * * Description: The UUID inside LinkedRecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (LinkedEntityID, LinkedRecordUUID) can use an index. NULL when LinkedRecordID holds no UUID. Read-only.
+    */
+    get LinkedRecordUUID(): string | null {
+        return this.Get('LinkedRecordUUID');
     }
 
     /**

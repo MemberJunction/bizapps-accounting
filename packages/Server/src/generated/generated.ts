@@ -1915,6 +1915,10 @@ export class mjBizAppsAccountingFinanceException_ {
     @Field() 
     _mj__UpdatedAt: Date;
         
+    @Field({nullable: true, description: "The UUID inside SourceRecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (SourceEntityID, SourceRecordUUID) can use an index. NULL when SourceRecordID holds no UUID. Read-only."}) 
+    @MaxLength(36)
+    SourceRecordUUID?: string;
+        
     @Field({nullable: true}) 
     @MaxLength(100)
     FinanceExceptionType?: string;
@@ -2354,6 +2358,10 @@ export class mjBizAppsAccountingGLAccountLink_ {
         
     @Field() 
     _mj__UpdatedAt: Date;
+        
+    @Field({nullable: true, description: "The UUID inside RecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (EntityID, RecordUUID) can use an index. NULL when RecordID holds no UUID. Read-only."}) 
+    @MaxLength(36)
+    RecordUUID?: string;
         
     @Field({nullable: true}) 
     @MaxLength(200)
@@ -3518,6 +3526,10 @@ export class mjBizAppsAccountingJournalEntry_ {
     @Field({nullable: true, description: "The user who approved the manual entry: never ApprovalRequestedByUserID. Set together with ApprovedAt."}) 
     @MaxLength(36)
     ApprovedByUserID?: string;
+        
+    @Field({nullable: true, description: "The UUID inside LinkedRecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (LinkedEntityID, LinkedRecordUUID) can use an index. NULL when LinkedRecordID holds no UUID. Read-only."}) 
+    @MaxLength(36)
+    LinkedRecordUUID?: string;
         
     @Field({nullable: true}) 
     @MaxLength(50)
