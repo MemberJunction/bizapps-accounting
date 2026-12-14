@@ -7,11 +7,11 @@
 *   >>> THE NEXT TIME THIS FILE IS GENERATED
 *
 **********************************************************************************/
-import { Arg, Ctx, Int, Query, Resolver, Field, Float, ObjectType, InputType, Mutation,
-            PubSub, PubSubEngine, ResolverBase, RunViewByIDInput, RunViewByNameInput, RunDynamicViewInput,
+import { Arg, Ctx, Int, Resolver, Field, Float, ObjectType, InputType, Mutation,
+            PubSub, PubSubEngine, ResolverBase,
             AppContext, KeyValuePairInput, DeleteOptionsInput, GraphQLTimestamp as Timestamp,
-            GetReadOnlyProvider, GetReadWriteProvider, RestoreContextInput } from '@memberjunction/server';
-import { Metadata, EntityPermissionType, CompositeKey, UserInfo } from '@memberjunction/core'
+            GetReadWriteProvider, RestoreContextInput } from '@memberjunction/server';
+import { CompositeKey } from '@memberjunction/core'
 
 import { MaxLength } from 'class-validator';
 import * as mj_core_schema_server_object_types from '@memberjunction/server'
@@ -342,60 +342,8 @@ export class UpdatemjBizAppsAccountingAccountingCompanyProfileInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Accounting Company Profiles
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingAccountingCompanyProfileViewResult {
-    @Field(() => [mjBizAppsAccountingAccountingCompanyProfile_])
-    Results: mjBizAppsAccountingAccountingCompanyProfile_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingAccountingCompanyProfile_)
 export class mjBizAppsAccountingAccountingCompanyProfileResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingAccountingCompanyProfileViewResult)
-    async RunmjBizAppsAccountingAccountingCompanyProfileViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingAccountingCompanyProfileViewResult)
-    async RunmjBizAppsAccountingAccountingCompanyProfileViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingAccountingCompanyProfileViewResult)
-    async RunmjBizAppsAccountingAccountingCompanyProfileDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Accounting Company Profiles';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingAccountingCompanyProfile_, { nullable: true })
-    async mjBizAppsAccountingAccountingCompanyProfile(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingAccountingCompanyProfile_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Accounting Company Profiles', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwAccountingCompanyProfiles')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Accounting Company Profiles', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Accounting Company Profiles', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingAccountingCompanyProfile_)
     async CreatemjBizAppsAccountingAccountingCompanyProfile(
         @Arg('input', () => CreatemjBizAppsAccountingAccountingCompanyProfileInput) input: CreatemjBizAppsAccountingAccountingCompanyProfileInput,
@@ -557,60 +505,8 @@ export class UpdatemjBizAppsAccountingAccountingEngineExtensionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Accounting Engine Extensions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingAccountingEngineExtensionViewResult {
-    @Field(() => [mjBizAppsAccountingAccountingEngineExtension_])
-    Results: mjBizAppsAccountingAccountingEngineExtension_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingAccountingEngineExtension_)
 export class mjBizAppsAccountingAccountingEngineExtensionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingAccountingEngineExtensionViewResult)
-    async RunmjBizAppsAccountingAccountingEngineExtensionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingAccountingEngineExtensionViewResult)
-    async RunmjBizAppsAccountingAccountingEngineExtensionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingAccountingEngineExtensionViewResult)
-    async RunmjBizAppsAccountingAccountingEngineExtensionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Accounting Engine Extensions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingAccountingEngineExtension_, { nullable: true })
-    async mjBizAppsAccountingAccountingEngineExtension(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingAccountingEngineExtension_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Accounting Engine Extensions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwAccountingEngineExtensions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Accounting Engine Extensions', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Accounting Engine Extensions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingAccountingEngineExtension_)
     async CreatemjBizAppsAccountingAccountingEngineExtension(
         @Arg('input', () => CreatemjBizAppsAccountingAccountingEngineExtensionInput) input: CreatemjBizAppsAccountingAccountingEngineExtensionInput,
@@ -785,60 +681,8 @@ export class UpdatemjBizAppsAccountingCompanyTaxNexusInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Company Tax Nexus
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingCompanyTaxNexusViewResult {
-    @Field(() => [mjBizAppsAccountingCompanyTaxNexus_])
-    Results: mjBizAppsAccountingCompanyTaxNexus_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingCompanyTaxNexus_)
 export class mjBizAppsAccountingCompanyTaxNexusResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingCompanyTaxNexusViewResult)
-    async RunmjBizAppsAccountingCompanyTaxNexusViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingCompanyTaxNexusViewResult)
-    async RunmjBizAppsAccountingCompanyTaxNexusViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingCompanyTaxNexusViewResult)
-    async RunmjBizAppsAccountingCompanyTaxNexusDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Company Tax Nexus';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingCompanyTaxNexus_, { nullable: true })
-    async mjBizAppsAccountingCompanyTaxNexus(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingCompanyTaxNexus_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Company Tax Nexus', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwCompanyTaxNexus')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Company Tax Nexus', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Company Tax Nexus', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingCompanyTaxNexus_)
     async CreatemjBizAppsAccountingCompanyTaxNexus(
         @Arg('input', () => CreatemjBizAppsAccountingCompanyTaxNexusInput) input: CreatemjBizAppsAccountingCompanyTaxNexusInput,
@@ -967,60 +811,8 @@ export class UpdatemjBizAppsAccountingCurrencyInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Currencies
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingCurrencyViewResult {
-    @Field(() => [mjBizAppsAccountingCurrency_])
-    Results: mjBizAppsAccountingCurrency_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingCurrency_)
 export class mjBizAppsAccountingCurrencyResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingCurrencyViewResult)
-    async RunmjBizAppsAccountingCurrencyViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingCurrencyViewResult)
-    async RunmjBizAppsAccountingCurrencyViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingCurrencyViewResult)
-    async RunmjBizAppsAccountingCurrencyDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Currencies';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingCurrency_, { nullable: true })
-    async mjBizAppsAccountingCurrency(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingCurrency_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Currencies', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwCurrencies')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Currencies', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Currencies', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingCurrency_)
     async CreatemjBizAppsAccountingCurrency(
         @Arg('input', () => CreatemjBizAppsAccountingCurrencyInput) input: CreatemjBizAppsAccountingCurrencyInput,
@@ -1166,60 +958,8 @@ export class UpdatemjBizAppsAccountingCurrencySpotRateInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Currency Spot Rates
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingCurrencySpotRateViewResult {
-    @Field(() => [mjBizAppsAccountingCurrencySpotRate_])
-    Results: mjBizAppsAccountingCurrencySpotRate_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingCurrencySpotRate_)
 export class mjBizAppsAccountingCurrencySpotRateResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingCurrencySpotRateViewResult)
-    async RunmjBizAppsAccountingCurrencySpotRateViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingCurrencySpotRateViewResult)
-    async RunmjBizAppsAccountingCurrencySpotRateViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingCurrencySpotRateViewResult)
-    async RunmjBizAppsAccountingCurrencySpotRateDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Currency Spot Rates';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingCurrencySpotRate_, { nullable: true })
-    async mjBizAppsAccountingCurrencySpotRate(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingCurrencySpotRate_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Currency Spot Rates', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwCurrencySpotRates')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Currency Spot Rates', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Currency Spot Rates', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingCurrencySpotRate_)
     async CreatemjBizAppsAccountingCurrencySpotRate(
         @Arg('input', () => CreatemjBizAppsAccountingCurrencySpotRateInput) input: CreatemjBizAppsAccountingCurrencySpotRateInput,
@@ -1391,60 +1131,8 @@ export class UpdatemjBizAppsAccountingDimensionValueInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Dimension Values
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingDimensionValueViewResult {
-    @Field(() => [mjBizAppsAccountingDimensionValue_])
-    Results: mjBizAppsAccountingDimensionValue_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingDimensionValue_)
 export class mjBizAppsAccountingDimensionValueResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingDimensionValueViewResult)
-    async RunmjBizAppsAccountingDimensionValueViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingDimensionValueViewResult)
-    async RunmjBizAppsAccountingDimensionValueViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingDimensionValueViewResult)
-    async RunmjBizAppsAccountingDimensionValueDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Dimension Values';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingDimensionValue_, { nullable: true })
-    async mjBizAppsAccountingDimensionValue(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingDimensionValue_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Dimension Values', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwDimensionValues')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Dimension Values', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Dimension Values', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingDimensionValue_)
     async CreatemjBizAppsAccountingDimensionValue(
         @Arg('input', () => CreatemjBizAppsAccountingDimensionValueInput) input: CreatemjBizAppsAccountingDimensionValueInput,
@@ -1572,60 +1260,8 @@ export class UpdatemjBizAppsAccountingDimensionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Dimensions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingDimensionViewResult {
-    @Field(() => [mjBizAppsAccountingDimension_])
-    Results: mjBizAppsAccountingDimension_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingDimension_)
 export class mjBizAppsAccountingDimensionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingDimensionViewResult)
-    async RunmjBizAppsAccountingDimensionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingDimensionViewResult)
-    async RunmjBizAppsAccountingDimensionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingDimensionViewResult)
-    async RunmjBizAppsAccountingDimensionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Dimensions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingDimension_, { nullable: true })
-    async mjBizAppsAccountingDimension(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingDimension_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Dimensions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwDimensions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Dimensions', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Dimensions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingDimension_)
     async CreatemjBizAppsAccountingDimension(
         @Arg('input', () => CreatemjBizAppsAccountingDimensionInput) input: CreatemjBizAppsAccountingDimensionInput,
@@ -1763,60 +1399,8 @@ export class UpdatemjBizAppsAccountingFinanceExceptionTypeInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Finance Exception Types
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingFinanceExceptionTypeViewResult {
-    @Field(() => [mjBizAppsAccountingFinanceExceptionType_])
-    Results: mjBizAppsAccountingFinanceExceptionType_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingFinanceExceptionType_)
 export class mjBizAppsAccountingFinanceExceptionTypeResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingFinanceExceptionTypeViewResult)
-    async RunmjBizAppsAccountingFinanceExceptionTypeViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingFinanceExceptionTypeViewResult)
-    async RunmjBizAppsAccountingFinanceExceptionTypeViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingFinanceExceptionTypeViewResult)
-    async RunmjBizAppsAccountingFinanceExceptionTypeDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Finance Exception Types';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingFinanceExceptionType_, { nullable: true })
-    async mjBizAppsAccountingFinanceExceptionType(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingFinanceExceptionType_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Finance Exception Types', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwFinanceExceptionTypes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Finance Exception Types', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Finance Exception Types', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingFinanceExceptionType_)
     async CreatemjBizAppsAccountingFinanceExceptionType(
         @Arg('input', () => CreatemjBizAppsAccountingFinanceExceptionTypeInput) input: CreatemjBizAppsAccountingFinanceExceptionTypeInput,
@@ -1914,6 +1498,10 @@ export class mjBizAppsAccountingFinanceException_ {
         
     @Field() 
     _mj__UpdatedAt: Date;
+        
+    @Field({nullable: true, description: "The UUID inside SourceRecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (SourceEntityID, SourceRecordUUID) can use an index. NULL when SourceRecordID holds no UUID. Read-only."}) 
+    @MaxLength(36)
+    SourceRecordUUID?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -2061,60 +1649,8 @@ export class UpdatemjBizAppsAccountingFinanceExceptionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Finance Exceptions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingFinanceExceptionViewResult {
-    @Field(() => [mjBizAppsAccountingFinanceException_])
-    Results: mjBizAppsAccountingFinanceException_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingFinanceException_)
 export class mjBizAppsAccountingFinanceExceptionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingFinanceExceptionViewResult)
-    async RunmjBizAppsAccountingFinanceExceptionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingFinanceExceptionViewResult)
-    async RunmjBizAppsAccountingFinanceExceptionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingFinanceExceptionViewResult)
-    async RunmjBizAppsAccountingFinanceExceptionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Finance Exceptions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingFinanceException_, { nullable: true })
-    async mjBizAppsAccountingFinanceException(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingFinanceException_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Finance Exceptions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwFinanceExceptions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Finance Exceptions', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Finance Exceptions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingFinanceException_)
     async CreatemjBizAppsAccountingFinanceException(
         @Arg('input', () => CreatemjBizAppsAccountingFinanceExceptionInput) input: CreatemjBizAppsAccountingFinanceExceptionInput,
@@ -2228,60 +1764,8 @@ export class UpdatemjBizAppsAccountingGLAccountLinkDimensionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: GL Account Link Dimensions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingGLAccountLinkDimensionViewResult {
-    @Field(() => [mjBizAppsAccountingGLAccountLinkDimension_])
-    Results: mjBizAppsAccountingGLAccountLinkDimension_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingGLAccountLinkDimension_)
 export class mjBizAppsAccountingGLAccountLinkDimensionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingGLAccountLinkDimensionViewResult)
-    async RunmjBizAppsAccountingGLAccountLinkDimensionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingGLAccountLinkDimensionViewResult)
-    async RunmjBizAppsAccountingGLAccountLinkDimensionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingGLAccountLinkDimensionViewResult)
-    async RunmjBizAppsAccountingGLAccountLinkDimensionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: GL Account Link Dimensions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingGLAccountLinkDimension_, { nullable: true })
-    async mjBizAppsAccountingGLAccountLinkDimension(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingGLAccountLinkDimension_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: GL Account Link Dimensions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwGLAccountLinkDimensions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: GL Account Link Dimensions', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: GL Account Link Dimensions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingGLAccountLinkDimension_)
     async CreatemjBizAppsAccountingGLAccountLinkDimension(
         @Arg('input', () => CreatemjBizAppsAccountingGLAccountLinkDimensionInput) input: CreatemjBizAppsAccountingGLAccountLinkDimensionInput,
@@ -2354,6 +1838,10 @@ export class mjBizAppsAccountingGLAccountLink_ {
         
     @Field() 
     _mj__UpdatedAt: Date;
+        
+    @Field({nullable: true, description: "The UUID inside RecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (EntityID, RecordUUID) can use an index. NULL when RecordID holds no UUID. Read-only."}) 
+    @MaxLength(36)
+    RecordUUID?: string;
         
     @Field({nullable: true}) 
     @MaxLength(200)
@@ -2451,60 +1939,8 @@ export class UpdatemjBizAppsAccountingGLAccountLinkInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: GL Account Links
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingGLAccountLinkViewResult {
-    @Field(() => [mjBizAppsAccountingGLAccountLink_])
-    Results: mjBizAppsAccountingGLAccountLink_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingGLAccountLink_)
 export class mjBizAppsAccountingGLAccountLinkResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingGLAccountLinkViewResult)
-    async RunmjBizAppsAccountingGLAccountLinkViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingGLAccountLinkViewResult)
-    async RunmjBizAppsAccountingGLAccountLinkViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingGLAccountLinkViewResult)
-    async RunmjBizAppsAccountingGLAccountLinkDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: GL Account Links';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingGLAccountLink_, { nullable: true })
-    async mjBizAppsAccountingGLAccountLink(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingGLAccountLink_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: GL Account Links', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwGLAccountLinks')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: GL Account Links', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: GL Account Links', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingGLAccountLink_)
     async CreatemjBizAppsAccountingGLAccountLink(
         @Arg('input', () => CreatemjBizAppsAccountingGLAccountLinkInput) input: CreatemjBizAppsAccountingGLAccountLinkInput,
@@ -2633,60 +2069,8 @@ export class UpdatemjBizAppsAccountingGLAccountRoleInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: GL Account Roles
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingGLAccountRoleViewResult {
-    @Field(() => [mjBizAppsAccountingGLAccountRole_])
-    Results: mjBizAppsAccountingGLAccountRole_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingGLAccountRole_)
 export class mjBizAppsAccountingGLAccountRoleResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingGLAccountRoleViewResult)
-    async RunmjBizAppsAccountingGLAccountRoleViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingGLAccountRoleViewResult)
-    async RunmjBizAppsAccountingGLAccountRoleViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingGLAccountRoleViewResult)
-    async RunmjBizAppsAccountingGLAccountRoleDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: GL Account Roles';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingGLAccountRole_, { nullable: true })
-    async mjBizAppsAccountingGLAccountRole(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingGLAccountRole_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: GL Account Roles', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwGLAccountRoles')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: GL Account Roles', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: GL Account Roles', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingGLAccountRole_)
     async CreatemjBizAppsAccountingGLAccountRole(
         @Arg('input', () => CreatemjBizAppsAccountingGLAccountRoleInput) input: CreatemjBizAppsAccountingGLAccountRoleInput,
@@ -2921,60 +2305,8 @@ export class UpdatemjBizAppsAccountingGLAccountInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: GL Accounts
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingGLAccountViewResult {
-    @Field(() => [mjBizAppsAccountingGLAccount_])
-    Results: mjBizAppsAccountingGLAccount_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingGLAccount_)
 export class mjBizAppsAccountingGLAccountResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingGLAccountViewResult)
-    async RunmjBizAppsAccountingGLAccountViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingGLAccountViewResult)
-    async RunmjBizAppsAccountingGLAccountViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingGLAccountViewResult)
-    async RunmjBizAppsAccountingGLAccountDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: GL Accounts';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingGLAccount_, { nullable: true })
-    async mjBizAppsAccountingGLAccount(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingGLAccount_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: GL Accounts', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwGLAccounts')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: GL Accounts', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: GL Accounts', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingGLAccount_)
     async CreatemjBizAppsAccountingGLAccount(
         @Arg('input', () => CreatemjBizAppsAccountingGLAccountInput) input: CreatemjBizAppsAccountingGLAccountInput,
@@ -3112,60 +2444,8 @@ export class UpdatemjBizAppsAccountingIntercompanyAccountMatchDimensionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Intercompany Account Match Dimensions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingIntercompanyAccountMatchDimensionViewResult {
-    @Field(() => [mjBizAppsAccountingIntercompanyAccountMatchDimension_])
-    Results: mjBizAppsAccountingIntercompanyAccountMatchDimension_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingIntercompanyAccountMatchDimension_)
 export class mjBizAppsAccountingIntercompanyAccountMatchDimensionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingIntercompanyAccountMatchDimensionViewResult)
-    async RunmjBizAppsAccountingIntercompanyAccountMatchDimensionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingIntercompanyAccountMatchDimensionViewResult)
-    async RunmjBizAppsAccountingIntercompanyAccountMatchDimensionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingIntercompanyAccountMatchDimensionViewResult)
-    async RunmjBizAppsAccountingIntercompanyAccountMatchDimensionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Intercompany Account Match Dimensions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingIntercompanyAccountMatchDimension_, { nullable: true })
-    async mjBizAppsAccountingIntercompanyAccountMatchDimension(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingIntercompanyAccountMatchDimension_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Intercompany Account Match Dimensions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwIntercompanyAccountMatchDimensions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Intercompany Account Match Dimensions', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Intercompany Account Match Dimensions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingIntercompanyAccountMatchDimension_)
     async CreatemjBizAppsAccountingIntercompanyAccountMatchDimension(
         @Arg('input', () => CreatemjBizAppsAccountingIntercompanyAccountMatchDimensionInput) input: CreatemjBizAppsAccountingIntercompanyAccountMatchDimensionInput,
@@ -3339,60 +2619,8 @@ export class UpdatemjBizAppsAccountingIntercompanyAccountMatchInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Intercompany Account Matches
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingIntercompanyAccountMatchViewResult {
-    @Field(() => [mjBizAppsAccountingIntercompanyAccountMatch_])
-    Results: mjBizAppsAccountingIntercompanyAccountMatch_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingIntercompanyAccountMatch_)
 export class mjBizAppsAccountingIntercompanyAccountMatchResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingIntercompanyAccountMatchViewResult)
-    async RunmjBizAppsAccountingIntercompanyAccountMatchViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingIntercompanyAccountMatchViewResult)
-    async RunmjBizAppsAccountingIntercompanyAccountMatchViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingIntercompanyAccountMatchViewResult)
-    async RunmjBizAppsAccountingIntercompanyAccountMatchDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Intercompany Account Matches';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingIntercompanyAccountMatch_, { nullable: true })
-    async mjBizAppsAccountingIntercompanyAccountMatch(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingIntercompanyAccountMatch_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Intercompany Account Matches', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwIntercompanyAccountMatches')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Intercompany Account Matches', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Intercompany Account Matches', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingIntercompanyAccountMatch_)
     async CreatemjBizAppsAccountingIntercompanyAccountMatch(
         @Arg('input', () => CreatemjBizAppsAccountingIntercompanyAccountMatchInput) input: CreatemjBizAppsAccountingIntercompanyAccountMatchInput,
@@ -3518,6 +2746,10 @@ export class mjBizAppsAccountingJournalEntry_ {
     @Field({nullable: true, description: "The user who approved the manual entry: never ApprovalRequestedByUserID. Set together with ApprovedAt."}) 
     @MaxLength(36)
     ApprovedByUserID?: string;
+        
+    @Field({nullable: true, description: "The UUID inside LinkedRecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (LinkedEntityID, LinkedRecordUUID) can use an index. NULL when LinkedRecordID holds no UUID. Read-only."}) 
+    @MaxLength(36)
+    LinkedRecordUUID?: string;
         
     @Field({nullable: true}) 
     @MaxLength(50)
@@ -3752,60 +2984,8 @@ export class UpdatemjBizAppsAccountingJournalEntryInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Journal Entries
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingJournalEntryViewResult {
-    @Field(() => [mjBizAppsAccountingJournalEntry_])
-    Results: mjBizAppsAccountingJournalEntry_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingJournalEntry_)
 export class mjBizAppsAccountingJournalEntryResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingJournalEntryViewResult)
-    async RunmjBizAppsAccountingJournalEntryViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntryViewResult)
-    async RunmjBizAppsAccountingJournalEntryViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntryViewResult)
-    async RunmjBizAppsAccountingJournalEntryDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Journal Entries';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingJournalEntry_, { nullable: true })
-    async mjBizAppsAccountingJournalEntry(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingJournalEntry_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Journal Entries', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwJournalEntries')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Journal Entries', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Journal Entries', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingJournalEntry_)
     async CreatemjBizAppsAccountingJournalEntry(
         @Arg('input', () => CreatemjBizAppsAccountingJournalEntryInput) input: CreatemjBizAppsAccountingJournalEntryInput,
@@ -3894,60 +3074,8 @@ export class UpdatemjBizAppsAccountingJournalEntryBatchSequenceInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Journal Entry Batch Sequences
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingJournalEntryBatchSequenceViewResult {
-    @Field(() => [mjBizAppsAccountingJournalEntryBatchSequence_])
-    Results: mjBizAppsAccountingJournalEntryBatchSequence_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingJournalEntryBatchSequence_)
 export class mjBizAppsAccountingJournalEntryBatchSequenceResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingJournalEntryBatchSequenceViewResult)
-    async RunmjBizAppsAccountingJournalEntryBatchSequenceViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntryBatchSequenceViewResult)
-    async RunmjBizAppsAccountingJournalEntryBatchSequenceViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntryBatchSequenceViewResult)
-    async RunmjBizAppsAccountingJournalEntryBatchSequenceDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Journal Entry Batch Sequences';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingJournalEntryBatchSequence_, { nullable: true })
-    async mjBizAppsAccountingJournalEntryBatchSequence(@Arg('ID', () => Int) ID: number, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingJournalEntryBatchSequence_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Journal Entry Batch Sequences', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwJournalEntryBatchSequences')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Journal Entry Batch Sequences', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Journal Entry Batch Sequences', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingJournalEntryBatchSequence_)
     async CreatemjBizAppsAccountingJournalEntryBatchSequence(
         @Arg('input', () => CreatemjBizAppsAccountingJournalEntryBatchSequenceInput) input: CreatemjBizAppsAccountingJournalEntryBatchSequenceInput,
@@ -4369,60 +3497,8 @@ export class UpdatemjBizAppsAccountingJournalEntryBatchInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Journal Entry Batches
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingJournalEntryBatchViewResult {
-    @Field(() => [mjBizAppsAccountingJournalEntryBatch_])
-    Results: mjBizAppsAccountingJournalEntryBatch_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingJournalEntryBatch_)
 export class mjBizAppsAccountingJournalEntryBatchResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingJournalEntryBatchViewResult)
-    async RunmjBizAppsAccountingJournalEntryBatchViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntryBatchViewResult)
-    async RunmjBizAppsAccountingJournalEntryBatchViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntryBatchViewResult)
-    async RunmjBizAppsAccountingJournalEntryBatchDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Journal Entry Batches';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingJournalEntryBatch_, { nullable: true })
-    async mjBizAppsAccountingJournalEntryBatch(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingJournalEntryBatch_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Journal Entry Batches', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwJournalEntryBatches')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Journal Entry Batches', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Journal Entry Batches', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingJournalEntryBatch_)
     async CreatemjBizAppsAccountingJournalEntryBatch(
         @Arg('input', () => CreatemjBizAppsAccountingJournalEntryBatchInput) input: CreatemjBizAppsAccountingJournalEntryBatchInput,
@@ -4541,60 +3617,8 @@ export class UpdatemjBizAppsAccountingJournalEntryLineDimensionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Journal Entry Line Dimensions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingJournalEntryLineDimensionViewResult {
-    @Field(() => [mjBizAppsAccountingJournalEntryLineDimension_])
-    Results: mjBizAppsAccountingJournalEntryLineDimension_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingJournalEntryLineDimension_)
 export class mjBizAppsAccountingJournalEntryLineDimensionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingJournalEntryLineDimensionViewResult)
-    async RunmjBizAppsAccountingJournalEntryLineDimensionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntryLineDimensionViewResult)
-    async RunmjBizAppsAccountingJournalEntryLineDimensionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntryLineDimensionViewResult)
-    async RunmjBizAppsAccountingJournalEntryLineDimensionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Journal Entry Line Dimensions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingJournalEntryLineDimension_, { nullable: true })
-    async mjBizAppsAccountingJournalEntryLineDimension(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingJournalEntryLineDimension_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Journal Entry Line Dimensions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwJournalEntryLineDimensions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Journal Entry Line Dimensions', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Journal Entry Line Dimensions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingJournalEntryLineDimension_)
     async CreatemjBizAppsAccountingJournalEntryLineDimension(
         @Arg('input', () => CreatemjBizAppsAccountingJournalEntryLineDimensionInput) input: CreatemjBizAppsAccountingJournalEntryLineDimensionInput,
@@ -4780,60 +3804,8 @@ export class UpdatemjBizAppsAccountingJournalEntryLineInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Journal Entry Lines
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingJournalEntryLineViewResult {
-    @Field(() => [mjBizAppsAccountingJournalEntryLine_])
-    Results: mjBizAppsAccountingJournalEntryLine_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingJournalEntryLine_)
 export class mjBizAppsAccountingJournalEntryLineResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingJournalEntryLineViewResult)
-    async RunmjBizAppsAccountingJournalEntryLineViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntryLineViewResult)
-    async RunmjBizAppsAccountingJournalEntryLineViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntryLineViewResult)
-    async RunmjBizAppsAccountingJournalEntryLineDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Journal Entry Lines';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingJournalEntryLine_, { nullable: true })
-    async mjBizAppsAccountingJournalEntryLine(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingJournalEntryLine_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Journal Entry Lines', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwJournalEntryLines')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Journal Entry Lines', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Journal Entry Lines', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingJournalEntryLine_)
     async CreatemjBizAppsAccountingJournalEntryLine(
         @Arg('input', () => CreatemjBizAppsAccountingJournalEntryLineInput) input: CreatemjBizAppsAccountingJournalEntryLineInput,
@@ -4936,60 +3908,8 @@ export class UpdatemjBizAppsAccountingJournalEntrySequenceInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Journal Entry Sequences
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingJournalEntrySequenceViewResult {
-    @Field(() => [mjBizAppsAccountingJournalEntrySequence_])
-    Results: mjBizAppsAccountingJournalEntrySequence_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingJournalEntrySequence_)
 export class mjBizAppsAccountingJournalEntrySequenceResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingJournalEntrySequenceViewResult)
-    async RunmjBizAppsAccountingJournalEntrySequenceViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntrySequenceViewResult)
-    async RunmjBizAppsAccountingJournalEntrySequenceViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntrySequenceViewResult)
-    async RunmjBizAppsAccountingJournalEntrySequenceDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Journal Entry Sequences';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingJournalEntrySequence_, { nullable: true })
-    async mjBizAppsAccountingJournalEntrySequence(@Arg('CompanyID', () => String) CompanyID: string, @Arg('FiscalYear', () => Int) FiscalYear: number, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingJournalEntrySequence_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Journal Entry Sequences', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwJournalEntrySequences')} WHERE ${provider.QuoteIdentifier('CompanyID')}=${provider.BuildParameterPlaceholder(0)} AND ${provider.QuoteIdentifier('FiscalYear')}=${provider.BuildParameterPlaceholder(1)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Journal Entry Sequences', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [CompanyID, FiscalYear], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Journal Entry Sequences', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingJournalEntrySequence_)
     async CreatemjBizAppsAccountingJournalEntrySequence(
         @Arg('input', () => CreatemjBizAppsAccountingJournalEntrySequenceInput) input: CreatemjBizAppsAccountingJournalEntrySequenceInput,
@@ -5126,60 +4046,8 @@ export class UpdatemjBizAppsAccountingJournalEntryTypeInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Journal Entry Types
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingJournalEntryTypeViewResult {
-    @Field(() => [mjBizAppsAccountingJournalEntryType_])
-    Results: mjBizAppsAccountingJournalEntryType_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingJournalEntryType_)
 export class mjBizAppsAccountingJournalEntryTypeResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingJournalEntryTypeViewResult)
-    async RunmjBizAppsAccountingJournalEntryTypeViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntryTypeViewResult)
-    async RunmjBizAppsAccountingJournalEntryTypeViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingJournalEntryTypeViewResult)
-    async RunmjBizAppsAccountingJournalEntryTypeDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Journal Entry Types';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingJournalEntryType_, { nullable: true })
-    async mjBizAppsAccountingJournalEntryType(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingJournalEntryType_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Journal Entry Types', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwJournalEntryTypes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Journal Entry Types', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Journal Entry Types', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingJournalEntryType_)
     async CreatemjBizAppsAccountingJournalEntryType(
         @Arg('input', () => CreatemjBizAppsAccountingJournalEntryTypeInput) input: CreatemjBizAppsAccountingJournalEntryTypeInput,
@@ -5305,60 +4173,8 @@ export class UpdatemjBizAppsAccountingTaxAuthorityInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Tax Authorities
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingTaxAuthorityViewResult {
-    @Field(() => [mjBizAppsAccountingTaxAuthority_])
-    Results: mjBizAppsAccountingTaxAuthority_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingTaxAuthority_)
 export class mjBizAppsAccountingTaxAuthorityResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingTaxAuthorityViewResult)
-    async RunmjBizAppsAccountingTaxAuthorityViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingTaxAuthorityViewResult)
-    async RunmjBizAppsAccountingTaxAuthorityViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingTaxAuthorityViewResult)
-    async RunmjBizAppsAccountingTaxAuthorityDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Tax Authorities';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingTaxAuthority_, { nullable: true })
-    async mjBizAppsAccountingTaxAuthority(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingTaxAuthority_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Tax Authorities', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwTaxAuthorities')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Tax Authorities', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Tax Authorities', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingTaxAuthority_)
     async CreatemjBizAppsAccountingTaxAuthority(
         @Arg('input', () => CreatemjBizAppsAccountingTaxAuthorityInput) input: CreatemjBizAppsAccountingTaxAuthorityInput,
@@ -5578,60 +4394,8 @@ export class UpdatemjBizAppsAccountingTaxJurisdictionInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Tax Jurisdictions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingTaxJurisdictionViewResult {
-    @Field(() => [mjBizAppsAccountingTaxJurisdiction_])
-    Results: mjBizAppsAccountingTaxJurisdiction_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingTaxJurisdiction_)
 export class mjBizAppsAccountingTaxJurisdictionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingTaxJurisdictionViewResult)
-    async RunmjBizAppsAccountingTaxJurisdictionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingTaxJurisdictionViewResult)
-    async RunmjBizAppsAccountingTaxJurisdictionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingTaxJurisdictionViewResult)
-    async RunmjBizAppsAccountingTaxJurisdictionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Tax Jurisdictions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingTaxJurisdiction_, { nullable: true })
-    async mjBizAppsAccountingTaxJurisdiction(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingTaxJurisdiction_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Tax Jurisdictions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwTaxJurisdictions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Tax Jurisdictions', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Tax Jurisdictions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingTaxJurisdiction_)
     async CreatemjBizAppsAccountingTaxJurisdiction(
         @Arg('input', () => CreatemjBizAppsAccountingTaxJurisdictionInput) input: CreatemjBizAppsAccountingTaxJurisdictionInput,
@@ -5801,60 +4565,8 @@ export class UpdatemjBizAppsAccountingTaxLiabilityInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Tax Liabilities
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingTaxLiabilityViewResult {
-    @Field(() => [mjBizAppsAccountingTaxLiability_])
-    Results: mjBizAppsAccountingTaxLiability_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingTaxLiability_)
 export class mjBizAppsAccountingTaxLiabilityResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingTaxLiabilityViewResult)
-    async RunmjBizAppsAccountingTaxLiabilityViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingTaxLiabilityViewResult)
-    async RunmjBizAppsAccountingTaxLiabilityViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingTaxLiabilityViewResult)
-    async RunmjBizAppsAccountingTaxLiabilityDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Tax Liabilities';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingTaxLiability_, { nullable: true })
-    async mjBizAppsAccountingTaxLiability(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingTaxLiability_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Tax Liabilities', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwTaxLiabilities')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Tax Liabilities', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Tax Liabilities', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingTaxLiability_)
     async CreatemjBizAppsAccountingTaxLiability(
         @Arg('input', () => CreatemjBizAppsAccountingTaxLiabilityInput) input: CreatemjBizAppsAccountingTaxLiabilityInput,
@@ -5996,60 +4708,8 @@ export class UpdatemjBizAppsAccountingTaxRateInput {
 //****************************************************************************
 // RESOLVER for MJ_BizApps_Accounting: Tax Rates
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsAccountingTaxRateViewResult {
-    @Field(() => [mjBizAppsAccountingTaxRate_])
-    Results: mjBizAppsAccountingTaxRate_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsAccountingTaxRate_)
 export class mjBizAppsAccountingTaxRateResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsAccountingTaxRateViewResult)
-    async RunmjBizAppsAccountingTaxRateViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingTaxRateViewResult)
-    async RunmjBizAppsAccountingTaxRateViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsAccountingTaxRateViewResult)
-    async RunmjBizAppsAccountingTaxRateDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'MJ_BizApps_Accounting: Tax Rates';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsAccountingTaxRate_, { nullable: true })
-    async mjBizAppsAccountingTaxRate(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsAccountingTaxRate_ | null> {
-        this.CheckUserReadPermissions('MJ_BizApps_Accounting: Tax Rates', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsAccounting', 'vwTaxRates')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'MJ_BizApps_Accounting: Tax Rates', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('MJ_BizApps_Accounting: Tax Rates', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsAccountingTaxRate_)
     async CreatemjBizAppsAccountingTaxRate(
         @Arg('input', () => CreatemjBizAppsAccountingTaxRateInput) input: CreatemjBizAppsAccountingTaxRateInput,

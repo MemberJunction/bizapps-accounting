@@ -165,3 +165,44 @@
   border-radius: var(--mj-radius-lg);
   overflow: hidden;
 }
+
+@media (max-width: 768px) {
+  .coa-subheader {
+    margin: var(--mj-space-3) var(--mj-space-3) 0;
+  }
+  .coa-companyselect,
+  .coa-searchbox {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+  .coa-tree {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .coa-row {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding-right: 10px;
+  }
+  .coa-code {
+    min-width: 0;
+  }
+  .coa-name {
+    flex: 1 1 110px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .coa-spacer {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .coa-form {
+    grid-template-columns: 1fr;
+  }
+  .coa-view__row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
