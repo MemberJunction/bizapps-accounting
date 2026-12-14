@@ -79,29 +79,31 @@
       @if (Members.length === 0) {
         <div class="bdp__empty">No journal entries are attached to this journal entry batch.</div>
       } @else {
-        <table class="bdp__members">
-          <thead>
-            <tr><th>Entry №</th><th>Type</th><th>Status</th><th>Effective</th><th>Source</th><th>Memo</th></tr>
-          </thead>
-          <tbody>
-            @for (m of Members; track m.ID) {
-              <tr>
-                <td class="mono">{{ m.EntryNumber }}</td>
-                <td>{{ m.EntryType }}</td>
-                <td>{{ m.Status }}</td>
-                <td>{{ m.EffectiveDate ? (m.EffectiveDate | date: 'mediumDate' : 'UTC') : '—' }}</td>
-                <td class="bdp__source">
-                  @if (SourceOf(m.ID); as src) {
-                    <button type="button" class="bdp__source-link" (click)="OpenSource(src)" [title]="'Open the ' + src.EntityLabel + ' record that created this entry (closes this panel)'">{{ SourceText(src) }}</button>
-                  } @else {
-                    <span class="bdp__source-none" title="Manual entry — no source record">Manual</span>
-                  }
-                </td>
-                <td class="bdp__memo">{{ m.Description || '—' }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+        <div class="bdp__members-wrap">
+          <table class="bdp__members">
+            <thead>
+              <tr><th>Entry №</th><th>Type</th><th>Status</th><th>Effective</th><th>Source</th><th>Memo</th></tr>
+            </thead>
+            <tbody>
+              @for (m of Members; track m.ID) {
+                <tr>
+                  <td class="mono">{{ m.EntryNumber }}</td>
+                  <td>{{ m.EntryType }}</td>
+                  <td>{{ m.Status }}</td>
+                  <td>{{ m.EffectiveDate ? (m.EffectiveDate | date: 'mediumDate' : 'UTC') : '—' }}</td>
+                  <td class="bdp__source">
+                    @if (SourceOf(m.ID); as src) {
+                      <button type="button" class="bdp__source-link" (click)="OpenSource(src)" [title]="'Open the ' + src.EntityLabel + ' record that created this entry (closes this panel)'">{{ SourceText(src) }}</button>
+                    } @else {
+                      <span class="bdp__source-none" title="Manual entry — no source record">Manual</span>
+                    }
+                  </td>
+                  <td class="bdp__memo">{{ m.Description || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
         @if (MembersTruncated) {
           <div class="bdp__truncated">Showing the first {{ Members.length }} of {{ MemberCount }} entries — open the full journal entry batch for the rest.</div>
         }

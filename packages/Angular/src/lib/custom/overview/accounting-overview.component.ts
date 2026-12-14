@@ -1013,6 +1013,22 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
             color: var(--mj-text-muted, #64748b);
             font-size: 13px;
         }
+
+        @media (max-width: 640px) {
+            .mja-overview {
+                padding: 12px;
+            }
+            .mja-head-card,
+            .mja-card {
+                padding: 14px;
+            }
+            .mja-card-header {
+                flex-wrap: wrap;
+            }
+            .mja-empty-box-text {
+                min-width: 0;
+            }
+        }
     `]
 })
 export class AccountingOverviewPageComponent implements OnInit {

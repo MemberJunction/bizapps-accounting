@@ -36,6 +36,8 @@
   /* Both axes, always — see (2) above. */
   overflow-x: auto;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
   border: 1px solid var(--mj-border-default);
   border-radius: 10px;
   background: var(--mj-bg-surface);
