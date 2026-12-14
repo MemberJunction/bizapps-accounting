@@ -2429,7 +2429,7 @@ export class mjBizAppsAccountingAccountingCompanyProfileEntity extends BaseEntit
     * * CompanyCode: The company code must be uppercase, contain only alphanumeric characters, underscores, or hyphens, and be between 2 and 20 characters in length.
     * * FiscalYearStartDay: The fiscal year start day must be a valid day of the month, between 1 and 31.
     * * FiscalYearStartMonth: The fiscal year start month must be a valid calendar month between 1 (January) and 12 (December).
-    * * ManualJournalEntryApprovalThreshold: The manual journal entry approval threshold, when specified, must be zero or greater to prevent negative approval limits.
+    * * ManualJournalEntryApprovalThreshold: Manual journal entry approval threshold, when specified, must be 0 or greater
     * * Table-Level: A company cannot be set as its own parent company. This prevents circular parent-child relationships in the accounting company hierarchy.
     * @public
     * @method
@@ -2506,7 +2506,7 @@ export class mjBizAppsAccountingAccountingCompanyProfileEntity extends BaseEntit
     }
 
     /**
-    * The manual journal entry approval threshold, when specified, must be zero or greater to prevent negative approval limits.
+    * Manual journal entry approval threshold, when specified, must be 0 or greater
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
@@ -2515,7 +2515,7 @@ export class mjBizAppsAccountingAccountingCompanyProfileEntity extends BaseEntit
     	if (this.ManualJournalEntryApprovalThreshold != null && this.ManualJournalEntryApprovalThreshold < 0) {
     		result.Errors.push(new ValidationErrorInfo(
     			"ManualJournalEntryApprovalThreshold",
-    			"Manual journal entry approval threshold cannot be negative.",
+    			"Manual journal entry approval threshold must be 0 or greater.",
     			this.ManualJournalEntryApprovalThreshold,
     			ValidationErrorType.Failure
     		));
@@ -6265,9 +6265,9 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
 
     /**
     * Validate() method override for MJ_BizApps_Accounting: Journal Entries entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * Table-Level: If a journal entry is approved, the approval date, approver, and approval level must all be recorded; if it is not approved, both the approval date and approver must be empty.
-    * * Table-Level: Approval level and the user who requested approval must either both be provided or both be left empty.
-    * * Table-Level: A journal entry that has an approval level and belongs to a journal entry batch must have an approval timestamp
+    * * Table-Level: Approval timestamp, approver user, and approval level must all be provided together when a journal entry is approved, or both the approval timestamp and approver user must be empty when it is not approved.
+    * * Table-Level: Approval level and the user who requested approval must either both be provided or both be left blank
+    * * Table-Level: A journal entry assigned to a batch cannot have an approval level unless it has been approved
     * * Table-Level: If a record's status is set to 'GLPosted', a GL Posted Date must be provided to record when the transaction was posted.
     * * Table-Level: A journal entry must either be in 'Pending' status or be associated with a journal entry batch. Journal entries with any other status are required to have a batch assigned.
     * * Table-Level: Both the Linked Entity and Linked Record must be provided together, or both must be left empty, to ensure a complete link reference.
@@ -6279,9 +6279,9 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     */
     public override Validate(): ValidationResult {
         const result = super.Validate();
-        this.ValidateApprovalDetails(result);
-        this.ValidateApprovalLevelAndRequestedByUserID(result);
-        this.ValidateApprovedAtWhenApprovalLevelAndBatchSet(result);
+        this.ValidateApprovalFieldsConsistency(result);
+        this.ValidateApprovalLevelAndRequestedByUser(result);
+        this.ValidateApprovalLevelWithJournalEntryBatchID(result);
         this.ValidateGLPostedAtWhenStatusIsGLPosted(result);
         this.ValidateJournalEntryBatchIDRequiredWhenNotPending(result);
         this.ValidateLinkedEntityAndRecordBothOrNeither(result);
@@ -6293,18 +6293,18 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     }
 
     /**
-    * If a journal entry is approved, the approval date, approver, and approval level must all be recorded; if it is not approved, both the approval date and approver must be empty.
+    * Approval timestamp, approver user, and approval level must all be provided together when a journal entry is approved, or both the approval timestamp and approver user must be empty when it is not approved.
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateApprovalDetails(result: ValidationResult) {
+    public ValidateApprovalFieldsConsistency(result: ValidationResult) {
     	const isUnapproved = this.ApprovedAt == null && this.ApprovedByUserID == null;
-    	const isApproved = this.ApprovedAt != null && this.ApprovedByUserID != null && this.ApprovalLevel != null;
-    	if (!isUnapproved && !isApproved) {
+    	const isFullyApproved = this.ApprovedAt != null && this.ApprovedByUserID != null && this.ApprovalLevel != null;
+    	if (!isUnapproved && !isFullyApproved) {
     		result.Errors.push(new ValidationErrorInfo(
     			"ApprovedAt",
-    			"Approval timestamp, approver, and approval level must all be provided when approved, or approval timestamp and approver must both be empty when not approved.",
+    			"When a journal entry is approved, Approval Timestamp, Approved By User, and Approval Level must all be provided. When unapproved, Approval Timestamp and Approved By User must both be empty.",
     			this.ApprovedAt,
     			ValidationErrorType.Failure
     		));
@@ -6312,15 +6312,15 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     }
 
     /**
-    * Approval level and the user who requested approval must either both be provided or both be left empty.
+    * Approval level and the user who requested approval must either both be provided or both be left blank
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateApprovalLevelAndRequestedByUserID(result: ValidationResult) {
+    public ValidateApprovalLevelAndRequestedByUser(result: ValidationResult) {
     	const hasApprovalLevel = this.ApprovalLevel != null;
-    	const hasApprovalRequestedBy = this.ApprovalRequestedByUserID != null;
-    	if (hasApprovalLevel !== hasApprovalRequestedBy) {
+    	const hasRequestedByUser = this.ApprovalRequestedByUserID != null;
+    	if (hasApprovalLevel !== hasRequestedByUser) {
     		result.Errors.push(new ValidationErrorInfo(
     			"ApprovalLevel",
     			"Approval level and approval requested by user must either both be set or both be empty.",
@@ -6331,16 +6331,16 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     }
 
     /**
-    * A journal entry that has an approval level and belongs to a journal entry batch must have an approval timestamp
+    * A journal entry assigned to a batch cannot have an approval level unless it has been approved
     * @param result - the ValidationResult object to add any errors or warnings to
     * @public
     * @method
     */
-    public ValidateApprovedAtWhenApprovalLevelAndBatchSet(result: ValidationResult) {
+    public ValidateApprovalLevelWithJournalEntryBatchID(result: ValidationResult) {
     	if (this.ApprovalLevel != null && this.JournalEntryBatchID != null && this.ApprovedAt == null) {
     		result.Errors.push(new ValidationErrorInfo(
     			"ApprovedAt",
-    			"Approved At is required when Approval Level and Journal Entry Batch are specified.",
+    			"A journal entry in a batch with an approval level must have an approval date.",
     			this.ApprovedAt,
     			ValidationErrorType.Failure
     		));
