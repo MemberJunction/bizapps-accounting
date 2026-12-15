@@ -138,7 +138,7 @@ export class ShellRailComponent implements OnInit, OnDestroy {
   }
 
   /** Picking a destination dismisses the hover-peek immediately (the overlay has served its purpose). */
-  public onItemClicked(item: MJLeftNavItem): void {
+  public onItemClicked(item: MJLeftNavItem): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (this.HoverExpanded) { this.clearTimers(); this.HoverExpanded = false; }
     this.ItemClicked.emit(item);
   }

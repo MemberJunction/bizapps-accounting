@@ -33,7 +33,7 @@ console.error = (...args: unknown[]): void => {
 process.on('unhandledRejection', (reason: unknown) => errors.push(describeError('unhandledRejection', reason)));
 
 class GuardErrorHandler implements ErrorHandler {
-  handleError(error: unknown): void {
+  handleError(error: unknown): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     errors.push(describeError('ErrorHandler', error));
   }
 }

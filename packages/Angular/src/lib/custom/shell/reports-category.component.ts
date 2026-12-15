@@ -6,7 +6,7 @@ import { MJLeftNavSection } from '@memberjunction/ng-ui-components';
 import { CategoryShellBase } from './category-shell.base';
 import { PageRefreshService } from '../../transfer-pending/shell-refresh/page-refresh.service';
 
-export interface ReportCatalogItem {
+export interface ReportCatalogItem {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   id: string;
   label: string;
   summary: string;

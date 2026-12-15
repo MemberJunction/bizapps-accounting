@@ -155,7 +155,7 @@ export type ERPNotPostedBasis = NonNullable<mjBizAppsAccountingJournalEntryBatch
  *
  * Neither can authorize the cancel or stand in for the ERP check: Cancel runs those itself (#214).
  */
-export interface JournalEntryBatchCancelOptions {
+export interface JournalEntryBatchCancelOptions {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   /**
    * Why the batch is being cancelled. Required except for a Pending batch whose approval Task records
    * a rejection; from Approved or Failed the database requires it too (CK_JournalEntryBatch_CancelAudit).

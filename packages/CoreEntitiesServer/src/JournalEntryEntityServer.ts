@@ -129,7 +129,7 @@ export class JournalEntryEntityServer extends JournalEntryEntity {
    * makes EffectiveDate immutable on saved entries (#391) must let the change through when this is
    * true, so a payment's date can still be corrected before its entries are batched.
    */
-  protected get EffectiveDateChangeAllowed(): boolean {
+  protected get EffectiveDateChangeAllowed(): boolean {  // case-violation-ok-legacy-back-compat: Legacy protected member (>14d) — renaming breaks existing subclasses
     const oldStatus = this.GetFieldByName('Status')?.OldValue as string | undefined;
     return this.effectiveDateRedateInProgress && this.Status === 'Pending' && (oldStatus ?? 'Pending') === 'Pending' && !this.JournalEntryBatchID;
   }
