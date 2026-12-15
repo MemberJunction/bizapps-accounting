@@ -52,7 +52,7 @@ const decisionQueues = new Map<string, Promise<void>>();
  * Run `work` once every earlier decision on the same batch has finished, so the Accounting decision
  * and the hook it sets off never approve or cancel one batch at the same time.
  */
-export async function withBatchDecisionLock<T>(batchId: string, work: () => Promise<T>): Promise<T> {
+export async function withBatchDecisionLock<T>(batchId: string, work: () => Promise<T>): Promise<T> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const key = batchId.toLowerCase();
   const previous = decisionQueues.get(key) ?? Promise.resolve();
   let release: () => void = () => undefined;
@@ -74,7 +74,7 @@ export async function withBatchDecisionLock<T>(batchId: string, work: () => Prom
  * The Accounting app's decision: check the decider and record the decision on the batch's approval
  * Task (TasksAppApprovalGate.recordDecision), then approve or cancel the batch.
  */
-export async function recordJournalEntryBatchDecision(
+export async function recordJournalEntryBatchDecision(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   batchId: string, outcome: TaskDecisionOutcomeCode, decidedByPersonId: string | undefined, notes: string | undefined,
   contextUser: UserInfo, provider: IMetadataProvider,
 ): Promise<void> {
@@ -89,7 +89,7 @@ export async function recordJournalEntryBatchDecision(
  * Task, as `contextUser` (the user who decided). Acts only on a Pending batch with a terminal decision.
  * A decision `contextUser` may not make is refused: the batch is left Pending and the Task reopened.
  */
-export async function applyApprovalTaskDecision(
+export async function applyApprovalTaskDecision(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   taskId: string, contextUser: UserInfo, provider: IMetadataProvider,
 ): Promise<ApprovalTaskDecisionResult> {
   const batchId = await findBatchForApprovalTask(taskId, contextUser, provider);

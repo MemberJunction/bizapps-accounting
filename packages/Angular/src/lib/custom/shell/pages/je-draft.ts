@@ -51,7 +51,7 @@ export interface JEAmountText {
     Credit: string;
 }
 
-export function newAmountText(): JEAmountText {
+export function newAmountText(): JEAmountText {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return { Debit: '', Credit: '' };
 }
 
@@ -59,7 +59,7 @@ export function newAmountText(): JEAmountText {
  * Parse a money box. Blank → 0 (an untouched side is not an error). Anything non-numeric → NaN,
  * which `TextIssue` reports rather than silently coercing to 0 — a typo must never book as zero.
  */
-export function parseMoney(text: string): number {
+export function parseMoney(text: string): number {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const t = (text ?? '').trim();
     if (t === '') return 0;
     return Number(t.replace(/,/g, ''));
@@ -98,7 +98,7 @@ export function LiveLines(entry: JournalEntryEntity): JournalEntryLineEntity[] {
 }
 
 /** Running totals for the balance strip, read off the entity rather than re-parsed. */
-export function draftTotals(entry: JournalEntryEntity): { Debits: number; Credits: number } {
+export function draftTotals(entry: JournalEntryEntity): { Debits: number; Credits: number } {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     let Debits = 0;
     let Credits = 0;
     for (const line of LiveLines(entry)) {
@@ -120,7 +120,7 @@ export function draftTotals(entry: JournalEntryEntity): { Debits: number; Credit
  * dimension value belongs to its dimension, that the entry type is real — and derives the entry's
  * company from its accounts. A browser has a cache of those, and a cache is not an authority.
  */
-export function toCreateInput(state: JEDraftState): CreateJournalEntryInput {
+export function toCreateInput(state: JEDraftState): CreateJournalEntryInput {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const Lines: JournalEntryLineDraft[] = LiveLines(state.Entry).map((l) => {
         const debit = l.DebitAmount ?? 0;
         const credit = l.CreditAmount ?? 0;

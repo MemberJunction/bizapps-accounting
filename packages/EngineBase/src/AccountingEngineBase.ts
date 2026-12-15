@@ -70,7 +70,7 @@ export class AccountingResolutionError extends Error {
   }
 }
 
-export function isAccountingResolutionError(e: unknown): e is AccountingResolutionError {
+export function isAccountingResolutionError(e: unknown): e is AccountingResolutionError {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return e instanceof AccountingResolutionError;
 }
 
@@ -219,7 +219,7 @@ export interface LinkCandidate {
 }
 
 /** Active + window covers `asOf` (null bounds are open; StartedAt/EndedAt inclusive). */
-export function linkCovers(c: LinkCandidate, asOf: Date): boolean {
+export function linkCovers(c: LinkCandidate, asOf: Date): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (c.Status !== 'Active') return false;
   const started = c.StartedAt ? new Date(c.StartedAt).getTime() : null;
   const ended = c.EndedAt ? new Date(c.EndedAt).getTime() : null;
@@ -236,7 +236,7 @@ export function linkCovers(c: LinkCandidate, asOf: Date): boolean {
  * Returns -1 when none qualify. Exported for unit tests. One-cardinality roles only —
  * Many roles use `coveringActiveLinkIndexes` so they cannot silently pick a bank.
  */
-export function pickActiveLinkIndex(candidates: LinkCandidate[], asOf: Date): number {
+export function pickActiveLinkIndex(candidates: LinkCandidate[], asOf: Date): number {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   let winner = -1;
   let winnerStarted: number | null = null;
   candidates.forEach((c, i) => {
@@ -254,7 +254,7 @@ export function pickActiveLinkIndex(candidates: LinkCandidate[], asOf: Date): nu
  * Every Active candidate whose window covers `asOf`, in input order.
  * The Many-role primitive — no latest-StartedAt winner.
  */
-export function coveringActiveLinkIndexes(candidates: LinkCandidate[], asOf: Date): number[] {
+export function coveringActiveLinkIndexes(candidates: LinkCandidate[], asOf: Date): number[] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const out: number[] = [];
   candidates.forEach((c, i) => {
     if (linkCovers(c, asOf)) out.push(i);

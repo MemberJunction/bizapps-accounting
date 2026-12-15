@@ -25,7 +25,7 @@ function resultCodeOf(result: { Success?: boolean; Result?: { ResultCode?: strin
   return result.Result?.ResultCode ?? (result.Success ? 'SUCCESS' : 'ERROR');
 }
 
-export async function defaultAccountingVerbRunner(call: AccountingVerbCall): Promise<AccountingVerbResult> {
+export async function defaultAccountingVerbRunner(call: AccountingVerbCall): Promise<AccountingVerbResult> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   try {
     const engine = ActionEngineServer.Instance;
     if (!engine?.RunAction) {

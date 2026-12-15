@@ -193,7 +193,7 @@ export class DispatchStatusPageComponent extends BaseAngularComponent implements
   // ─── filter → grid ───────────────────────────────────────────────────────────
 
   /** Recompute the grid's RunViewParams, then the count + the failed strip, from one filter source. */
-  public applyFilters(): void {
+  public applyFilters(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.GridParams = {
       EntityName: BATCH_ENTITY,
       ExtraFilter: this.buildFilter() || undefined,

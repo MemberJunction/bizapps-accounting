@@ -122,7 +122,7 @@ function readBatchOptions(params: RunActionParams): BuildJournalEntryBatchOption
  * on in `zone` (golive #168 — `2026-09-30T19:00:00-05:00` is UTC midnight, which `new Date()` made the
  * 1st). Anything else throws, naming `Cutoff`. The result is always a day at UTC midnight.
  */
-export function resolveCutoff(explicitCutoff: string | undefined, mode: string | undefined, now: Date, zone: string): Date | null {
+export function resolveCutoff(explicitCutoff: string | undefined, mode: string | undefined, now: Date, zone: string): Date | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (explicitCutoff) {
     const cutoff = requireDateBound(explicitCutoff, 'Accounting.BuildJournalEntryBatches: Cutoff');
     return FromCalendarDay(IsCalendarDay(cutoff) ? cutoff : CalendarDayIn(new Date(cutoff), zone));
@@ -141,7 +141,7 @@ export function resolveCutoff(explicitCutoff: string | undefined, mode: string |
  * unattended run does not post ahead of the day it runs. No cutoff, no window end: null, and the
  * engine dates the batch today.
  */
-export function postingDateForCutoff(cutoff: Date | null, now: Date, zone: string): Date | null {
+export function postingDateForCutoff(cutoff: Date | null, now: Date, zone: string): Date | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (!cutoff) return null;
   const today = CalendarDayIn(now, zone);
   const cutoffDay = ToCalendarDay(cutoff) ?? today;

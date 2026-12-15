@@ -12,12 +12,12 @@ import { BusinessTimeZoneEngine, CalendarDayIn, IsCalendarDay, type CalendarDay 
  * `BusinessTimeZoneEngine` is already configured; use {@link loadTodayBusiness} when it may not be.
  * Sync and provider-free so the business-day-semantics tests can call it directly.
  */
-export function todayBusiness(companyID?: string): Date {
+export function todayBusiness(companyID?: string): Date {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return BusinessTimeZoneEngine.Instance.TodayAsDate(companyID);
 }
 
 /** Configures `BusinessTimeZoneEngine` (a no-op once loaded), then returns {@link todayBusiness}. */
-export async function loadTodayBusiness(contextUser: UserInfo, provider: IMetadataProvider, companyID?: string): Promise<Date> {
+export async function loadTodayBusiness(contextUser: UserInfo, provider: IMetadataProvider, companyID?: string): Promise<Date> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   await BusinessTimeZoneEngine.Instance.Config(false, contextUser, provider);
   return todayBusiness(companyID);
 }
@@ -30,7 +30,7 @@ export async function loadTodayBusiness(contextUser: UserInfo, provider: IMetada
  * loaded); `companyID` picks that company's zone once the engine carries one (today it is the
  * app-wide `BizApps.BusinessTimeZone`).
  */
-export async function loadBusinessDayOf(instant: Date, contextUser: UserInfo, provider: IMetadataProvider, companyID?: string): Promise<CalendarDay> {
+export async function loadBusinessDayOf(instant: Date, contextUser: UserInfo, provider: IMetadataProvider, companyID?: string): Promise<CalendarDay> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   await BusinessTimeZoneEngine.Instance.Config(false, contextUser, provider);
   return CalendarDayIn(instant, BusinessTimeZoneEngine.Instance.Resolve(companyID));
 }
@@ -52,7 +52,7 @@ const ISO_INSTANT = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?
  * day or a real instant: `new Date('garbage')` would throw a bare `RangeError` deep in the engine, and
  * `new Date('2026-02-30')` silently rolls over to 2 March.
  */
-export function requireDateBound<T extends DateBound>(value: T, context: string): T {
+export function requireDateBound<T extends DateBound>(value: T, context: string): T {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) throw new Error(`${context}: not a valid date.`);
     return value;
@@ -83,7 +83,7 @@ export function requireDateBound<T extends DateBound>(value: T, context: string)
  *     midnight (7 PM Central) is therefore read as the following day; send a string to avoid that.
  * Configures `BusinessTimeZoneEngine` only when an instant needs the zone.
  */
-export async function loadBoundDay(
+export async function loadBoundDay(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   bound: DateBound, context: string, contextUser: UserInfo, provider: IMetadataProvider, companyID?: string,
 ): Promise<CalendarDay> {
   requireDateBound(bound, context);
@@ -106,7 +106,7 @@ const UTC_MIDNIGHT_TEXT = /^(\d{4}-\d{2}-\d{2})T00:00(?::00(?:\.0{1,9})?)?(?:Z|\
  * falls on; `2026-09-30T19:30:00-05:00` is 30 September, although its UTC day is 1 October.
  * Throws, naming `context`, on a value that is neither a calendar day nor a date-time with an offset.
  */
-export async function loadEffectiveDay(
+export async function loadEffectiveDay(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   value: DateBound, context: string, contextUser: UserInfo, provider: IMetadataProvider, companyID?: string,
 ): Promise<CalendarDay> {
   requireDateBound(value, context);
@@ -121,7 +121,7 @@ export async function loadEffectiveDay(
  * when it asked for none (golive #315). A prior or future month is allowed: the build screens ask the
  * user to confirm it, and the server does not second-guess that confirmation.
  */
-export async function loadPostingDay(
+export async function loadPostingDay(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   postingDate: DateBound | null | undefined, contextUser: UserInfo, provider: IMetadataProvider, companyID?: string,
 ): Promise<CalendarDay> {
   if (postingDate) return loadBoundDay(postingDate, 'Batch PostingDate', contextUser, provider, companyID);
@@ -138,7 +138,7 @@ const isUtcMidnight = (d: Date): boolean =>
  * calendar day first — a raw-loaded value can arrive as an ISO string at runtime despite the Date
  * type — so the comparison is day against day, never instant against instant.
  */
-export function laterBusinessDate(today: Date, other: Date | string): Date {
+export function laterBusinessDate(today: Date, other: Date | string): Date {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const day = toDateOnly(other);
   return day.getTime() > today.getTime() ? day : today;
 }

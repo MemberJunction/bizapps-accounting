@@ -129,7 +129,7 @@ export class JournalEntryEntityServer extends JournalEntryEntity {
    * makes EffectiveDate immutable on saved entries (#391) must let the change through when this is
    * true, so a payment's date can still be corrected before its entries are batched.
    */
-  protected get EffectiveDateChangeAllowed(): boolean {
+  protected get EffectiveDateChangeAllowed(): boolean {  // case-violation-ok-legacy-back-compat: Legacy protected member (>14d) — renaming breaks existing subclasses
     const oldStatus = this.GetFieldByName('Status')?.OldValue as string | undefined;
     return this.effectiveDateRedateInProgress && this.Status === 'Pending' && (oldStatus ?? 'Pending') === 'Pending' && !this.JournalEntryBatchID;
   }
@@ -373,7 +373,7 @@ export class JournalEntryEntityServer extends JournalEntryEntity {
 
     // Rule 5: W9 Attachment validation
     try {
-      await this.ValidateAttachment();
+      await this.validateAttachment();
     } catch (e: any) {
       result.Success = false;
       result.Errors.push(
@@ -822,7 +822,7 @@ export class JournalEntryEntityServer extends JournalEntryEntity {
 
   // ─── W9: attachment validation ────────────────────────────────────────────
 
-  private async ValidateAttachment(): Promise<void> {
+  private async validateAttachment(): Promise<void> {
     const fileId = this.FileID;
     if (!fileId) return;
     // fileId is client-set and interpolated into the filter — a plain UUID or the save fails (W9's
@@ -899,11 +899,11 @@ export class JournalEntryEntityServer extends JournalEntryEntity {
     if (!(await reversal.Save())) {
       throw new Error(`The reversal could not be saved: ${reversal.LatestResult?.CompleteMessage ?? 'unknown error'}`);
     }
-    await this.BackReferenceReversal(reversal.ID);
+    await this.backReferenceReversal(reversal.ID);
     return reversal;
   }
 
-  private async BackReferenceReversal(reversalId: string): Promise<void> {
+  private async backReferenceReversal(reversalId: string): Promise<void> {
     this.ReversedByJournalEntryID = reversalId;
     const ok = await super.Save();
     if (!ok) {

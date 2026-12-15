@@ -335,7 +335,7 @@ export class JournalEntryBatchDispatchDashboardComponent extends BaseDashboard {
   // ─── view helpers (template-facing) ──────────────────────────────────────
 
   /** An Approved batch (status flip happens with the CFO decision) can dispatch. */
-  public canDispatch(row: BatchRow): boolean {
+  public canDispatch(row: BatchRow): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return row.Status === 'Approved' && row.Approved === true && !row.Busy && this.mayOperateBatches();
   }
 
@@ -353,13 +353,13 @@ export class JournalEntryBatchDispatchDashboardComponent extends BaseDashboard {
    * would record a decision from: the company's approver, when they did not build the batch (#339).
    * The server check stays the authority.
    */
-  public canDecide(row: BatchRow): boolean {
+  public canDecide(row: BatchRow): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!MayDecideBatch(row, this.contextUser()?.ID, this.companyApprovers)) return false;
     return row.Status === 'Pending' && row.Approved !== true && !row.Busy;
   }
 
   /** Regenerate is offered on an OPEN (Pending) batch — it re-gathers candidates in place. */
-  public canRegenerate(row: BatchRow): boolean {
+  public canRegenerate(row: BatchRow): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return row.Status === 'Pending' && !row.Busy && this.mayOperateBatches();
   }
 
@@ -370,7 +370,7 @@ export class JournalEntryBatchDispatchDashboardComponent extends BaseDashboard {
    * company's approver or a holder of the batch-operator Authorization, and past approval the company's
    * approver or the user who approved it. The server check stays the authority.
    */
-  public canArchive(row: BatchRow): boolean {
+  public canArchive(row: BatchRow): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (IsErpAcceptedFailedBatch(row)) return false;
     if (!['Pending', 'Approved', 'Failed'].includes(row.Status) || row.Busy) return false;
     return MayArchiveBatch(row, this.contextUser()?.ID, this.companyApprovers, this.mayOperateBatches());
@@ -384,7 +384,7 @@ export class JournalEntryBatchDispatchDashboardComponent extends BaseDashboard {
    * authority. Not on a Failed batch carrying the ERP's reference: the ERP accepted it, and the server
    * refuses it.
    */
-  public canCancel(row: BatchRow): boolean {
+  public canCancel(row: BatchRow): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (IsErpAcceptedFailedBatch(row)) return false;
     if (!['Pending', 'Approved', 'Failed'].includes(row.Status) || row.Busy) return false;
     const userId = this.contextUser()?.ID;
@@ -394,7 +394,7 @@ export class JournalEntryBatchDispatchDashboardComponent extends BaseDashboard {
   }
 
   /** Map a batch status to a stat-badge variant for the status pill. */
-  public statusVariant(status: BatchRow['Status']): 'success' | 'warning' | 'error' | 'info' | 'default' {
+  public statusVariant(status: BatchRow['Status']): 'success' | 'warning' | 'error' | 'info' | 'default' {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     switch (status) {
       case 'Posted': return 'success';
       case 'Sent': return 'info';

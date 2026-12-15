@@ -38,7 +38,7 @@ export const READ_MODEL_DEFAULT_COL_DEF: ColDef = {
 };
 
 /** Format a numeric cell as a 2-decimal, thousands-grouped amount (en-US, fixed for determinism). */
-export function moneyFormatter(params: ValueFormatterParams): string {
+export function moneyFormatter(params: ValueFormatterParams): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const v = params.value;
   if (v === null || v === undefined || v === '') return '';
   const n = typeof v === 'number' ? v : Number(v);
@@ -47,7 +47,7 @@ export function moneyFormatter(params: ValueFormatterParams): string {
 }
 
 /** A right-aligned, money-formatted numeric column factory. */
-export function moneyColumn<T>(field: ColDefField<T>, headerName: string, width = 130): ColDef<T> {
+export function moneyColumn<T>(field: ColDefField<T>, headerName: string, width = 130): ColDef<T> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return {
     field,
     headerName,
@@ -58,7 +58,7 @@ export function moneyColumn<T>(field: ColDefField<T>, headerName: string, width 
 }
 
 /** Format a stored UTC date/datetime string as an ISO date (YYYY-MM-DD), UTC — never local time. */
-export function utcDateFormatter(params: ValueFormatterParams): string {
+export function utcDateFormatter(params: ValueFormatterParams): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const v = params.value;
   if (!v) return '';
   const d = new Date(v as string);

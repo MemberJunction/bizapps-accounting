@@ -5,7 +5,7 @@ import { WorkspaceTab } from './workspace-tabs.types';
 import { WorkspaceTipDirective } from './workspace-tip.directive';
 
 /** A drag-reorder request from the strip: move the tab at `previousIndex` to `currentIndex`. */
-export interface TabReorder {
+export interface TabReorder {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   previousIndex: number;
   currentIndex: number;
 }
@@ -90,7 +90,7 @@ export class WorkspaceTabStripComponent {
   @Output() TabReordered = new EventEmitter<TabReorder>();
 
   /** CDK drop — emit the reorder intent; the host applies it to the store (the strip stays dumb). */
-  public onDrop(event: CdkDragDrop<WorkspaceTab[]>): void {
+  public onDrop(event: CdkDragDrop<WorkspaceTab[]>): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (event.previousIndex !== event.currentIndex) {
       this.TabReordered.emit({ previousIndex: event.previousIndex, currentIndex: event.currentIndex });
     }

@@ -52,7 +52,7 @@ export interface EntryTypeLookup {
 }
 
 /** Caller-supplied lookups — the engine backs these with its caches; unit tests use plain Maps. */
-export interface PipelineLookups {
+export interface PipelineLookups {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   /** Resolve a GL account by ID (case-insensitive on the UUID). Undefined = unknown account. */
   accountByID: (glAccountId: string) => AccountLookup | undefined;
   /** Resolve a JournalEntryType by its Code (case-insensitive). Undefined = unknown type. */
@@ -82,7 +82,7 @@ const uuidKey = (id: string): string => (id ?? '').trim().toLowerCase();
 
 // ─── Stage 1 — shape ─────────────────────────────────────────────────────────
 
-export function validateDraftShape(draft: JournalEntryDraft): JEValidationError[] {
+export function validateDraftShape(draft: JournalEntryDraft): JEValidationError[] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const errors: JEValidationError[] = [];
   if (!draft || !Array.isArray(draft.Lines)) {
     return [{ Code: 'MALFORMED_DRAFT', Message: 'The journal entry has no lines.' }];
@@ -128,7 +128,7 @@ export function validateDraftShape(draft: JournalEntryDraft): JEValidationError[
 
 // ─── Stage 1b — entry type (issue #24: validated against the lookup, not a TS union) ─
 
-export function validateEntryType(draft: JournalEntryDraft, lookups: PipelineLookups): JEValidationError[] {
+export function validateEntryType(draft: JournalEntryDraft, lookups: PipelineLookups): JEValidationError[] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const type = lookups.entryTypeByCode(draft.EntryType);
   if (!type) {
     return [{ Code: 'ENTRY_TYPE_UNKNOWN', Message: `The journal entry type '${String(draft.EntryType)}' does not exist. The app that books this type must set it up first.` }];
@@ -141,7 +141,7 @@ export function validateEntryType(draft: JournalEntryDraft, lookups: PipelineLoo
 
 // ─── Stage 2 — accounts ──────────────────────────────────────────────────────
 
-export function validateAccounts(draft: JournalEntryDraft, lookups: PipelineLookups): JEValidationError[] {
+export function validateAccounts(draft: JournalEntryDraft, lookups: PipelineLookups): JEValidationError[] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const errors: JEValidationError[] = [];
   draft.Lines.forEach((line, i) => {
     const account = lookups.accountByID(line.GLAccountID);
@@ -156,7 +156,7 @@ export function validateAccounts(draft: JournalEntryDraft, lookups: PipelineLook
 
 // ─── Stage 3 — dimensions (validate-only, never auto-create — CH-12) ─────────
 
-export function validateDimensions(draft: JournalEntryDraft, lookups: PipelineLookups): JEValidationError[] {
+export function validateDimensions(draft: JournalEntryDraft, lookups: PipelineLookups): JEValidationError[] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const errors: JEValidationError[] = [];
   draft.Lines.forEach((line, i) => {
     for (const dim of line.Dimensions ?? []) {
@@ -187,7 +187,7 @@ function mergeKey(side: 'D' | 'C', glAccountId: string, dims: { DimensionID: str
  * of the merged set (lineage note: a merge across different order lines keeps the first).
  * Requires stages 1-3 to have passed (accounts resolvable — CompanyID comes from the lookup).
  */
-export function normalizeLines(draft: JournalEntryDraft, lookups: PipelineLookups): NormalizedLine[] {
+export function normalizeLines(draft: JournalEntryDraft, lookups: PipelineLookups): NormalizedLine[] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   interface Bucket { line: NormalizedLine; order: number }
   const buckets = new Map<string, Bucket>();
   draft.Lines.forEach((line, i) => {
@@ -235,7 +235,7 @@ export function normalizeLines(draft: JournalEntryDraft, lookups: PipelineLookup
 // a draft spanning several companies is rejected with a TYPED code — callers split per company
 // upstream (orders books one JE per order line).
 
-export function checkDraftBalance(normalized: NormalizedLine[]): JEValidationError[] {
+export function checkDraftBalance(normalized: NormalizedLine[]): JEValidationError[] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const errors: JEValidationError[] = [];
   const overall = { debits: 0, credits: 0 };
   const companies = new Set<string>();
@@ -258,7 +258,7 @@ export function checkDraftBalance(normalized: NormalizedLine[]): JEValidationErr
 
 // ─── Composition — stages 1-5 ────────────────────────────────────────────────
 
-export interface DraftPipelineOutcome {
+export interface DraftPipelineOutcome {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   errors: JEValidationError[];
   /** Present (and non-empty) only when errors is empty. */
   normalized: NormalizedLine[];
@@ -270,7 +270,7 @@ export interface DraftPipelineOutcome {
  * Run stages 1-5. Fails fast per stage (shape errors stop account checks, etc.) so callers get
  * the earliest-stage, most-actionable error set rather than a cascade of follow-on noise.
  */
-export function runDraftPipeline(draft: JournalEntryDraft, lookups: PipelineLookups): DraftPipelineOutcome {
+export function runDraftPipeline(draft: JournalEntryDraft, lookups: PipelineLookups): DraftPipelineOutcome {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const shape = validateDraftShape(draft);
   if (shape.length > 0) return { errors: shape, normalized: [], companyID: '' };
   const entryType = validateEntryType(draft, lookups);
