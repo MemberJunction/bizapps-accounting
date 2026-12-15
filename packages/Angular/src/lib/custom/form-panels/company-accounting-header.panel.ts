@@ -268,13 +268,13 @@ export class CompanyAccountingHeaderPanel extends BaseFormPanel<MJCompanyEntity>
     public TimeZone = BusinessTimeZoneEngine.Instance.Zone;
     public FiscalYearStart = 'Jan 1';
 
-    private get StorageKey(): string {
+    private get storageKey(): string {
         const id = this.Record?.ID ? String(this.Record.ID).toLowerCase() : 'new';
         return `mj.companyAccountingHero.collapsed.${id}`;
     }
 
     public async ngOnInit(): Promise<void> {
-        const raw = UserInfoEngine.Instance.GetSetting(this.StorageKey);
+        const raw = UserInfoEngine.Instance.GetSetting(this.storageKey);
         if (raw) {
             try {
                 this.IsCollapsed = JSON.parse(raw) === true;
@@ -316,7 +316,7 @@ export class CompanyAccountingHeaderPanel extends BaseFormPanel<MJCompanyEntity>
 
     public ToggleCollapse(): void {
         this.IsCollapsed = !this.IsCollapsed;
-        UserInfoEngine.Instance.SetSettingDebounced(this.StorageKey, JSON.stringify(this.IsCollapsed));
+        UserInfoEngine.Instance.SetSettingDebounced(this.storageKey, JSON.stringify(this.IsCollapsed));
         this.cdr.detectChanges();
     }
 
