@@ -16,6 +16,7 @@ import { LinkDirectivesModule } from '@memberjunction/ng-link-directives';
 // Loading / empty-state + buttons.
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import {
+  MJAlertComponent,
   MJButtonDirective,
   MJEmptyStateComponent,
   MJDropdownComponent,
@@ -53,7 +54,9 @@ import { WorkspaceTipDirective } from '../transfer-pending/workspace-tabs/worksp
 
 // Hero Headers & Overview Panels
 import { JournalEntryBatchHeaderPanel } from './form-panels/journal-entry-batch-header.panel';
-import { JournalEntryBatchOverviewPanel, JournalEntryBatchOverviewComponent } from './form-panels/journal-entry-batch-overview.panel';
+import { JournalEntryBatchJournalPanel, JournalEntryBatchJournalComponent } from './form-panels/journal-entry-batch-journal.panel';
+import { JournalEntryBatchEntriesComponent } from './form-panels/journal-entry-batch-entries.component';
+import { JournalEntryBatchActionsComponent } from './form-panels/journal-entry-batch-actions.component';
 import { JournalEntryBatchNewRecordPanel } from './form-panels/journal-entry-batch-new-record.panel';
 import { CompanyAccountingHeaderPanel } from './form-panels/company-accounting-header.panel';
 import { CompanyAccountingOverviewPanel, CompanyAccountingOverviewComponent } from './form-panels/company-accounting-overview.panel';
@@ -66,7 +69,7 @@ const ACCOUNTING_PANELS = [
   JEWorkspacePageComponent,
   GLAccountFormComponentExtended,
   JournalEntryBatchHeaderPanel,
-  JournalEntryBatchOverviewPanel,
+  JournalEntryBatchJournalPanel,
   JournalEntryBatchNewRecordPanel,
   CompanyAccountingHeaderPanel,
   CompanyAccountingOverviewPanel,
@@ -85,6 +88,7 @@ const ACCOUNTING_PANELS = [
     EntityViewerModule,
     LinkDirectivesModule,
     SharedGenericModule,
+    MJAlertComponent,
     MJButtonDirective,
     MJEmptyStateComponent,
     MJDropdownComponent,
@@ -109,7 +113,9 @@ const ACCOUNTING_PANELS = [
     WorkspaceTabStripComponent,
     WorkspaceCardComponent,
     WorkspaceTipDirective,
-    JournalEntryBatchOverviewComponent,
+    JournalEntryBatchJournalComponent,
+    JournalEntryBatchActionsComponent,
+    JournalEntryBatchEntriesComponent,
     CompanyAccountingOverviewComponent,
     GLAccountHierarchyPanel,
     DimensionValueHierarchyPanel,
@@ -118,7 +124,8 @@ const ACCOUNTING_PANELS = [
   ],
   exports: [
     ...ACCOUNTING_PANELS,
-    JournalEntryBatchOverviewComponent,
+    JournalEntryBatchJournalComponent,
+    JournalEntryBatchEntriesComponent,
     CompanyAccountingOverviewComponent,
     GLAccountHierarchyPanel,
     DimensionValueHierarchyPanel,

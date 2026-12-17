@@ -1,5 +1,26 @@
 # @mj-biz-apps/accounting-entities
 
+## 7.1.0
+
+### Minor Changes
+
+- 64194b1: Ship the v7.1 metadata to hosts: `V202612170300__v7.1.x__Metadata_Sync` marks JournalEntry's `ReversesJournalEntryID` and `ReversedByJournalEntryID` as not hierarchies (the opt-out added to `metadata/` with #563), so hosts that run CodeGen do not add Root/Path/Depth columns to `vwJournalEntries`.
+- 8051960: Fix GL Account Link, Journal Entry and Finance Exception saves failing on SQL Server with "Column name or number of supplied values does not match table definition", and Journal Entry records failing to open with "Field LinkedRecordUUID does not exist" (#563). `V202612170200__v7.1.x__RecordUUID_EntityFields` registers the persisted computed `GLAccountLink.RecordUUID`, `JournalEntry.LinkedRecordUUID` and `FinanceException.SourceRecordUUID` columns as read-only entity fields and refreshes their views. It carries the full output of the pinned MJ 6.3.0-edge.4 CodeGen, so this schema's views, procedures, hierarchy functions, entity indexes and unique keys, generated classes, GraphQL types and forms are now in edge.4's shape. Join-name fields such as `Company` are typed `string | null`, and four check-constraint validators are generated. JournalEntry's reversal pointers are opted out of hierarchy generation. On PostgreSQL the base views never return these columns, so the counterpart only adds column comments, and the three fields read `null` there.
+
+## 7.0.0
+
+### Major Changes
+
+- a9d3638: Release BizApps Accounting `v7.0.0` for MemberJunction `6.3` (`>=6.3.0-edge.4 <6.4.0`), `@mj-biz-apps/common-*` `7.x` (`>=7.0.0 <8.0.0`), and `@mj-biz-apps/tasks-*` `7.x` (`>=7.0.0 <8.0.0`). Ships consolidated MJ 6.3 edge migrations (`V202612170000`) and full v7.0.x metadata sync (`V202612170100`) on SQL Server and PostgreSQL.
+
+### Minor Changes
+
+- e00f315: Fix SQL Server `Msg 10609` filtered-index creation failure in `V202612081400__v6.3.x__RecordAccess_Slice7_Accounting` (and its PostgreSQL twin) by filtering on the non-computed `*EntityID` columns instead of persisted computed `*RecordUUID` columns, and remove the duplicate `AccountingCompanyProfile.ParentAccountingCompanyID` hierarchy entry from `.entity-field-hierarchy-configurations.json` (superseded by `.record-access-hierarchy.json`).
+
+### Patch Changes
+
+- 478cfb5: `next` now builds against MJ 6.3: every `@memberjunction/*` range, the overrides and `mj-app.json`'s `mjVersionRange` start at `6.3.0-edge.1`, the newest 6.3 build, as every BizApps Open App now does. Release lines keep their own MJ caps.
+
 ## 0.28.1
 
 ## 0.28.0

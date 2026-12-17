@@ -153,3 +153,27 @@ export function createTestHostFormComponent(record?: BaseEntity): BaseFormCompon
     }
     return fixture.componentInstance;
 }
+
+/** The accessor a field name resolves to on an entity, searched up its prototype chain. */
+function fieldAccessor(record: BaseEntity, name: string): PropertyDescriptor | undefined {
+    for (let proto = Object.getPrototypeOf(record); proto; proto = Object.getPrototypeOf(proto)) {
+        const descriptor = Object.getOwnPropertyDescriptor(proto, name);
+        if (descriptor) return descriptor;
+    }
+    return undefined;
+}
+
+/**
+ * Gives a test record its field values, including the view's read-only fields (`Company`,
+ * `BatchedByUser`, …), which have a getter and no setter: those are answered on the instance.
+ */
+export function assignPanelRecordFields<T extends BaseEntity>(record: T, fields: Partial<T>): T {
+    for (const [name, value] of Object.entries(fields)) {
+        if (fieldAccessor(record, name)?.set) {
+            Reflect.set(record, name, value);
+        } else {
+            Object.defineProperty(record, name, { get: () => value, configurable: true });
+        }
+    }
+    return record;
+}

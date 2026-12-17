@@ -6,14 +6,11 @@
       "CanCreate": false,
       "CanRead": true,
       "CanUpdate": false,
-      "CanDelete": false
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Record Access: Finance Exceptions - Readable Rows"
     },
     "primaryKey": {
       "ID": "6D95DAAB-5D05-4003-B67F-26F92A72565F"
-    },
-    "sync": {
-      "lastModified": "2026-09-30T19:18:14.380Z",
-      "checksum": "9385a74b708e52f05b92f0449a91ba0c81ec5657f2d7d7ddb93362c3ad75c941"
     }
   },
   {

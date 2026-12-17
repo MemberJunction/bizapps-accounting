@@ -14,7 +14,7 @@
     <mj-collapsible-panel
         SectionKey="entryDetails"
         SectionName="Entry Details"
-        Icon="fa fa-info-circle"
+        Icon="fa-solid fa-circle-info"
         [Form]="this"
         [FormContext]="formContext">
         <mj-form-field 
@@ -57,7 +57,7 @@
     <mj-collapsible-panel
         SectionKey="classification"
         SectionName="Classification"
-        Icon="fa fa-tags"
+        Icon="fa-solid fa-tags"
         [Form]="this"
         [FormContext]="formContext">
         <mj-form-field 
@@ -84,7 +84,7 @@
     <mj-collapsible-panel
         SectionKey="sourceIntegration"
         SectionName="Source Integration"
-        Icon="fa fa-link"
+        Icon="fa-solid fa-link"
         [Form]="this"
         [FormContext]="formContext">
         <mj-form-field 
@@ -111,7 +111,7 @@
     <mj-collapsible-panel
         SectionKey="reversalTracking"
         SectionName="Reversal Tracking"
-        Icon="fa fa-undo"
+        Icon="fa-solid fa-undo"
         [Form]="this"
         [FormContext]="formContext">
         <mj-form-field 
@@ -132,86 +132,6 @@
             [FormContext]="formContext"
             LinkType="Record"
         ></mj-form-field>
-        <mj-form-field 
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="RootReversesJournalEntryID"
-            Type="textbox"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-        ></mj-form-field>
-        <mj-form-field 
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="ReversesJournalEntryIDDepth"
-            Type="textbox"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-        ></mj-form-field>
-        <mj-form-field 
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="ReversesJournalEntryIDPath"
-            Type="textbox"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-        ></mj-form-field>
-        <mj-form-field 
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="ReversesJournalEntryIDIsLeaf"
-            Type="textbox"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-        ></mj-form-field>
-        <mj-form-field 
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="ReversesJournalEntryIDChildCount"
-            Type="textbox"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-        ></mj-form-field>
-        <mj-form-field 
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="RootReversedByJournalEntryID"
-            Type="textbox"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-        ></mj-form-field>
-        <mj-form-field 
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="ReversedByJournalEntryIDDepth"
-            Type="textbox"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-        ></mj-form-field>
-        <mj-form-field 
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="ReversedByJournalEntryIDPath"
-            Type="textbox"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-        ></mj-form-field>
-        <mj-form-field 
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="ReversedByJournalEntryIDIsLeaf"
-            Type="textbox"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-        ></mj-form-field>
-        <mj-form-field 
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="ReversedByJournalEntryIDChildCount"
-            Type="textbox"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-        ></mj-form-field>
 
     </mj-collapsible-panel>
 
@@ -219,7 +139,7 @@
     <mj-collapsible-panel
         SectionKey="gLIntegration"
         SectionName="GL Integration"
-        Icon="fa fa-sync"
+        Icon="fa-solid fa-sync"
         [Form]="this"
         [FormContext]="formContext">
         <mj-form-field 
@@ -254,7 +174,7 @@
     <mj-collapsible-panel
         SectionKey="attachments"
         SectionName="Attachments"
-        Icon="fa fa-paperclip"
+        Icon="fa-solid fa-paperclip"
         [Form]="this"
         [FormContext]="formContext">
         <mj-form-field 
@@ -273,7 +193,7 @@
     <mj-collapsible-panel
         SectionKey="anomalyDetection"
         SectionName="Anomaly Detection"
-        Icon="fa fa-exclamation-triangle"
+        Icon="fa-solid fa-exclamation-triangle"
         [Form]="this"
         [FormContext]="formContext">
         <mj-form-field 
@@ -371,7 +291,7 @@
     <mj-collapsible-panel
         SectionKey="approval"
         SectionName="Approval"
-        Icon="fa fa-info-circle"
+        Icon="fa-solid fa-circle-info"
         [Form]="this"
         [FormContext]="formContext">
         <mj-form-field 
@@ -420,46 +340,11 @@
 
     </mj-collapsible-panel>
 
-    <!-- Void Information Section -->
-    <mj-collapsible-panel
-        SectionKey="voidInformation"
-        SectionName="Void Information"
-        Icon="fa fa-ban"
-        [Form]="this"
-        [FormContext]="formContext">
-        <mj-form-field 
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="VoidReason"
-            Type="textbox"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-        ></mj-form-field>
-        <mj-form-field 
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="VoidedAt"
-            Type="datepicker"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-        ></mj-form-field>
-        <mj-form-field 
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="VoidedByUserID"
-            Type="textbox"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-            LinkType="Record"
-        ></mj-form-field>
-
-    </mj-collapsible-panel>
-
     <!-- System Metadata Section -->
     <mj-collapsible-panel
         SectionKey="systemMetadata"
         SectionName="System Metadata"
-        Icon="fa fa-cog"
+        Icon="fa-solid fa-gear"
         [Form]="this"
         [FormContext]="formContext">
         <mj-form-field 
@@ -491,7 +376,7 @@
     <mj-collapsible-panel
         SectionKey="mJBizAppsAccountingJournalEntryLines"
         SectionName="Journal Entry Lines"
-        Icon="fa fa-book"
+        Icon="fa-solid fa-book"
         Variant="related-entity"
         [Form]="this"
         [FormContext]="formContext"
@@ -516,7 +401,7 @@
     <mj-collapsible-panel
         SectionKey="mJBizAppsAccountingJournalEntryBatches"
         SectionName="Journal Entry Batches"
-        Icon="fa fa-file-invoice-dollar"
+        Icon="fa-solid fa-file-invoice-dollar"
         Variant="related-entity"
         [Form]="this"
         [FormContext]="formContext"
@@ -541,7 +426,7 @@
     <mj-collapsible-panel
         SectionKey="mJBizAppsAccountingJournalEntriesReversesJournalEntryID"
         SectionName="Journal Entries (Reverses Journal Entry)"
-        Icon="fa fa-book"
+        Icon="fa-solid fa-book"
         Variant="related-entity"
         [Form]="this"
         [FormContext]="formContext"
@@ -566,7 +451,7 @@
     <mj-collapsible-panel
         SectionKey="mJBizAppsAccountingJournalEntriesReversedByJournalEntryID"
         SectionName="Journal Entries (Reversed By Journal Entry)"
-        Icon="fa fa-book"
+        Icon="fa-solid fa-book"
         Variant="related-entity"
         [Form]="this"
         [FormContext]="formContext"

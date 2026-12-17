@@ -9,12 +9,12 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Schema
 --
--- The schema name is quoted so it keeps its case. `mj migrate --schema` (Skyway) and the Open App
--- installer create the schema quoted, and MJ quotes it in runtime SQL. Unquoted, PostgreSQL folds it
--- to __mj_bizappsaccounting, a different and empty schema. The converter emits it unquoted, so the
+-- The schema name is emitted UNQUOTED in lowercase (__mj_bizappsaccounting), matching
+-- Skyway's defaultSchema and other BizApps PostgreSQL schemas so DDL, views, functions,
+-- grants, and migration history all live in the same lowercase schema. The converter emits it unquoted, so the
 -- quotes are added after conversion (see migrations-pg/README.md).
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -34,7 +34,7 @@ SET standard_conforming_strings = on;
 -- 2. One batch per approval Task
 -- -----------------------------------------------------------------------------
 CREATE UNIQUE  INDEX IF NOT EXISTS UQ_JournalEntryBatch_ApprovalTaskID
-    ON "__mj_BizAppsAccounting"."JournalEntryBatch" ("ApprovalTaskID")
+    ON __mj_bizappsaccounting."JournalEntryBatch" ("ApprovalTaskID")
     WHERE "ApprovalTaskID" IS NOT NULL;
 
 

@@ -120,3 +120,19 @@
   font-size: var(--mj-text-xs);
   color: var(--mj-text-muted);
 }
+
+@media (max-width: 640px) {
+  .aje-body {
+    padding: var(--mj-space-3);
+  }
+  .aje-toggles {
+    flex-wrap: wrap;
+  }
+  .shell-kpi-strip {
+    gap: var(--mj-space-3);
+    padding: var(--mj-space-3);
+  }
+  .shell-kpi-strip__note {
+    margin-left: 0;
+  }
+}

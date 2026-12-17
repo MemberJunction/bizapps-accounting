@@ -34,7 +34,7 @@ const FORBIDDEN: Record<string, RegExp[]> = {
 
 /** The `$vsql$`-quoted CREATE VIEW text for `view` in one migration, or `undefined`. */
 function pgViewBody(sql: string, view: string): string | undefined {
-    const start = new RegExp(String.raw`\$vsql\$CREATE\s+OR\s+REPLACE\s+VIEW\s+(?:"[^"]+"\s*\.\s*)?"${view}"`, 'i');
+    const start = new RegExp(String.raw`\$vsql\$CREATE\s+OR\s+REPLACE\s+VIEW\s+(?:"?[\w]+"?\s*\.\s*)?"${view}"`, 'i');
     const match = start.exec(sql);
     if (match === null) return undefined;
     const end = sql.indexOf('$vsql$', match.index + '$vsql$'.length);

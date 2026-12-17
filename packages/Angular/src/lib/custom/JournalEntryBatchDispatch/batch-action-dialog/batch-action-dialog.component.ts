@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MJButtonDirective, MJDialogActionsComponent, MJDialogComponent } from '@memberjunction/ng-ui-components';
-import { BatchActionDialogState } from './batch-action-dialog.state';
+import { TargetSystemLabel } from '../../form-panels/journal-entry-batch-form.model';
+import { BatchActionDialogState, type BatchActionDialogBatch } from './batch-action-dialog.state';
 
 /**
  * The one Reject / Archive / Cancel dialog for the batch screens: Batch approvals, Dispatch status and
@@ -25,6 +26,12 @@ export class BatchActionDialogComponent {
   @Output() Confirm = new EventEmitter<void>();
   /** The operator closed the dialog without acting. */
   @Output() Dismiss = new EventEmitter<void>();
+
+  /** The batch's ERP by display name ("Business Central"), or "the ERP" for a system with none. */
+  public ErpName(batch: Pick<BatchActionDialogBatch, 'TargetSystem'>, startsSentence = false): string {
+    const name = TargetSystemLabel(batch.TargetSystem);
+    return startsSentence ? name.charAt(0).toUpperCase() + name.slice(1) : name;
+  }
 
   public OnConfirm(): void {
     if (this.State.CanConfirm) this.Confirm.emit();

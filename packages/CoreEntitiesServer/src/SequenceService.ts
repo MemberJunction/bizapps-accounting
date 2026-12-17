@@ -24,10 +24,10 @@ import { DatabasePlatform, DatabaseProviderBase, IMetadataProvider, UserInfo } f
 const ACCOUNTING_SCHEMA = '__mj_BizAppsAccounting';
 
 /**
- * The migrations-pg files create the schema and the functions quoted, so both keep their case
- * (migrations-pg/README.md). Unquoted, PostgreSQL would fold the schema to a different, empty one.
+ * In PostgreSQL all objects live in lowercase __mj_bizappsaccounting (matching Skyway's default
+ * schema folding), while table/function names are created quoted and mixed-case (migrations-pg/README.md).
  */
-const ACCOUNTING_SCHEMA_PG = `"${ACCOUNTING_SCHEMA}"`;
+const ACCOUNTING_SCHEMA_PG = '"__mj_bizappsaccounting"';
 
 /** The SQL that returns the next number in one column, per platform. */
 type NumberingSQL = Record<DatabasePlatform, string>;

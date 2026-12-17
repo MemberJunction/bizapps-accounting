@@ -38,6 +38,13 @@
 >   `__mj_BizAppsTasks.Task`), `ApprovedAt`, `ApprovedByUserID`. `CK_JournalEntry_ApprovedBeforeBatch`
 >   keeps an unapproved entry out of every batch; `trg_JournalEntry_ApprovalIntegrity` (50035-50039)
 >   guards the approval columns and fixes the origin pair (`LinkedEntityID`/`LinkedRecordID`) after insert.
+> - **Computed `*RecordUUID` columns** (added by `V202612170000`, distilled from record access #553; drawn
+>   here 2026-12-13 with #563): `GLAccountLink.RecordUUID`, `JournalEntry.LinkedRecordUUID`,
+>   `FinanceException.SourceRecordUUID` — persisted, read-only, the UUID inside the record-ID column,
+>   indexed with its entity column. Registered as entity fields on SQL Server by `V202612170200`;
+>   on PostgreSQL the base views do not return them, so they are not registered there. The generated
+>   classes carry them on both platforms, so on PostgreSQL they always read `null`: do not filter
+>   or join on them through MJ there (the table columns and their indexes exist on both).
 >
 > **Earlier (to 2026-08-29):**
 > - **NEW `AccountingEngineExtension`** (ERP provider layer Rev 2) — host registry for Open App
@@ -366,6 +373,7 @@ erDiagram
         uuid GLAccountRoleID FK
         uuid EntityID FK "polymorphic"
         string RecordID
+        uuid RecordUUID "computed, persisted - UUID in RecordID"
         string Status "Pending | Active | Disabled"
         datetimeoffset StartedAt
         datetimeoffset EndedAt
@@ -414,6 +422,7 @@ erDiagram
         string Description
         uuid LinkedEntityID FK "D25 origin pair - __mj.Entity"
         string LinkedRecordID "D25 origin pair - soft by nature"
+        uuid LinkedRecordUUID "computed, persisted - UUID in LinkedRecordID"
         uuid ReversesJournalEntryID FK
         uuid ReversedByJournalEntryID FK
         uuid JournalEntryBatchID FK "lock derives from batch status"
@@ -562,6 +571,7 @@ erDiagram
         uuid FinanceExceptionTypeID FK "UQ with DedupeKey"
         uuid SourceEntityID FK "polymorphic source pair - __mj.Entity"
         string SourceRecordID
+        uuid SourceRecordUUID "computed, persisted - UUID in SourceRecordID"
         uuid CompanyID FK
         decimal Amount "nullable"
         date ExceptionDate "its month is the close it blocks"
@@ -675,6 +685,7 @@ erDiagram
         uuid GLAccountRoleID FK
         uuid EntityID FK "polymorphic: Company | Product | ProductCategory | ProductType"
         string RecordID "target record (NVARCHAR 400)"
+        uuid RecordUUID "computed, persisted - UUID in RecordID"
         string Status "Pending | Active | Disabled"
         datetimeoffset StartedAt "nullable window"
         datetimeoffset EndedAt "nullable, > StartedAt"
@@ -756,6 +767,7 @@ erDiagram
         string Description
         uuid LinkedEntityID FK "D25 origin pair - __mj.Entity"
         string LinkedRecordID "D25 origin pair - soft by nature"
+        uuid LinkedRecordUUID "computed, persisted - UUID in LinkedRecordID"
         uuid ReversesJournalEntryID FK "nullable - reverser typed Code=Reversal (50012)"
         uuid ReversedByJournalEntryID FK "nullable"
         uuid JournalEntryBatchID FK "nullable - member lock derives from batch status"
@@ -1116,6 +1128,7 @@ erDiagram
         uuid FinanceExceptionTypeID FK "UQ with DedupeKey"
         uuid SourceEntityID FK
         string SourceRecordID "source record PK"
+        uuid SourceRecordUUID "computed, persisted - UUID in SourceRecordID"
         uuid CompanyID FK
         decimal Amount "nullable, 19,4"
         date ExceptionDate "its month is the close it blocks"
