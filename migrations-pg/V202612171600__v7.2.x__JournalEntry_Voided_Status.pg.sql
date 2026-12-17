@@ -1189,3 +1189,10 @@ COMMENT ON COLUMN __mj_BizAppsAccounting."JournalEntry"."VoidedByUserID" IS 'Use
 /* spUpdate Permissions for MJ_BizApps_Accounting: Journal Entries */
 
 -- WARNING: sp_refreshview '__mj_bizappsaccounting.vwJournalEntriesGenerated' has no PostgreSQL equivalent; rebuild the view with CREATE OR REPLACE VIEW so it carries the new columns
+
+-- Assign the void fields to the "Void Information" form section (matches metadata/entity-fields/.form-categories.json)
+UPDATE ${mjSchema}."EntityField"
+SET "Category" = 'Void Information',
+    "GeneratedFormSection" = 'Category'
+WHERE "EntityID" = 'C040A1FC-16CE-49CB-B0E2-4F233BD0D762'
+  AND "Name" IN ('VoidReason', 'VoidedAt', 'VoidedByUserID', 'VoidedByUser');

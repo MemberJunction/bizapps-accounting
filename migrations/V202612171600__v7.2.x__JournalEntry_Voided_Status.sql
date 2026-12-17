@@ -1382,4 +1382,13 @@ IF OBJECT_ID('[${flyway:defaultSchema}].[vwJournalEntries]', 'V') IS NOT NULL
 BEGIN
     EXEC sp_executesql N'EXEC sp_refreshview ''${flyway:defaultSchema}.vwJournalEntries'';';
 END;
+GO
+
+-- Assign the void fields to the "Void Information" form section (matches metadata/entity-fields/.form-categories.json)
+UPDATE [${mjSchema}].[EntityField]
+SET [Category] = N'Void Information',
+    [GeneratedFormSection] = N'Category'
+WHERE [EntityID] = 'C040A1FC-16CE-49CB-B0E2-4F233BD0D762'
+  AND [Name] IN (N'VoidReason', N'VoidedAt', N'VoidedByUserID', N'VoidedByUser');
+GO
 
