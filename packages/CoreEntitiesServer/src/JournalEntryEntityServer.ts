@@ -704,7 +704,7 @@ export class JournalEntryEntityServer extends JournalEntryEntity {
 
   /**
    * The lines are deleted with the entry, so the standalone-line approval guard lets them go. A voided
-   * entry is never deleted: it is the record of what was staged and why it was voided (trg 50042).
+   * entry is never deleted: it is the record of what was staged and why it was voided (trg 50052).
    */
   public override async Delete(options?: EntityDeleteOptions): Promise<boolean> {
     if (this.Status === 'Voided') {
@@ -947,6 +947,9 @@ export class JournalEntryEntityServer extends JournalEntryEntity {
   ): Promise<mjBizAppsAccountingJournalEntryEntity> {
     if (!this.IsSaved) {
       throw new Error('The journal entry must be saved before it can be reversed.');
+    }
+    if (this.Status === 'Voided') {
+      throw new Error('A voided entry was never posted; there is nothing to reverse.');
     }
     const user = contextUser ?? this.ContextCurrentUser;
     const provider = this.ProviderToUse as unknown as IMetadataProvider;

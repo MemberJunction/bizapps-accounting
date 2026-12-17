@@ -18,6 +18,7 @@ import {
 
 function candidate(overrides: Partial<ReversalCandidate> = {}): ReversalCandidate {
   return {
+    Status: 'GLPosted',
     ReversedByJournalEntryID: null,
     ReversesJournalEntryID: null,
     EntryType: 'OrderBooking',
@@ -28,6 +29,10 @@ function candidate(overrides: Partial<ReversalCandidate> = {}): ReversalCandidat
 describe('canReverse', () => {
   it('allows reversing an ordinary, un-reversed entry', () => {
     expect(canReverse(candidate())).toBe(true);
+  });
+
+  it('refuses a Voided entry (never posted; nothing to reverse)', () => {
+    expect(canReverse(candidate({ Status: 'Voided' }))).toBe(false);
   });
 
   it('refuses an entry that has ALREADY been reversed (no double reversal)', () => {
@@ -49,17 +54,23 @@ describe('canReverse', () => {
     expect(canReverse(candidate({ ReversesJournalEntryID: null, EntryType: 'Reversal' }))).toBe(false);
   });
 
-  it('is status-INDEPENDENT — a posted entry is still reversible', () => {
-    // Reversal exists precisely because posted history cannot be deleted, only offset. A status
-    // gate here would be a real bug.
-    const posted = candidate();
-    expect(canReverse(posted)).toBe(true);
+  it('allows Pending, Batched, and GLPosted entries to be reversed', () => {
+    // Reversal exists precisely because posted history cannot be deleted, only offset.
+    expect(canReverse(candidate({ Status: 'Pending' }))).toBe(true);
+    expect(canReverse(candidate({ Status: 'Batched' }))).toBe(true);
+    expect(canReverse(candidate({ Status: 'GLPosted' }))).toBe(true);
   });
 });
 
 describe('reversalBlockedReason', () => {
   it('is null when reversal is allowed', () => {
     expect(reversalBlockedReason(candidate())).toBeNull();
+  });
+
+  it('explains a Voided entry', () => {
+    expect(reversalBlockedReason(candidate({ Status: 'Voided' }))).toBe(
+      'A voided entry was never posted; there is nothing to reverse.',
+    );
   });
 
   it('explains an already-reversed entry', () => {
@@ -76,6 +87,7 @@ describe('reversalBlockedReason', () => {
 
   it('gives a reason for EVERY case canReverse blocks (no silent disabled button)', () => {
     const blocked = [
+      candidate({ Status: 'Voided' }),
       candidate({ ReversedByJournalEntryID: 'x' }),
       candidate({ ReversesJournalEntryID: 'x' }),
       candidate({ EntryType: 'Reversal' }),
@@ -129,5 +141,6 @@ describe('statusVariant', () => {
     expect(statusVariant('GLPosted')).toBe('success');
     expect(statusVariant('Batched')).toBe('info');
     expect(statusVariant('Pending')).toBe('warning');
+    expect(statusVariant('Voided')).toBe('default');
   });
 });

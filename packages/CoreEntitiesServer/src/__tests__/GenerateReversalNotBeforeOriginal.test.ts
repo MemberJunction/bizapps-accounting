@@ -25,8 +25,9 @@ interface CapturedReversal {
  * hands back a capturing reversal. GenerateReversal runs on the real prototype; the stubs stand in
  * only for the database.
  */
-function arrange(effectiveDate: Date | string): { source: JournalEntryEntityServer; reversal: CapturedReversal } {
-  const reversal: CapturedReversal = { ID: 'JE_REVERSAL', NewRecord: () => {}, Save: async () => true };
+function arrange(effectiveDate: Date | string, status = 'GLPosted'): { source: JournalEntryEntityServer; reversal: CapturedReversal; saveSpy: ReturnType<typeof vi.fn> } {
+  const saveSpy = vi.fn(async () => true);
+  const reversal: CapturedReversal = { ID: 'JE_REVERSAL', NewRecord: () => {}, Save: saveSpy };
   const source = {
     IsSaved: true,
     ID: 'JE_SOURCE',
@@ -34,6 +35,7 @@ function arrange(effectiveDate: Date | string): { source: JournalEntryEntityServ
     EntryNumber: 'JE-0001',
     EffectiveDate: effectiveDate,
     EntryTypeID: 'JET_ORDERBOOKING',
+    Status: status,
     ReversesJournalEntryID: null,
     ReversedByJournalEntryID: null,
     ContextCurrentUser: { ID: 'USER_1' },
@@ -41,7 +43,7 @@ function arrange(effectiveDate: Date | string): { source: JournalEntryEntityServ
     Lines: { Count: 1, Items: [] },
     BackReferenceReversal: async () => {},
   };
-  return { source: source as unknown as JournalEntryEntityServer, reversal };
+  return { source: source as unknown as JournalEntryEntityServer, reversal, saveSpy };
 }
 
 async function reverseAt(now: string, iana: string, sql: string, effectiveDate: Date | string): Promise<string | undefined> {
@@ -97,5 +99,13 @@ describe('GenerateReversal — EffectiveDate is never before the original entry 
   it('reduces an original dated as an ISO string to its calendar day', async () => {
     const date = await reverseAt('2026-09-15T15:00:00.000Z', 'America/Chicago', 'Central Standard Time', '2026-10-01T00:00:00');
     expect(date).toBe('2026-10-01T00:00:00.000Z');
+  });
+
+  it('refuses to reverse a Voided entry and saves no reversal (golive #378)', async () => {
+    const { source, saveSpy } = arrange(new Date('2026-09-15T00:00:00.000Z'), 'Voided');
+    await expect(
+      JournalEntryEntityServer.prototype.GenerateReversal.call(source, 'test', { ID: 'USER_1' } as UserInfo),
+    ).rejects.toThrow('A voided entry was never posted; there is nothing to reverse.');
+    expect(saveSpy).not.toHaveBeenCalled();
   });
 });

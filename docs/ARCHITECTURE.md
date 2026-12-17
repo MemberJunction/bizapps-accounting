@@ -160,8 +160,8 @@ refuses a draft that spans companies, checks balance, and writes atomically. Hoo
   unbatched entry to the terminal `Voided` status and stamps `VoidReason` / `VoidedAt` /
   `VoidedByUserID`. Called only by `Accounting.VoidPendingJournalEntries`, all or nothing, in the
   caller's transaction. Database floor: `CK_JournalEntry_VoidAudit`, `CK_JournalEntry_VoidedHasNoBatch`,
-  and `trg_JournalEntry_VoidRules` (50040 only from Pending, 50041 frozen, 50042 no delete) with
-  `trg_JEL_VoidedFrozen` (50043) and `trg_JELD_VoidedFrozen` (50044). Batch builds, the ERP send and
+  and `trg_JournalEntry_VoidRules` (50050 only from Pending, 50051 frozen, 50052 no delete) with
+  `trg_JEL_VoidedFrozen` (50053) and `trg_JELD_VoidedFrozen` (50054). Batch builds, the ERP send and
   balances select Pending / Batched / GLPosted by name, so a voided entry is never among them.
 - **F1** `validateJournalEntry()` — retired 2026-07-24: its rules run on every save, in
   `JournalEntryEntity.Validate()` (two-line minimum, balance) and

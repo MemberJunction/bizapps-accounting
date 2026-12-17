@@ -124,9 +124,9 @@ describe('Accounting.VoidPendingJournalEntries — refusals', () => {
     expect(rejected.SaveVoided).toHaveBeenCalled();
   });
 
-  it('still refuses a manual entry whose approval task is open', async () => {
+  it.each([['Open'], ['InProgress'], ['Blocked']])('still refuses a manual entry whose approval task is %s', async (taskStatus) => {
     const waiting = entry(JE_1, { ApprovalTaskID: 'ffffffff-0000-4000-8000-000000000001' });
-    const { provider } = world([waiting], 0, [{ ID: 'ffffffff-0000-4000-8000-000000000001', Status: 'In Progress' }]);
+    const { provider } = world([waiting], 0, [{ ID: 'ffffffff-0000-4000-8000-000000000001', Status: taskStatus }]);
     await expect(new TestOperation().Run(voiding(JE_1), provider, USER)).rejects.toThrow(/waiting for its manual-entry approval/);
     expect(waiting.SaveVoided).not.toHaveBeenCalled();
   });

@@ -453,6 +453,12 @@ describe('JournalEntryEntityServer & JournalEntryLineEntityServer (Extended Vali
       await expect((await voidedEntry()).Delete()).rejects.toThrow('is voided and cannot be deleted');
     });
 
+    it('a voided entry cannot be reversed', async () => {
+      await expect((await voidedEntry()).GenerateReversal('mistake')).rejects.toThrow(
+        'A voided entry was never posted; there is nothing to reverse.',
+      );
+    });
+
     it('passes validation for a valid, balanced 2-line Journal Entry with matching company GL accounts', () => {
       const line1 = new JournalEntryLineEntityServer(jelEntityInfo as any);
       line1.NewRecord();
