@@ -1,0 +1,148 @@
+<div class="bdsw-widget" [class.bdsw-widget--compact]="IsCompactSurface">
+  <mj-card class="bdsw-shell" Level="base" Padding="md" Gap="sm" AriaLabel="Batch Dispatch Status">
+    <header class="bdsw-header" mjCardHeader>
+      <div class="bdsw-header-title-group">
+        <span class="bdsw-header-icon" aria-hidden="true">
+          <i class="fa-solid fa-paper-plane"></i>
+        </span>
+        <div class="bdsw-header-titles">
+          <h3 class="bdsw-title">Batch Dispatch Status</h3>
+          @if (!IsCompactSurface) {
+            <span class="bdsw-subtitle">ERP dispatch pipeline &amp; exception alerts</span>
+          }
+        </div>
+      </div>
+      <div class="bdsw-header-actions">
+        <mj-badge [Tone]="Summary.HealthTone" Variant="subtle" Size="xs" [Pill]="true">
+          {{ Summary.BadgeLabel }}
+        </mj-badge>
+        <button
+          type="button"
+          class="bdsw-refresh-btn"
+          [disabled]="IsLoading"
+          (click)="loadContent()"
+          aria-label="Refresh batch dispatch status"
+          title="Refresh batch dispatch status">
+          <i class="fa-solid fa-rotate" [class.fa-spin]="IsLoading" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="bdsw-body" mjCardBody>
+      <mj-surface class="bdsw-kpi-strip" Level="sunken" Padding="sm" Radius="surface" aria-label="Batch dispatch summary">
+        <div class="bdsw-kpi-grid">
+          <mj-stat-tile
+            class="bdsw-kpi-tile"
+            Label="Ready to Send"
+            [Value]="Summary.ApprovedCount"
+            IconName="check"
+            [IconTone]="Summary.ApprovedCount > 0 ? 'warning' : 'success'"
+            [Tone]="Summary.ApprovedCount > 0 ? 'warning' : 'success'"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.PendingCount + ' pending'"
+            [BadgeTone]="Summary.PendingCount > 0 ? 'info' : 'neutral'"
+            BadgeVariant="subtle" />
+          <mj-stat-tile
+            class="bdsw-kpi-tile"
+            Label="Failed"
+            [Value]="Summary.FailedCount"
+            [IconName]="Summary.FailedCount > 0 ? 'alert-triangle' : 'check'"
+            [IconTone]="Summary.FailedCount > 0 ? 'error' : 'success'"
+            [Tone]="Summary.FailedCount > 0 ? 'error' : 'success'"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.SentCount + ' in flight'"
+            [BadgeTone]="Summary.SentCount > 0 ? 'info' : 'neutral'"
+            BadgeVariant="subtle" />
+          <mj-stat-tile
+            class="bdsw-kpi-tile"
+            Label="Active Volume"
+            [Value]="FormattedActiveDebits"
+            IconName="activity"
+            IconTone="info"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.PostedCount + ' posted'"
+            BadgeTone="success"
+            BadgeVariant="subtle" />
+        </div>
+      </mj-surface>
+
+      @if (IsLoading) {
+        <mj-card class="bdsw-state-card" Level="sunken" Padding="sm" Gap="none">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="info" Size="sm" Tone="info" [Decorative]="true" />
+            </span>
+            <span mjRowContent>Loading batch dispatch status…</span>
+          </mj-row>
+        </mj-card>
+      } @else if (ErrorMessage) {
+        <mj-card class="bdsw-state-card" Level="sunken" Padding="sm" Gap="none" Tone="error">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+            </span>
+            <span mjRowContent role="alert">{{ ErrorMessage }}</span>
+            <span mjRowTrailing>
+              <mj-badge Tone="error" Variant="subtle" Size="xs" [Pill]="true">Error</mj-badge>
+            </span>
+          </mj-row>
+        </mj-card>
+      } @else if (Summary.Batches.length === 0) {
+        <mj-card class="bdsw-state-card" Level="sunken" Padding="md" Gap="none">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="info" Size="sm" Tone="neutral" [Decorative]="true" />
+            </span>
+            <span mjRowContent>No active journal entry batches found.</span>
+          </mj-row>
+        </mj-card>
+      } @else {
+        <mj-card class="bdsw-list-card" Level="base" Padding="xs" Gap="xs">
+          @for (batch of Summary.Batches; track batch.BatchID) {
+            <mj-row
+              class="bdsw-batch-row"
+              Density="sm"
+              [Interactive]="true"
+              [Tone]="batch.Tone"
+              (AfterSelect)="OnOpenBatch(batch)">
+              <span mjRowLeading aria-hidden="true">
+                <mj-icon
+                  [Name]="batch.Status === 'Failed' ? 'alert-triangle' : batch.Status === 'Posted' ? 'check' : 'activity'"
+                  Size="sm"
+                  [Tone]="batch.Tone"
+                  [Decorative]="true" />
+              </span>
+              <span mjRowContent class="bdsw-row-body">
+                <span class="bdsw-row-title">{{ batch.BatchNumber }}</span>
+                <span class="bdsw-row-meta">{{ batch.SummaryText }}</span>
+              </span>
+              <span mjRowTrailing class="bdsw-row-trailing">
+                @if (!IsCompactSurface) {
+                  <span class="bdsw-row-amount">{{ FormatBatchAmount(batch) }}</span>
+                }
+                <mj-badge [Tone]="batch.Tone" Variant="subtle" Size="xs" [Pill]="true">
+                  {{ batch.Status }}
+                </mj-badge>
+              </span>
+            </mj-row>
+          }
+        </mj-card>
+      }
+    </div>
+
+    <footer class="bdsw-footer" mjCardFooter>
+      <span class="bdsw-footer-note">
+        {{ Summary.ActiveCount }} active · {{ Summary.PostedCount }} posted
+      </span>
+      <button type="button" class="bdsw-link-btn" (click)="OnOpenBatchesWorkspace()">
+        Manage Batches <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+      </button>
+    </footer>
+  </mj-card>
+</div>
