@@ -43,7 +43,7 @@ interface JournalEntrySummaryRow {
     ID: string;
     EntryNumber: string;
     CompanyID: string;
-    Status: 'Pending' | 'Batched' | 'GLPosted';
+    Status: 'Pending' | 'Batched' | 'GLPosted' | 'Voided';
     PredictedAnomalyRiskBand: 'Low' | 'Medium' | 'High' | 'Critical' | null;
 }
 
@@ -201,7 +201,9 @@ async function buildCloseReadinessBrief(
     return {
         openExceptionSummaries: exceptionsRes.Results.filter((e) => e.Status === 'Open').map((e) => e.Summary),
         flaggedEntryNumbers: entriesRes.Results.filter(
-            (e) => e.PredictedAnomalyRiskBand === 'High' || e.PredictedAnomalyRiskBand === 'Critical',
+            (e) =>
+                (e.Status === 'Pending' || e.Status === 'Batched') &&
+                (e.PredictedAnomalyRiskBand === 'High' || e.PredictedAnomalyRiskBand === 'Critical'),
         ).map((e) => e.EntryNumber),
         failedBatchNumbers: batchesRes.Results.filter((b) => b.Status === 'Failed').map(
             (b) => b.JournalEntryBatchNumber,
