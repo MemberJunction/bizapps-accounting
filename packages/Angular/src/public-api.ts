@@ -62,6 +62,26 @@ import {
     AccountingPeriodHealthWidgetComponent,
     LoadAccountingPeriodHealthWidget,
 } from './lib/widgets/accounting-period-health-widget.component';
+import {
+    JournalEntryApprovalsQueueWidgetComponent,
+    LoadJournalEntryApprovalsQueueWidget,
+} from './lib/widgets/journal-entry-approvals-queue-widget.component';
+import {
+    BatchDispatchStatusWidgetComponent,
+    LoadBatchDispatchStatusWidget,
+} from './lib/widgets/batch-dispatch-status-widget.component';
+import {
+    ChartOfAccountsSummaryWidgetComponent,
+    LoadChartOfAccountsSummaryWidget,
+} from './lib/widgets/chart-of-accounts-summary-widget.component';
+import {
+    RecentJournalEntryBatchesWidgetComponent,
+    LoadRecentJournalEntryBatchesWidget,
+} from './lib/widgets/recent-journal-entry-batches-widget.component';
+import {
+    FinanceExceptionsQueueWidgetComponent,
+    LoadFinanceExceptionsQueueWidget,
+} from './lib/widgets/finance-exceptions-queue-widget.component';
 
 // Import class registrations manifest
 import { CLASS_REGISTRATIONS } from './lib/generated/class-registrations-manifest';
@@ -193,6 +213,62 @@ export {
     type PeriodHealthState,
     type PeriodHealthTone,
 } from './lib/widgets/accounting-period-health-widget.component';
+export {
+    JOURNAL_ENTRY_APPROVALS_QUEUE_WIDGET_CLASS,
+    JournalEntryApprovalsQueueWidgetComponent,
+    LoadJournalEntryApprovalsQueueWidget,
+    SummarizeApprovalsQueue,
+    type ApprovalEntryStatus,
+    type ApprovalQueueEntryRow,
+    type ApprovalQueueItem,
+    type ApprovalRiskBand,
+    type JournalEntryApprovalsSummary,
+    type SummarizeApprovalsOptions,
+} from './lib/widgets/journal-entry-approvals-queue-widget.component';
+export {
+    BATCH_DISPATCH_STATUS_WIDGET_CLASS,
+    BatchDispatchStatusWidgetComponent,
+    LoadBatchDispatchStatusWidget,
+    SummarizeBatchDispatchStatus,
+    type BatchDispatchItem,
+    type BatchDispatchStatusSummary,
+    type DispatchBatchStatus,
+    type DispatchStatusBatchRow,
+    type DispatchTargetSystem,
+} from './lib/widgets/batch-dispatch-status-widget.component';
+export {
+    CHART_OF_ACCOUNTS_SUMMARY_WIDGET_CLASS,
+    ChartOfAccountsSummaryWidgetComponent,
+    LoadChartOfAccountsSummaryWidget,
+    SummarizeChartOfAccounts,
+    type AccountTypeSummaryItem,
+    type ChartOfAccountsRow,
+    type ChartOfAccountsSummary,
+    type GLAccountTypeValue,
+} from './lib/widgets/chart-of-accounts-summary-widget.component';
+export {
+    RECENT_JOURNAL_ENTRY_BATCHES_WIDGET_CLASS,
+    RecentJournalEntryBatchesWidgetComponent,
+    LoadRecentJournalEntryBatchesWidget,
+    SummarizeRecentBatches,
+    type RecentBatchItem,
+    type RecentBatchScopeFilter,
+    type RecentBatchStatus,
+    type RecentBatchTargetSystem,
+    type RecentJournalEntryBatchesSummary,
+    type RecentJournalEntryBatchRow,
+    type SummarizeRecentBatchesOptions,
+} from './lib/widgets/recent-journal-entry-batches-widget.component';
+export {
+    FINANCE_EXCEPTIONS_QUEUE_WIDGET_CLASS,
+    FinanceExceptionsQueueWidgetComponent,
+    LoadFinanceExceptionsQueueWidget,
+    SummarizeFinanceExceptions,
+    type FinanceExceptionItem,
+    type FinanceExceptionStatus,
+    type FinanceExceptionsSummary,
+    type FinanceExceptionWidgetRow,
+} from './lib/widgets/finance-exceptions-queue-widget.component';
 
 /**
  * Bootstrap function called during MJExplorer initialization.
@@ -243,4 +319,14 @@ export function LoadBizAppsAccountingClient(): void {
     // Compiled-Angular dashboard widgets (P13)
     LoadAccountingPeriodHealthWidget();
     void AccountingPeriodHealthWidgetComponent;
+    LoadJournalEntryApprovalsQueueWidget();
+    void JournalEntryApprovalsQueueWidgetComponent;
+    LoadBatchDispatchStatusWidget();
+    void BatchDispatchStatusWidgetComponent;
+    LoadChartOfAccountsSummaryWidget();
+    void ChartOfAccountsSummaryWidgetComponent;
+    LoadRecentJournalEntryBatchesWidget();
+    void RecentJournalEntryBatchesWidgetComponent;
+    LoadFinanceExceptionsQueueWidget();
+    void FinanceExceptionsQueueWidgetComponent;
 }

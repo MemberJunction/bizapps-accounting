@@ -1,5 +1,12 @@
 # @mj-biz-apps/accounting-core-entities-server
 
+## 7.2.0
+
+### Patch Changes
+
+- @mj-biz-apps/accounting-engine-base@7.2.0
+- @mj-biz-apps/accounting-entities@7.2.0
+
 ## 7.1.0
 
 ### Patch Changes
