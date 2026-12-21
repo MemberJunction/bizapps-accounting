@@ -46,6 +46,11 @@ jobs:
           node ./.github/scripts/check-form-details-panel.mjs --self-test
           node ./.github/scripts/check-form-details-panel.mjs
 
+      - name: PostgreSQL stored query and filter parity
+        run: |
+          node ./.github/scripts/check-pg-query-parity.mjs --self-test
+          node ./.github/scripts/check-pg-query-parity.mjs
+
       # The release-line model relies on `mj migrate` refusing an out-of-order migration. Through
       # `mj app install` / `upgrade` that check is always on, but the CLI path passes
       # mj.config.cjs `outOfOrder` straight to Skyway, and `true` switches it off. Keep it unset.
