@@ -90,11 +90,15 @@ jobs:
 
       # All PG objects and Skyway history live in lowercase __mj_bizappsaccounting.
       # Canonical display/class-name metadata rows (SchemaInfo.CanonicalSchemaName,
-      # Application.Name) are explicitly marked `-- allow-canonical-name`.
+      # Application.Name) are exempted via `-- allow-canonical-name` or the
+      # canonical Application.Name lookup shipped in immutable V202612170100.
       # See migrations-pg/README.md.
       - name: Verify no mixed-case schema name in PG migrations
         run: |
-          if grep -nE '("|'"'"'|\\")__mj_BizAppsAccounting("|'"'"'|\\")' migrations-pg/*.sql | grep -vE '^[^:]+:[0-9]+:[[:space:]]*--' | grep -v 'allow-canonical-name'; then
+          if grep -nE '("|'"'"'|\\")__mj_BizAppsAccounting("|'"'"'|\\")' migrations-pg/*.sql \
+            | grep -vE '^[^:]+:[0-9]+:[[:space:]]*--' \
+            | grep -v 'allow-canonical-name' \
+            | grep -vE 'WHERE "Name" = '"'"'__mj_BizAppsAccounting'"'"';'; then
             echo "::error::Mixed-case __mj_BizAppsAccounting reference in migrations-pg/ (lines above). Use lowercase __mj_bizappsaccounting."
             exit 1
           fi
@@ -179,7 +183,7 @@ jobs:
             fi
             git clone --quiet --depth 1 --branch "$ref" "https://github.com/MemberJunction/bizapps-$app" "$dir"
             local schema
-            schema=$(node -p "require('$dir/mj-app.json').schema.name")
+            schema=$(node -p "require('$dir/mj-app.json').schema.name.toLowerCase()")
             echo "::group::bizapps-$app @ $ref -> $schema"
             pnpm exec mj migrate --schema "$schema" --dir "$dir/migrations-pg"
             echo "::endgroup::"
@@ -189,16 +193,15 @@ jobs:
 
       - name: Apply this app's PG migrations
         if: steps.detect.outputs.pg_count != '0'
-        run: pnpm exec mj migrate --verbose --schema __mj_BizAppsAccounting --dir ./migrations-pg
+        run: pnpm exec mj migrate --verbose --schema __mj_bizappsaccounting --dir ./migrations-pg
 
       # ─── Smoke checks ──────────────────────────────────────────────
-      # Skyway keeps its history table in the schema as named, while the
-      # migrations' unquoted DDL folds to lowercase, so match case-insensitively
-      # and leave the history table out of the count.
+      # The tables and the Skyway history table are in the lowercase schema.
+      # Leave the history table out of the count.
       - name: Verify schema exists
         if: steps.detect.outputs.pg_count != '0'
         env:
           PGPASSWORD: testpass
         run: |
           psql -h localhost -U postgres -d bizapps_accounting_ci -c \
-            "SELECT count(*) AS tables FROM information_schema.tables WHERE lower(table_schema) = lower('__mj_BizAppsAccounting') AND table_type = 'BASE TABLE' AND table_name <> 'flyway_schema_history';"
+            "SELECT count(*) AS tables FROM information_schema.tables WHERE table_schema = '__mj_bizappsaccounting' AND table_type = 'BASE TABLE' AND table_name <> 'flyway_schema_history';"
