@@ -1,5 +1,11 @@
 # @mj-biz-apps/accounting-actions
 
+## 7.2.0
+
+### Patch Changes
+
+- @mj-biz-apps/accounting-core-entities-server@7.2.0
+
 ## 7.1.0
 
 ### Patch Changes
