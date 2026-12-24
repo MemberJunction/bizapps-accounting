@@ -1,5 +1,13 @@
 # @mj-biz-apps/accounting-entities
 
+## 7.2.0
+
+### Minor Changes
+
+- 2e906eb: Ship five Layer 2 built-in Data Explorer `MJ: User Views` for BizApps Accounting (`GL Accounts — Chart of Accounts Hierarchy`, `Journal Entry Batches — ERP Dispatch Console`, `Journal Entries — Monthly Posting Volume`, `Finance Exceptions — Close Readiness Triage`, and `Tax Jurisdictions — Hierarchy & Nexus Console`) with paired `UI`-role `MJ: Resource Permissions`, updated `metadata/.mj-sync.json` sync ordering, and `docs/BUILT_IN_VIEWS.md`.
+- 47ed3ae: Add PostgreSQL stored query variants, fix pg-migrations.yml dependency bootstrap, and add CI query/filter parity guard.
+- ecfc1f1: Add consolidated v7.2.x Metadata_Sync migration (SQL Server + PostgreSQL) shipping new Accounting compiled widgets and PostgreSQL QuerySQL stored query variants.
+
 ## 7.1.0
 
 ### Minor Changes

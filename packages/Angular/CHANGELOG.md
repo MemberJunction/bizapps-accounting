@@ -1,5 +1,25 @@
 # @mj-biz-apps/accounting-ng
 
+## 7.2.0
+
+### Minor Changes
+
+- 17613e2: Expose five additional compiled Angular Home / dashboard widgets alongside `AccountingPeriodHealthWidget`, and register them in `metadata/applications/.bizapps-accounting-application.json` under `MJ: Components`:
+
+  - `JournalEntryApprovalsQueueWidget` — pending manual and flagged journal entries awaiting review
+  - `BatchDispatchStatusWidget` — ERP batch dispatch pipeline counts, ready-to-send batches, and failed dispatch alerts
+  - `ChartOfAccountsSummaryWidget` — active GL account counts, control accounts, and breakdown by account type
+  - `RecentJournalEntryBatchesWidget` — latest journal entry batches with posting dates, entry counts, and balance checks
+  - `FinanceExceptionsQueueWidget` — open and reviewed finance exceptions with exposure totals
+
+### Patch Changes
+
+- Updated dependencies [2e906eb]
+- Updated dependencies [47ed3ae]
+- Updated dependencies [ecfc1f1]
+  - @mj-biz-apps/accounting-entities@7.2.0
+  - @mj-biz-apps/accounting-engine-base@7.2.0
+
 ## 7.1.0
 
 ### Minor Changes

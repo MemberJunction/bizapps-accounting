@@ -1,0 +1,143 @@
+<div class="coasw-widget" [class.coasw-widget--compact]="IsCompactSurface">
+  <mj-card class="coasw-shell" Level="base" Padding="md" Gap="sm" AriaLabel="Chart of Accounts Summary">
+    <header class="coasw-header" mjCardHeader>
+      <div class="coasw-header-title-group">
+        <span class="coasw-header-icon" aria-hidden="true">
+          <i class="fa-solid fa-sitemap"></i>
+        </span>
+        <div class="coasw-header-titles">
+          <h3 class="coasw-title">Chart of Accounts</h3>
+          @if (!IsCompactSurface) {
+            <span class="coasw-subtitle">GL account structure &amp; control account coverage</span>
+          }
+        </div>
+      </div>
+      <div class="coasw-header-actions">
+        <mj-badge [Tone]="Summary.HealthTone" Variant="subtle" Size="xs" [Pill]="true">
+          {{ Summary.BadgeLabel }}
+        </mj-badge>
+        <button
+          type="button"
+          class="coasw-refresh-btn"
+          [disabled]="IsLoading"
+          (click)="loadContent()"
+          aria-label="Refresh chart of accounts summary"
+          title="Refresh chart of accounts summary">
+          <i class="fa-solid fa-rotate" [class.fa-spin]="IsLoading" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="coasw-body" mjCardBody>
+      <mj-surface class="coasw-kpi-strip" Level="sunken" Padding="sm" Radius="surface" aria-label="Chart of accounts totals">
+        <div class="coasw-kpi-grid">
+          <mj-stat-tile
+            class="coasw-kpi-tile"
+            Label="Active Accounts"
+            [Value]="Summary.ActiveAccounts"
+            IconName="check"
+            [IconTone]="Summary.ActiveAccounts > 0 ? 'success' : 'warning'"
+            [Tone]="Summary.ActiveAccounts > 0 ? 'success' : 'warning'"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.InactiveAccounts + ' inactive'"
+            BadgeTone="neutral"
+            BadgeVariant="subtle" />
+          <mj-stat-tile
+            class="coasw-kpi-tile"
+            Label="Control Accounts"
+            [Value]="Summary.ControlAccounts"
+            IconName="activity"
+            IconTone="info"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.RootAccounts + ' root'"
+            BadgeTone="info"
+            BadgeVariant="subtle" />
+          <mj-stat-tile
+            class="coasw-kpi-tile"
+            Label="Total Shown"
+            [Value]="Summary.TotalAccounts"
+            IconName="check"
+            IconTone="neutral"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="EffectiveIncludeInactive ? 'All' : 'Active only'"
+            BadgeTone="neutral"
+            BadgeVariant="subtle" />
+        </div>
+      </mj-surface>
+
+      @if (IsLoading) {
+        <mj-card class="coasw-state-card" Level="sunken" Padding="sm" Gap="none">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="info" Size="sm" Tone="info" [Decorative]="true" />
+            </span>
+            <span mjRowContent>Loading chart of accounts…</span>
+          </mj-row>
+        </mj-card>
+      } @else if (ErrorMessage) {
+        <mj-card class="coasw-state-card" Level="sunken" Padding="sm" Gap="none" Tone="error">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+            </span>
+            <span mjRowContent role="alert">{{ ErrorMessage }}</span>
+            <span mjRowTrailing>
+              <mj-badge Tone="error" Variant="subtle" Size="xs" [Pill]="true">Error</mj-badge>
+            </span>
+          </mj-row>
+        </mj-card>
+      } @else if (Summary.ActiveAccounts === 0 && Summary.InactiveAccounts === 0) {
+        <mj-card class="coasw-state-card" Level="sunken" Padding="md" Gap="none">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="info" Size="sm" Tone="neutral" [Decorative]="true" />
+            </span>
+            <span mjRowContent>No GL accounts found for the selected scope.</span>
+          </mj-row>
+        </mj-card>
+      } @else {
+        <mj-card class="coasw-list-card" Level="base" Padding="xs" Gap="xs">
+          @for (bucket of Summary.ByType; track bucket.AccountType) {
+            <mj-row
+              class="coasw-type-row"
+              Density="sm"
+              [Interactive]="true"
+              [Tone]="bucket.Tone"
+              (AfterSelect)="OnSelectAccountType(bucket)">
+              <span mjRowLeading aria-hidden="true">
+                <mj-icon Name="activity" Size="sm" [Tone]="bucket.Tone" [Decorative]="true" />
+              </span>
+              <span mjRowContent class="coasw-row-body">
+                <span class="coasw-row-title">{{ bucket.AccountType }}</span>
+                <span class="coasw-row-meta">{{ bucket.SummaryText }}</span>
+              </span>
+              <span mjRowTrailing class="coasw-row-trailing">
+                @if (!IsCompactSurface) {
+                  <span class="coasw-row-share">{{ bucket.SharePercent }}%</span>
+                }
+                <mj-badge [Tone]="bucket.Tone" Variant="subtle" Size="xs" [Pill]="true">
+                  {{ bucket.TotalCount }}
+                </mj-badge>
+              </span>
+            </mj-row>
+          }
+        </mj-card>
+      }
+    </div>
+
+    <footer class="coasw-footer" mjCardFooter>
+      <span class="coasw-footer-note">
+        {{ Summary.ActiveAccounts }} active · {{ Summary.ControlAccounts }} control
+      </span>
+      <button type="button" class="coasw-link-btn" (click)="OnOpenOverviewWorkspace()">
+        Accounting Overview <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+      </button>
+    </footer>
+  </mj-card>
+</div>
