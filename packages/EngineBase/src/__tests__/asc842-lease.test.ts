@@ -20,6 +20,18 @@ const ACCOUNTS: Asc842AccountMap = {
 
 const ACCOUNT_SET = new Set(Object.values(ACCOUNTS));
 
+// Exact set of codes seeded in metadata/journal-entry-types/.journal-entry-types.json
+const SEEDED_ENTRY_TYPES = new Set([
+  'manual',
+  'reversal',
+  'adjustment',
+  'openingbalance',
+  'journalentrybatchsummary',
+  'fxrevaluation',
+  'periodendaccrual',
+  'writeoff',
+]);
+
 const lookups: PipelineLookups = {
   accountByID: (id) => {
     const k = id.toLowerCase();
@@ -30,8 +42,8 @@ const lookups: PipelineLookups = {
   },
   entryTypeByCode: (code) => {
     const k = code.toLowerCase();
-    if (k === 'leaserecognition' || k === 'leaseamortization') {
-      return { ID: `et-${k}`, Code: code, IsActive: true, IsJournalEntryBatchSummary: false };
+    if (SEEDED_ENTRY_TYPES.has(k)) {
+      return { ID: `et-${k}`, Code: code, IsActive: true, IsJournalEntryBatchSummary: k === 'journalentrybatchsummary' };
     }
     return undefined;
   },
@@ -112,6 +124,8 @@ describe('ASC 842 lease present-value and amortization engine', () => {
 
     const drafts = buildAsc842JournalEntryDrafts(schedule, ACCOUNTS);
     expect(drafts.allDrafts.length).toBe(1 + 36 * 2);
+    expect(drafts.initialRecognition.EntryType).toBe('Adjustment');
+    expect(drafts.periods[0].entries[0].EntryType).toBe('PeriodEndAccrual');
 
     for (const draft of drafts.allDrafts) {
       expect(assertJournalEntryBalanced(draft.Lines).balanced).toBe(true);

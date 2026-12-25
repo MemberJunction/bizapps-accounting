@@ -18,6 +18,18 @@ const GL_FX_LOSS = 'aa000000-0000-4000-8000-000000007200';
 
 const ALL_ACCOUNTS = new Set([GL_CASH_USD, GL_CASH_EUR, GL_AR, GL_AP, GL_FX_GAIN, GL_FX_LOSS]);
 
+// Exact set of codes seeded in metadata/journal-entry-types/.journal-entry-types.json
+const SEEDED_ENTRY_TYPES = new Set([
+  'manual',
+  'reversal',
+  'adjustment',
+  'openingbalance',
+  'journalentrybatchsummary',
+  'fxrevaluation',
+  'periodendaccrual',
+  'writeoff',
+]);
+
 const lookups: PipelineLookups = {
   accountByID: (id) => {
     const k = id.toLowerCase();
@@ -28,8 +40,8 @@ const lookups: PipelineLookups = {
   },
   entryTypeByCode: (code) => {
     const k = code.toLowerCase();
-    if (k === 'fxrealizedgainloss' || k === 'fxrevaluation') {
-      return { ID: `et-${k}`, Code: code, IsActive: true, IsJournalEntryBatchSummary: false };
+    if (SEEDED_ENTRY_TYPES.has(k)) {
+      return { ID: `et-${k}`, Code: code, IsActive: true, IsJournalEntryBatchSummary: k === 'journalentrybatchsummary' };
     }
     return undefined;
   },
@@ -97,6 +109,7 @@ describe('FX conversion, realized gain/loss, and unrealized revaluation engine',
     expect(arGain.settledFunctionalAmount.toFixed(2)).toBe('11050.00');
     expect(arGain.realizedGainLoss.toFixed(2)).toBe('250.00');
     expect(arGain.settlementDraft).not.toBeNull();
+    expect(arGain.settlementDraft!.EntryType).toBe('FXRevaluation');
     expect(assertJournalEntryBalanced(arGain.settlementDraft!.Lines).balanced).toBe(true);
     expect(runDraftPipeline(arGain.settlementDraft!, lookups).errors).toEqual([]);
 
@@ -184,6 +197,8 @@ describe('FX conversion, realized gain/loss, and unrealized revaluation engine',
 
     expect(result.revaluationDraft).not.toBeNull();
     expect(result.autoReversalDraft).not.toBeNull();
+    expect(result.revaluationDraft!.EntryType).toBe('FXRevaluation');
+    expect(result.autoReversalDraft!.EntryType).toBe('FXRevaluation');
     expect(result.autoReversalDraft!.EffectiveDate).toBe('2026-07-01');
     expect(result.revaluationDraft!.Lines).toHaveLength(6); // 3 adjusted positions × 2 lines
 

@@ -137,6 +137,13 @@ export interface Asc842AccountMap {
 /** Optional metadata attached to emitted ASC 842 drafts. */
 export interface Asc842CompanyMeta {
   descriptionPrefix?: string;
+  /**
+   * Optional `JournalEntryType` code override. When omitted, defaults to seeded
+   * `metadata/journal-entry-types` codes: `'Adjustment'` for Day-1 initial recognition
+   * and `'PeriodEndAccrual'` for periodic lease entries. Consuming apps may override
+   * with domain-specific codes (e.g., `'LeaseRecognition'`, `'LeaseAmortization'`) once
+   * seeded via `mj sync push` (BA-D29).
+   */
   entryType?: string;
   dimensions?: JournalEntryLineDimensionDraft[];
   linkedEntityId?: string;
@@ -546,7 +553,7 @@ function buildInitialRecognitionDraft(
 
   return {
     EffectiveDate: schedule.commencementDate,
-    EntryType: meta.entryType ?? 'LeaseRecognition',
+    EntryType: meta.entryType ?? 'Adjustment',
     Description: description,
     LinkedEntityID: meta.linkedEntityId,
     LinkedRecordID: meta.linkedRecordId,
@@ -670,7 +677,7 @@ function buildFinancePeriodEntries(
   prefix: string,
   dims?: JournalEntryLineDimensionDraft[],
 ): JournalEntryDraft[] {
-  const entryType = meta.entryType ?? 'LeaseAmortization';
+  const entryType = meta.entryType ?? 'PeriodEndAccrual';
   const entries = timing === 'advance'
     ? buildAdvanceFinanceEntries(period, accounts, meta, prefix, entryType, dims)
     : buildArrearsFinanceEntries(period, accounts, meta, prefix, entryType, dims);
@@ -722,7 +729,7 @@ function buildOperatingPeriodEntries(
   prefix: string,
   dims?: JournalEntryLineDimensionDraft[],
 ): JournalEntryDraft[] {
-  const entryType = meta.entryType ?? 'LeaseAmortization';
+  const entryType = meta.entryType ?? 'PeriodEndAccrual';
   if (timing === 'advance') {
     return buildAdvanceOperatingEntries(period, accounts, meta, prefix, entryType, dims);
   }

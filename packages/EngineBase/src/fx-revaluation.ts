@@ -126,6 +126,7 @@ export interface RealizedFxGainLossInput {
   rateConvention?: FxRateConvention;
   settlementDate: string;
   accounts?: RealizedFxAccountMap;
+  /** Optional `JournalEntryType` code override (defaults to seeded `'FXRevaluation'`). */
   entryType?: string;
   description?: string;
   dimensions?: JournalEntryLineDimensionDraft[];
@@ -217,7 +218,7 @@ function buildRealizedSettlementDraft(
   const description = input.description ?? `Realized FX settlement (${input.foreignCurrency} -> ${input.functionalCurrency})`;
   return {
     EffectiveDate: input.settlementDate,
-    EntryType: input.entryType ?? 'FxRealizedGainLoss',
+    EntryType: input.entryType ?? 'FXRevaluation',
     Description: description,
     LinkedEntityID: input.linkedEntityId,
     LinkedRecordID: input.linkedRecordId,
@@ -311,7 +312,9 @@ export interface UnrealizedFxRevaluationInput {
   functionalScale?: number;
   positions: ReadonlyArray<FxOpenPositionInput>;
   accounts: UnrealizedFxAccountMap;
+  /** Optional `JournalEntryType` code override (defaults to seeded `'FXRevaluation'`). */
   entryType?: string;
+  /** Optional `JournalEntryType` code override for the auto-reversal draft (defaults to `entryType ?? 'FXRevaluation'`). */
   reversalEntryType?: string;
   description?: string;
   linkedEntityId?: string;
@@ -436,7 +439,7 @@ function buildRevaluationDraft(
   }
   return {
     EffectiveDate: input.revaluationDate,
-    EntryType: input.entryType ?? 'FxRevaluation',
+    EntryType: input.entryType ?? 'FXRevaluation',
     Description: baseDescription,
     LinkedEntityID: input.linkedEntityId,
     LinkedRecordID: input.linkedRecordId,
@@ -475,7 +478,7 @@ export function calculateUnrealizedFxRevaluation(
 
   const revaluationDraft = buildRevaluationDraft(input, revalLines, baseDescription);
   const autoReversalDraft = revaluationDraft && reversalDate
-    ? mirrorDraftAsReversal(revaluationDraft, reversalDate, input.reversalEntryType ?? input.entryType ?? 'FxRevaluation')
+    ? mirrorDraftAsReversal(revaluationDraft, reversalDate, input.reversalEntryType ?? input.entryType ?? 'FXRevaluation')
     : null;
 
   return {
