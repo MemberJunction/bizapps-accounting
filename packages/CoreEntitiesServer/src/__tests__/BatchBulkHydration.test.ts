@@ -392,4 +392,82 @@ describe('BatchBulkHydration (0 per-JE Load calls on entity_object RunView)', ()
     expect(fallbackEntity.GLReferenceID).toBe(erpRef);
     expect(fallbackEntity.Save).toHaveBeenCalledTimes(1);
   });
+
+  it('markJournalEntriesGLPosted saves entries strictly sequentially so a failure cannot roll back earlier saves (#539)', async () => {
+    const batchId = 'bbbbbbbb-0000-0000-0000-000000000004';
+    const jeIds = [
+      '11111111-0000-0000-0000-000000000011',
+      '11111111-0000-0000-0000-000000000012',
+      '11111111-0000-0000-0000-000000000013',
+      '11111111-0000-0000-0000-000000000014',
+    ];
+    const events: string[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const entries = jeIds.map((id, idx) => {
+      const entry = createHydratedJournalEntry(id, 'Batched');
+      entry.Save = vi.fn(async () => {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        events.push(`start:${idx + 1}`);
+        // Yield so any concurrent Promise.all sibling would overlap here.
+        await Promise.resolve();
+        await Promise.resolve();
+        events.push(`end:${idx + 1}`);
+        inFlight--;
+        if (idx === 2) {
+          entry.LatestResult = { CompleteMessage: 'simulated save failure' };
+          return false;
+        }
+        return true;
+      });
+      return entry;
+    });
+
+    const fakeBatch: FakeBatchEntity = {
+      ID: batchId,
+      JournalEntryBatchNumber: 'JEB-0004',
+      Status: 'Posted',
+      PostingDate: new Date('2026-08-31'),
+      PostedAt: new Date('2026-09-01T12:00:00Z'),
+      ExternalJournalEntryBatchRef: 'ERP-REF-SEQ',
+      CompanyID: '22222222-0000-0000-0000-000000000001',
+      TargetSystem: 'BusinessCentral',
+      BatchedAt: new Date('2026-08-31'),
+      BatchedByUserID: 'USER-1',
+      TotalEntries: 4,
+      TotalDebits: 400,
+      TotalCredits: 400,
+      SummaryJournalEntryID: 'summary-id',
+      ApprovalTaskID: null,
+      ApprovalTaskRaisedAt: null,
+      LatestResult: null,
+      NewRecord: vi.fn(),
+      MarkBuiltByBatchingProcess: vi.fn(),
+      Load: vi.fn(async () => true),
+      Save: vi.fn(async () => true),
+    };
+
+    const provider: IMetadataProvider = {
+      GetEntityObject: vi.fn(async (name: string) => {
+        if (name === BATCH_ENTITY) return fakeBatch;
+        throw new Error(`Unexpected GetEntityObject call for ${name}`);
+      }),
+      RunView: vi.fn(async (params: RunViewParams) => {
+        if (params.EntityName === JE_ENTITY) {
+          return { Success: true, Results: entries };
+        }
+        return { Success: true, Results: [] };
+      }),
+    } as unknown as IMetadataProvider;
+
+    await expect(resumeJournalEntryBatchPosting(batchId, USER, provider)).rejects.toThrow(
+      /Journal entry 11111111-0000-0000-0000-000000000013 could not be marked posted to the GL: simulated save failure/,
+    );
+
+    expect(maxInFlight).toBe(1);
+    expect(events).toEqual(['start:1', 'end:1', 'start:2', 'end:2', 'start:3', 'end:3']);
+    expect(entries[3].Save).not.toHaveBeenCalled();
+  });
 });
