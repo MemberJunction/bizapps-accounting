@@ -23,6 +23,7 @@
  *
  * @module @mj-biz-apps/accounting-entities
  */
+import Decimal from 'decimal.js';
 import { BaseEntity, ValidationErrorInfo, ValidationResult } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
 import { mjBizAppsAccountingJournalEntryEntity } from './generated/entity_subclasses';
@@ -88,26 +89,28 @@ export class JournalEntryEntity extends mjBizAppsAccountingJournalEntryEntity {
             );
         }
 
-        // EQUAL DEBITS AND CREDITS, COMPARED AT PENNY PRECISION.
+        // EQUAL DEBITS AND CREDITS, COMPARED WITH EXACT DECIMAL.JS PENNY ARITHMETIC.
         //
-        // This was `totalDebits !== totalCredits` — exact float equality on accumulated sums — and
-        // it rejected entries that balance perfectly. A four-line entry of
+        // Summing in IEEE-754 binary floating point caused perfectly balanced entries such as
         //
         //     Dr AR 302.59  /  Cr Sales 233.51 + Cr Tax 25.30 + Cr Shipping 43.78
         //
-        // sums on the credit side to 302.59000000000003 in IEEE-754, so the comparison failed while
-        // the error message printed both sides as "302.59" — telling the caller two identical
-        // numbers were unequal. It stayed latent while entries had two or three lines and friendly
-        // amounts; the first four-line entry from bizapps-orders hit it.
-        //
-        // DebitAmount and CreditAmount are DECIMAL(18,2), so a penny IS the unit of account and
-        // anything finer is an artefact of summing in binary floating point. Half a penny is
-        // therefore the correct tolerance: tight enough that no real imbalance passes — the smallest
-        // storable discrepancy is a whole penny, two hundred times the epsilon — and loose enough
-        // that accumulation order cannot decide whether a balanced entry is accepted.
-        const totalDebits = lines.reduce((sum, l) => sum + (l.DebitAmount ?? 0), 0);
-        const totalCredits = lines.reduce((sum, l) => sum + (l.CreditAmount ?? 0), 0);
-        if (Math.abs(totalDebits - totalCredits) >= 0.005) {
+        // to accumulate to 302.59000000000003 on the credit side and fail equality while printing
+        // both sides as "302.59". DebitAmount and CreditAmount are DECIMAL(18,2), so accumulating
+        // and comparing with exact Decimal.js at scale 2 eliminates binary float drift completely.
+        const totalDebits = lines
+            .reduce((sum, l) => {
+                const value = l.DebitAmount;
+                return value != null && Number.isFinite(value) ? sum.plus(new Decimal(value)) : sum;
+            }, new Decimal(0))
+            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+        const totalCredits = lines
+            .reduce((sum, l) => {
+                const value = l.CreditAmount;
+                return value != null && Number.isFinite(value) ? sum.plus(new Decimal(value)) : sum;
+            }, new Decimal(0))
+            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+        if (!totalDebits.equals(totalCredits)) {
             result.Success = false;
             result.Errors.push(
                 new ValidationErrorInfo(
