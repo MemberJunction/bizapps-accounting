@@ -130,6 +130,8 @@ export interface Asc842AccountMap {
   leaseExpenseAccountId?: string;
   /** Credit account for initial direct costs (defaults to `cashAccountId`). */
   initialDirectCostsAccountId?: string;
+  /** Credit account for prepaid lease payments (defaults to `cashAccountId`). */
+  prepaidLeasePaymentsAccountId?: string;
   /** Debit account for lease incentives received (defaults to `cashAccountId`). */
   leaseIncentiveAccountId?: string;
 }
@@ -545,10 +547,25 @@ function buildInitialRecognitionDraft(
     pushSignedLine(lines, incentiveAccount, schedule.leaseIncentives, `${description} (incentive)`, dims);
   }
   pushSignedLine(lines, accounts.leaseLiabilityAccountId, schedule.initialLeaseLiability.negated(), description, dims);
-  const directCostsAccount = accounts.initialDirectCostsAccountId ?? accounts.cashAccountId;
-  const upfrontCashOut = schedule.initialDirectCosts.plus(schedule.prepaidLeasePayments);
-  if (!upfrontCashOut.isZero()) {
-    pushSignedLine(lines, directCostsAccount, upfrontCashOut.negated(), `${description} (IDC/prepaid)`, dims);
+  if (!schedule.initialDirectCosts.isZero()) {
+    const directCostsAccount = accounts.initialDirectCostsAccountId ?? accounts.cashAccountId;
+    pushSignedLine(
+      lines,
+      directCostsAccount,
+      schedule.initialDirectCosts.negated(),
+      `${description} (initial direct costs)`,
+      dims,
+    );
+  }
+  if (!schedule.prepaidLeasePayments.isZero()) {
+    const prepaidAccount = accounts.prepaidLeasePaymentsAccountId ?? accounts.cashAccountId;
+    pushSignedLine(
+      lines,
+      prepaidAccount,
+      schedule.prepaidLeasePayments.negated(),
+      `${description} (prepaid lease payments)`,
+      dims,
+    );
   }
 
   return {

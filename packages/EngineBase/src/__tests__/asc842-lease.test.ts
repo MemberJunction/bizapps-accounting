@@ -284,6 +284,82 @@ describe('ASC 842 lease present-value and amortization engine', () => {
     }
   });
 
+  it('credits initial direct costs and prepaid lease payments to separate accounts on Day-1 recognition', () => {
+    const accruedLegalId = 'aa000000-0000-4000-8000-000000002600';
+    const prepaidRentId = 'aa000000-0000-4000-8000-000000001400';
+    const incentiveClearingId = 'aa000000-0000-4000-8000-000000001450';
+    const extendedAccounts: Asc842AccountMap = {
+      ...ACCOUNTS,
+      initialDirectCostsAccountId: accruedLegalId,
+      prepaidLeasePaymentsAccountId: prepaidRentId,
+      leaseIncentiveAccountId: incentiveClearingId,
+    };
+    const extendedAccountSet = new Set(Object.values(extendedAccounts));
+    const extendedLookups: PipelineLookups = {
+      ...lookups,
+      accountByID: (id) => {
+        const k = id.toLowerCase();
+        if (extendedAccountSet.has(k)) {
+          return { ID: k, CompanyID: CO_ID, IsActive: true };
+        }
+        return undefined;
+      },
+    };
+
+    const schedule = generateAsc842LeaseSchedule({
+      leaseClassification: 'finance',
+      commencementDate: '2026-01-01',
+      paymentAmount: '1000.00',
+      periodCount: 12,
+      annualIbr: '0.06',
+      initialDirectCosts: '200.00',
+      prepaidLeasePayments: '500.00',
+      leaseIncentives: '150.00',
+    });
+
+    const drafts = buildAsc842JournalEntryDrafts(schedule, extendedAccounts);
+    const day1 = drafts.initialRecognition;
+
+    const idcLine = day1.Lines.find((l) => l.GLAccountID === accruedLegalId);
+    const prepaidLine = day1.Lines.find((l) => l.GLAccountID === prepaidRentId);
+    const incentiveLine = day1.Lines.find((l) => l.GLAccountID === incentiveClearingId);
+    const cashLine = day1.Lines.find((l) => l.GLAccountID === ACCOUNTS.cashAccountId);
+    const rouLine = day1.Lines.find((l) => l.GLAccountID === ACCOUNTS.rouAssetAccountId);
+    const liabilityLine = day1.Lines.find((l) => l.GLAccountID === ACCOUNTS.leaseLiabilityAccountId);
+
+    expect(rouLine?.DebitAmount).toBe(Number(schedule.initialRouAsset.toFixed(2)));
+    expect(incentiveLine?.DebitAmount).toBe(150);
+    expect(liabilityLine?.CreditAmount).toBe(Number(schedule.initialLeaseLiability.toFixed(2)));
+    expect(idcLine).toBeDefined();
+    expect(idcLine?.CreditAmount).toBe(200);
+    expect(idcLine?.DebitAmount).toBeUndefined();
+    expect(idcLine?.Description).toContain('initial direct costs');
+    expect(prepaidLine).toBeDefined();
+    expect(prepaidLine?.CreditAmount).toBe(500);
+    expect(prepaidLine?.DebitAmount).toBeUndefined();
+    expect(prepaidLine?.Description).toContain('prepaid lease payments');
+    expect(cashLine).toBeUndefined();
+
+    expect(assertJournalEntryBalanced(day1.Lines).balanced).toBe(true);
+    expect(runDraftPipeline(day1, extendedLookups).errors).toEqual([]);
+
+    // When prepaidLeasePaymentsAccountId is omitted, prepaid falls back to cashAccountId (NOT initialDirectCostsAccountId).
+    const fallbackAccounts: Asc842AccountMap = {
+      ...ACCOUNTS,
+      initialDirectCostsAccountId: accruedLegalId,
+    };
+    const fallbackDay1 = buildAsc842JournalEntryDrafts(schedule, fallbackAccounts).initialRecognition;
+    expect(fallbackDay1.Lines.find((l) => l.GLAccountID === accruedLegalId)?.CreditAmount).toBe(200);
+    expect(
+      fallbackDay1.Lines.find((l) => l.GLAccountID === ACCOUNTS.cashAccountId && l.CreditAmount != null)?.CreditAmount,
+    ).toBe(500);
+    expect(
+      fallbackDay1.Lines.find((l) => l.GLAccountID === ACCOUNTS.cashAccountId && l.DebitAmount != null)?.DebitAmount,
+    ).toBe(150);
+    expect(assertJournalEntryBalanced(fallbackDay1.Lines).balanced).toBe(true);
+    expect(runDraftPipeline(fallbackDay1, extendedLookups).errors).toEqual([]);
+  });
+
   it('rejects building DECIMAL(18,2) drafts from a scale-3 ASC 842 schedule', () => {
     const kwdSchedule = generateAsc842LeaseSchedule({
       leaseClassification: 'finance',
