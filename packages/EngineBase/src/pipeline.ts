@@ -27,11 +27,13 @@
  *   DB FLOOR: trg_JournalEntry_BalancedOnLock 50001/50019 re-enforce balance at lock time
  *   DOC:     plans/accounting-engine-plan.md §2.2
  */
+import Decimal from 'decimal.js';
 import type {
   JournalEntryDraft,
   JournalEntryLineDraft,
   JEValidationError,
 } from './contract.js';
+import { DEFAULT_MONEY_SCALE, decimalToNumber, roundMoney, toDecimal } from './decimal-money.js';
 
 /** Matches the DB triggers' rounding tolerance (trg_JournalEntry_BalancedOnLock, 50001/50019). */
 export const BALANCE_TOLERANCE = 0.005;
@@ -77,7 +79,7 @@ export interface NormalizedLine {
   SourceLineIndexes: number[];
 }
 
-const round2 = (n: number): number => Math.round(n * 100) / 100;
+const round2 = (n: number): number => decimalToNumber(roundMoney(n, DEFAULT_MONEY_SCALE));
 const uuidKey = (id: string): string => (id ?? '').trim().toLowerCase();
 
 // ─── Stage 1 — shape ─────────────────────────────────────────────────────────
@@ -197,8 +199,8 @@ export function normalizeLines(draft: JournalEntryDraft, lookups: PipelineLookup
     const key = mergeKey(side, line.GLAccountID, dims);
     const existing = buckets.get(key);
     if (existing) {
-      if (side === 'D') existing.line.DebitAmount = round2((existing.line.DebitAmount ?? 0) + amount);
-      else existing.line.CreditAmount = round2((existing.line.CreditAmount ?? 0) + amount);
+      if (side === 'D') existing.line.DebitAmount = decimalToNumber(roundMoney(toDecimal(existing.line.DebitAmount ?? 0).plus(amount), DEFAULT_MONEY_SCALE));
+      else existing.line.CreditAmount = decimalToNumber(roundMoney(toDecimal(existing.line.CreditAmount ?? 0).plus(amount), DEFAULT_MONEY_SCALE));
       existing.line.Description = existing.line.Description ?? line.Description ?? null;
       existing.line.SourceLineIndexes.push(i);
       return;
@@ -237,12 +239,17 @@ export function normalizeLines(draft: JournalEntryDraft, lookups: PipelineLookup
 
 export function checkDraftBalance(normalized: NormalizedLine[]): JEValidationError[] {
   const errors: JEValidationError[] = [];
-  const overall = { debits: 0, credits: 0 };
+  let totalDebits = new Decimal(0);
+  let totalCredits = new Decimal(0);
   const companies = new Set<string>();
   for (const line of normalized) {
     companies.add(uuidKey(line.CompanyID));
-    overall.debits += line.DebitAmount ?? 0;
-    overall.credits += line.CreditAmount ?? 0;
+    if (line.DebitAmount != null) {
+      totalDebits = totalDebits.plus(toDecimal(line.DebitAmount));
+    }
+    if (line.CreditAmount != null) {
+      totalCredits = totalCredits.plus(toDecimal(line.CreditAmount));
+    }
   }
   if (companies.size > 1) {
     errors.push({
@@ -250,8 +257,16 @@ export function checkDraftBalance(normalized: NormalizedLine[]): JEValidationErr
       Message: `The lines belong to ${companies.size} companies, but a journal entry can cover only one company, so split the draft per company before submitting.`,
     });
   }
-  if (Math.abs(overall.debits - overall.credits) > BALANCE_TOLERANCE) {
-    errors.push({ Code: 'UNBALANCED', Message: `The entry does not balance: debits total ${overall.debits.toFixed(2)} and credits total ${overall.credits.toFixed(2)}. The two totals must be equal.` });
+  // Exact Decimal.js comparison eliminates IEEE-754 float64 accumulation drift
+  // (e.g. 233.51 + 25.30 + 43.78 === 302.59) while preserving BALANCE_TOLERANCE compatibility.
+  const roundedDebits = roundMoney(totalDebits, DEFAULT_MONEY_SCALE);
+  const roundedCredits = roundMoney(totalCredits, DEFAULT_MONEY_SCALE);
+  const rawDiff = totalDebits.minus(totalCredits).abs();
+  if (rawDiff.greaterThan(BALANCE_TOLERANCE)) {
+    errors.push({
+      Code: 'UNBALANCED',
+      Message: `The entry does not balance: debits total ${roundedDebits.toFixed(2)} and credits total ${roundedCredits.toFixed(2)}. The two totals must be equal.`,
+    });
   }
   return errors;
 }
