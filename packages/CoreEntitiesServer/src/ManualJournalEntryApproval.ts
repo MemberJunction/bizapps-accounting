@@ -384,7 +384,7 @@ export class ManualJournalEntryApprovalService {
    * The company's policy, or null when manual-entry approval is off for it (no profile, or an
    * empty threshold).
    */
-  public async loadPolicy(companyId: string, contextUser: UserInfo): Promise<ManualJournalEntryApprovalPolicy | null> {
+  public async loadPolicy(companyId: string, contextUser: UserInfo): Promise<ManualJournalEntryApprovalPolicy | null> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const acp = await this.provider.GetEntityObject<mjBizAppsAccountingAccountingCompanyProfileEntity>(ACP_ENTITY, contextUser);
     if (!(await acp.Load(companyId))) return null;
     const threshold = acp.ManualJournalEntryApprovalThreshold;

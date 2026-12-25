@@ -80,7 +80,7 @@ interface DispatchApprovedJournalEntryBatchesOutputWire { Batches: SendApprovedB
  * `StrandedJournalEntryBatch` in CoreEntitiesServer's JournalEntryBatchEngine.ts: a status or
  * recovery value added there compiles clean here and the page silently drops those rows.
  */
-export interface StrandedJournalEntryBatchWire {
+export interface StrandedJournalEntryBatchWire {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   batchId: string;
   batchNumber: string | null;
   batchStatus: 'Failed' | 'Posted';

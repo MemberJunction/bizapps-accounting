@@ -9,7 +9,7 @@
 
 import type { mjBizAppsAccountingGLAccountEntity } from '@mj-biz-apps/accounting-entities';
 
-export interface SeededGLAccount {
+export interface SeededGLAccount {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   code: string;
   name: string;
   accountType: mjBizAppsAccountingGLAccountEntity['AccountType'];

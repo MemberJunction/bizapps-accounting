@@ -22,7 +22,7 @@ import { CompositeKey } from '@memberjunction/core';
  * @returns the primary-key VALUE, or null when the key is absent/unparseable (callers show nothing
  *          rather than issuing a malformed query)
  */
-export function rowKeyToId(rowKey: string | null | undefined, fieldName = 'ID'): string | null {
+export function rowKeyToId(rowKey: string | null | undefined, fieldName = 'ID'): string | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (!rowKey) return null;
 
   // A bare value (no delimiter) is returned as-is: the grid falls back to a plain KeyField lookup

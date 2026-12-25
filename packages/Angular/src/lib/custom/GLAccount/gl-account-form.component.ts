@@ -48,7 +48,7 @@ interface GLNode {
   styleUrls: ['./gl-account-form.component.css'],
 })
 export class GLAccountFormComponentExtended extends mjBizAppsAccountingGLAccountFormComponent {
-  public declare record: mjBizAppsAccountingGLAccountEntity;
+  public declare record: mjBizAppsAccountingGLAccountEntity;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
   public TreeLoading = false;
   public TreeError: string | null = null;

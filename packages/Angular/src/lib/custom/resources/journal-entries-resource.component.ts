@@ -30,12 +30,12 @@ export class JournalEntriesResourceComponent extends BaseResourceComponent imple
     this.NotifyLoadComplete();
   }
 
-  public onRecordOpened(id: string): void {
+  public onRecordOpened(id: string): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!id || !this.navService) return;
     this.navService.OpenEntityRecord(JE_ENTITY, CompositeKey.FromID(id));
   }
 
-  public onCreateRequested(): void {
+  public onCreateRequested(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!this.navService) return;
     this.navService.OpenNewEntityRecord(JE_ENTITY);
   }

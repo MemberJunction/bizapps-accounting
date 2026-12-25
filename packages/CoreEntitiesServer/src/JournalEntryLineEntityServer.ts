@@ -183,7 +183,7 @@ export class JournalEntryLineEntityServer extends JournalEntryLineEntity {
   public override Validate() {
     const result = super.Validate();
 
-    this.ValidateDimensions(result);
+    this.validateDimensions(result);
 
     // Validation via AccountingEngineBase cache: verify GL Account active status & company alignment
     if (this.GLAccountID && this.ParentJournalEntry?.CompanyID) {
@@ -221,7 +221,7 @@ export class JournalEntryLineEntityServer extends JournalEntryLineEntity {
    * (UQ_JELDimension_Line_Dimension), and — when the AccountingEngineBase cache has
    * data — the value must belong to the dimension it tags.
    */
-  private ValidateDimensions(result: ValidationResult): void {
+  private validateDimensions(result: ValidationResult): void {
     const seenDimensionIds = new Set<string>();
     for (const dim of this.Dimensions.Items) {
       if (!dim.DimensionID || !dim.DimensionValueID) {

@@ -65,7 +65,7 @@ const FINANCE_EXCEPTION_SUMMARY_MAX = 1000;
  */
 export const ERP_POSTING_NOT_READ_BACK = 'ERP_POSTING_NOT_READ_BACK';
 
-export interface AccountingERPEngineSeams {
+export interface AccountingERPEngineSeams {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   runVerb?: AccountingVerbRunner;
   runSync?: (
     companyIntegrationID: string,
@@ -902,7 +902,7 @@ const ERP_PROVIDER_KEYS: readonly string[] = ['Microsoft Dynamics 365 Business C
  * Compares letters and digits only, so 'business-central', 'Business Central' and 'BusinessCentral' all match.
  * Both sides go through {@link canonicalERPName}, so an alias means the same system on either side (#418).
  */
-export function namesMatch(integrationName: string, targetSystem: string | null | undefined): boolean {
+export function namesMatch(integrationName: string, targetSystem: string | null | undefined): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (!targetSystem) return false;
   return canonicalERPName(integrationName) === canonicalERPName(targetSystem);
 }
@@ -995,7 +995,7 @@ function ambiguousPostingConnection(
     `Mark exactly one with ${flag} in its Configuration, or deactivate the others.`;
 }
 
-export function createAccountingERPPoster(provider: IMetadataProvider) {
+export function createAccountingERPPoster(provider: IMetadataProvider) {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return async (
     batch: mjBizAppsAccountingJournalEntryBatchEntity,
     summaryLines: mjBizAppsAccountingJournalEntryLineEntity[],
@@ -1004,7 +1004,7 @@ export function createAccountingERPPoster(provider: IMetadataProvider) {
 }
 
 /** The pre-flight partner of {@link createAccountingERPPoster}: wire the two together. */
-export function createAccountingERPLookup(provider: IMetadataProvider) {
+export function createAccountingERPLookup(provider: IMetadataProvider) {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return async (
     batch: mjBizAppsAccountingJournalEntryBatchEntity,
     summaryLines: mjBizAppsAccountingJournalEntryLineEntity[],

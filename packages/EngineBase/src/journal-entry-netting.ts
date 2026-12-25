@@ -20,7 +20,7 @@ export interface DimRef {
 }
 
 /** Pure netting input: one JE line, dimension-tagged. Company = the parent JE's header CompanyID. */
-export interface NettableLine {
+export interface NettableLine {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     companyId: string;
     glAccountId: string;
     debit: number;
@@ -29,7 +29,7 @@ export interface NettableLine {
 }
 
 /** Pure netting output: one consolidated summary group (Dr/Cr collapsed to a single side). */
-export interface NetGroup {
+export interface NetGroup {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     companyId: string;
     glAccountId: string;
     dims: DimRef[];

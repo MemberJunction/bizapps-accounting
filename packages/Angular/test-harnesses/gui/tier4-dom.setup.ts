@@ -77,7 +77,7 @@ console.error = (...args: unknown[]) => record('console.error', args.length === 
 process.on('unhandledRejection', (reason: unknown) => record('unhandledRejection', reason));
 
 class KeystoneErrorHandler implements ErrorHandler {
-  handleError(err: unknown): void {
+  handleError(err: unknown): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     record('ErrorHandler', err);
   }
 }

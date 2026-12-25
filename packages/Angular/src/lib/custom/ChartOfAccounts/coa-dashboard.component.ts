@@ -456,7 +456,7 @@ export class ChartOfAccountsDashboardComponent extends BaseDashboard {
     return p ? `${p.Code} · ${p.Name}` : '—';
   }
 
-  public companyName(id: string): string {
+  public companyName(id: string): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this.Companies.find(c => c.ID.toUpperCase() === (id ?? '').toUpperCase())?.Name ?? id;
   }
 }

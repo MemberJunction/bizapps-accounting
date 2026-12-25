@@ -260,7 +260,7 @@ export class JournalEntryBatchStatusDashboardComponent extends BaseDashboard {
   }
 
   public get FilteredCount(): number { return this.FilteredBatches.length; }
-  public statusCount(status: BatchStatus): number { return this.FilteredBatches.filter(b => b.Status === status).length; }
+  public statusCount(status: BatchStatus): number { return this.FilteredBatches.filter(b => b.Status === status).length; }  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
   private sortRows(rows: BatchRow[]): BatchRow[] {
     const dir = this.SortDir === 'asc' ? 1 : -1;
