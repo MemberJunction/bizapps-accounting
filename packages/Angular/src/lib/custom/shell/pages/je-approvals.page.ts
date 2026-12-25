@@ -32,7 +32,7 @@ export interface PendingManualEntry {
  *
  * The mockup (`nav-shell-je-approvals.html`) shows Approve/Reject verbs, and §8.1 specs them. They
  * are deliberately NOT built, because the thing they would act on does not exist:
- *   - `JournalEntry.Status` has three values — `Pending | Batched | GLPosted`. There is no
+ *   - `JournalEntry.Status` has four values — `Pending | Batched | GLPosted | Voided`. There is no
  *     `Approved` state for an approve verb to move an entry into.
  *   - The server's batch candidate filter (`pendingCandidateFilter`) selects `Status='Pending'`
  *     with no entry-type exclusion, so a manual entry is batchable whether or not anyone reviewed it.

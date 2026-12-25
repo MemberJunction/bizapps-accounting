@@ -131,4 +131,13 @@ describe('JeDashboardPageComponent — company scope and period (DOM)', () => {
     expect(countFilters).toContain("(EffectiveDate >= '2026-01-01' AND EffectiveDate <= '2026-12-31')");
     expect(card(fixture, 'Entries').title).toContain('this year');
   });
+
+  it('includes a period-bounded Voided segment in the ledger pipeline', async () => {
+    const fixture = await render();
+
+    expect(countFilters.some((f) => f.includes("Status='Voided'") && f.includes(Q3))).toBe(true);
+    const pipeline = fixture.componentInstance.Breakdowns.find((b) => b.Id === 'pipeline');
+    const voided = pipeline?.Segments.find((s) => s.Id === 'voided');
+    expect(voided?.Value).toBe(PERIOD_COUNT);
+  });
 });
