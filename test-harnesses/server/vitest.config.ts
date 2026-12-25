@@ -14,18 +14,13 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { ResolveTier2HarnessAliases } from './resolve-workspace-deps.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 export default defineConfig({
   resolve: {
-    alias: {
-      '@mj-biz-apps/accounting-entities': path.join(root, 'packages/Entities/dist/index.js'),
-      '@mj-biz-apps/accounting-engine-base': path.join(root, 'packages/EngineBase/dist/index.js'),
-      '@mj-biz-apps/accounting-core-entities-server': path.join(root, 'packages/CoreEntitiesServer/dist/index.js'),
-      '@mj-biz-apps/accounting-actions': path.join(root, 'packages/Actions/dist/index.js'),
-      '@mj-biz-apps/accounting-server': path.join(root, 'packages/Server/dist/index.js'),
-    },
+    alias: ResolveTier2HarnessAliases(root),
   },
   test: {
     environment: 'node',
