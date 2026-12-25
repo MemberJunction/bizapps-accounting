@@ -84,7 +84,10 @@ export interface Asc842LeaseSchedulePeriod {
   paymentDate: string;
   periodEndDate: string;
   openingLiability: Decimal;
+  /** Total lease cash payment for the period (includes `residualValuePayment` on final period). */
   payment: Decimal;
+  /** Probable residual value guarantee due at lease end (`0` on non-final periods). */
+  residualValuePayment: Decimal;
   interestExpense: Decimal;
   principalReduction: Decimal;
   endingLiability: Decimal;
@@ -99,6 +102,8 @@ export interface Asc842LeaseSchedulePeriod {
 export interface Asc842LeaseScheduleResult {
   classification: Asc842LeaseClassification;
   paymentTiming: Asc842PaymentTiming;
+  /** Monetary decimal scale used when computing the schedule amounts. */
+  scale: number;
   commencementDate: string;
   periodicRate: Decimal;
   initialLeaseLiability: Decimal;
@@ -185,6 +190,41 @@ function resolvePayments(
   });
 }
 
+interface DiscountedStreamResult {
+  periodPresentValues: Decimal[];
+  residualValuePresentValue: Decimal;
+  rawTotalPv: Decimal;
+}
+
+function discountPaymentStream(
+  resolvedPayments: ReadonlyArray<Decimal>,
+  residual: Decimal,
+  onePlusRate: Decimal,
+  timing: Asc842PaymentTiming,
+  scale: number,
+  roundingMode: Decimal.Rounding,
+): DiscountedStreamResult {
+  let rawTotalPv = new HighPrecisionDecimal(0);
+  const periodPresentValues: Decimal[] = resolvedPayments.map((payment, idx) => {
+    const exponent = timing === 'advance' ? idx : idx + 1;
+    const discountFactor = exponent === 0 ? new HighPrecisionDecimal(1) : onePlusRate.pow(exponent);
+    const rawPv = new HighPrecisionDecimal(payment.toString()).div(discountFactor);
+    rawTotalPv = rawTotalPv.plus(rawPv);
+    return roundMoney(rawPv.toString(), scale, roundingMode);
+  });
+
+  const rawRvgPv = residual.isZero()
+    ? new HighPrecisionDecimal(0)
+    : new HighPrecisionDecimal(residual.toString()).div(onePlusRate.pow(resolvedPayments.length));
+  rawTotalPv = rawTotalPv.plus(rawRvgPv);
+
+  return {
+    periodPresentValues,
+    residualValuePresentValue: roundMoney(rawRvgPv.toString(), scale, roundingMode),
+    rawTotalPv,
+  };
+}
+
 /**
  * Compute exact Present Value of a lease payment stream using `Decimal.js` high-precision
  * discount factors (`(1 + r)^-t`). Supports `'arrears'` and `'advance'` timing, stepped
@@ -212,23 +252,8 @@ export function calculateLeasePresentValue(input: Asc842PresentValueInput): Asc8
     throw new Error(`residualValueGuarantee must be non-negative; received ${residual.toFixed(scale)}.`);
   }
 
-  let rawTotalPv = new HighPrecisionDecimal(0);
-  const periodPresentValues: Decimal[] = resolvedPayments.map((payment, idx) => {
-    const exponent = timing === 'advance' ? idx : idx + 1;
-    const discountFactor = exponent === 0 ? new HighPrecisionDecimal(1) : onePlusRate.pow(exponent);
-    const rawPv = new HighPrecisionDecimal(payment.toString()).div(discountFactor);
-    rawTotalPv = rawTotalPv.plus(rawPv);
-    return roundMoney(rawPv.toString(), scale, roundingMode);
-  });
-
-  const rvgDiscountFactor = onePlusRate.pow(resolvedPayments.length);
-  const rawRvgPv = residual.isZero()
-    ? new HighPrecisionDecimal(0)
-    : new HighPrecisionDecimal(residual.toString()).div(rvgDiscountFactor);
-  rawTotalPv = rawTotalPv.plus(rawRvgPv);
-
-  const presentValue = roundMoney(rawTotalPv.toString(), scale, roundingMode);
-  const residualValuePresentValue = roundMoney(rawRvgPv.toString(), scale, roundingMode);
+  const discounted = discountPaymentStream(resolvedPayments, residual, onePlusRate, timing, scale, roundingMode);
+  const presentValue = roundMoney(discounted.rawTotalPv.toString(), scale, roundingMode);
   const totalUndiscountedPayments = sumExactMoney([...resolvedPayments, residual], scale, roundingMode);
   const totalImputedInterest = roundMoney(totalUndiscountedPayments.minus(presentValue), scale, roundingMode);
 
@@ -237,20 +262,75 @@ export function calculateLeasePresentValue(input: Asc842PresentValueInput): Asc8
     periodicRate: roundRate(hpRate.toString()),
     totalUndiscountedPayments,
     totalImputedInterest,
-    periodPresentValues,
-    residualValuePresentValue,
+    periodPresentValues: discounted.periodPresentValues,
+    residualValuePresentValue: discounted.residualValuePresentValue,
     resolvedPayments,
   };
 }
 
 // ─── Schedule Generation ─────────────────────────────────────────────────────
 
+const SUPPORTED_PAYMENTS_PER_YEAR = new Set([1, 2, 3, 4, 6, 12]);
+
 interface LiabilityPeriodRow {
   openingLiability: Decimal;
   payment: Decimal;
+  residualValuePayment: Decimal;
   interestExpense: Decimal;
   principalReduction: Decimal;
   endingLiability: Decimal;
+}
+
+function buildArrearsLiabilityRow(
+  opening: Decimal,
+  regularPayment: Decimal,
+  residualPayment: Decimal,
+  hpPeriodicRate: Decimal,
+  isFinal: boolean,
+  scale: number,
+  roundingMode: Decimal.Rounding,
+): LiabilityPeriodRow {
+  const scheduledPayment = roundMoney(regularPayment.plus(residualPayment), scale, roundingMode);
+  const interest = isFinal
+    ? roundMoney(scheduledPayment.minus(opening), scale, roundingMode)
+    : roundMoney(new HighPrecisionDecimal(opening.toString()).times(hpPeriodicRate).toString(), scale, roundingMode);
+  const principal = isFinal ? opening : roundMoney(scheduledPayment.minus(interest), scale, roundingMode);
+  const ending = isFinal ? new Decimal(0) : roundMoney(opening.minus(principal), scale, roundingMode);
+  return {
+    openingLiability: opening,
+    payment: scheduledPayment,
+    residualValuePayment: residualPayment,
+    interestExpense: interest,
+    principalReduction: principal,
+    endingLiability: ending,
+  };
+}
+
+function buildAdvanceLiabilityRow(
+  opening: Decimal,
+  regularPayment: Decimal,
+  residualPayment: Decimal,
+  hpPeriodicRate: Decimal,
+  isFinal: boolean,
+  scale: number,
+  roundingMode: Decimal.Rounding,
+): LiabilityPeriodRow {
+  // Advance timing: regular payment occurs at period start; interest accrues on remaining balance.
+  const scheduledPayment = roundMoney(regularPayment.plus(residualPayment), scale, roundingMode);
+  const balanceAfterPayment = roundMoney(opening.minus(regularPayment), scale, roundingMode);
+  const interest = isFinal
+    ? roundMoney(residualPayment.minus(balanceAfterPayment), scale, roundingMode)
+    : roundMoney(new HighPrecisionDecimal(balanceAfterPayment.toString()).times(hpPeriodicRate).toString(), scale, roundingMode);
+  const principal = isFinal ? opening : roundMoney(scheduledPayment.minus(interest), scale, roundingMode);
+  const ending = isFinal ? new Decimal(0) : roundMoney(balanceAfterPayment.plus(interest), scale, roundingMode);
+  return {
+    openingLiability: opening,
+    payment: scheduledPayment,
+    residualValuePayment: residualPayment,
+    interestExpense: interest,
+    principalReduction: principal,
+    endingLiability: ending,
+  };
 }
 
 function buildLiabilitySchedule(
@@ -262,52 +342,122 @@ function buildLiabilitySchedule(
   scale: number,
   roundingMode: Decimal.Rounding,
 ): LiabilityPeriodRow[] {
-  const rows: LiabilityPeriodRow[] = [];
   let balance = initialLiability;
   const lastIdx = payments.length - 1;
-
-  for (let i = 0; i < payments.length; i++) {
+  return payments.map((regularPayment, i) => {
     const isFinal = i === lastIdx;
-    const scheduledPayment = isFinal ? roundMoney(payments[i].plus(residual), scale, roundingMode) : payments[i];
-    const opening = balance;
-
-    if (timing === 'arrears') {
-      const interest = isFinal
-        ? roundMoney(scheduledPayment.minus(opening), scale, roundingMode)
-        : roundMoney(new HighPrecisionDecimal(opening.toString()).times(hpPeriodicRate).toString(), scale, roundingMode);
-      const principal = isFinal ? opening : roundMoney(scheduledPayment.minus(interest), scale, roundingMode);
-      const ending = isFinal ? new Decimal(0) : roundMoney(opening.minus(principal), scale, roundingMode);
-      rows.push({ openingLiability: opening, payment: scheduledPayment, interestExpense: interest, principalReduction: principal, endingLiability: ending });
-      balance = ending;
-    } else {
-      // Advance timing: payment occurs at start of period; interest accrues on remaining balance.
-      const balanceAfterPayment = roundMoney(opening.minus(payments[i]), scale, roundingMode);
-      const interest = isFinal
-        ? roundMoney(residual.minus(balanceAfterPayment), scale, roundingMode)
-        : roundMoney(new HighPrecisionDecimal(balanceAfterPayment.toString()).times(hpPeriodicRate).toString(), scale, roundingMode);
-      const principal = isFinal
-        ? roundMoney(opening.minus(new Decimal(0)), scale, roundingMode)
-        : roundMoney(scheduledPayment.minus(interest), scale, roundingMode);
-      const ending = isFinal ? new Decimal(0) : roundMoney(balanceAfterPayment.plus(interest), scale, roundingMode);
-      rows.push({ openingLiability: opening, payment: scheduledPayment, interestExpense: interest, principalReduction: principal, endingLiability: ending });
-      balance = ending;
-    }
-  }
-
-  return rows;
+    const rvgPayment = isFinal ? residual : new Decimal(0);
+    const row =
+      timing === 'arrears'
+        ? buildArrearsLiabilityRow(balance, regularPayment, rvgPayment, hpPeriodicRate, isFinal, scale, roundingMode)
+        : buildAdvanceLiabilityRow(balance, regularPayment, rvgPayment, hpPeriodicRate, isFinal, scale, roundingMode);
+    balance = row.endingLiability;
+    return row;
+  });
 }
 
 function periodMonthsStep(paymentsPerYear: number): number {
-  if (12 % paymentsPerYear === 0) {
-    return 12 / paymentsPerYear;
+  if (!SUPPORTED_PAYMENTS_PER_YEAR.has(paymentsPerYear)) {
+    throw new Error(
+      `Unsupported paymentsPerYear (${String(paymentsPerYear)}) for ASC 842 schedule date generation. ` +
+        `Supported frequencies are 1, 2, 3, 4, 6, and 12.`,
+    );
   }
-  return 1;
+  return 12 / paymentsPerYear;
 }
 
 function subtractOneDayUtc(iso: string): string {
   const d = new Date(`${iso}T00:00:00.000Z`);
   d.setUTCDate(d.getUTCDate() - 1);
   return `${String(d.getUTCFullYear()).padStart(4, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+interface InitialRouMeasurement {
+  initialDirectCosts: Decimal;
+  prepaidLeasePayments: Decimal;
+  leaseIncentives: Decimal;
+  initialRouAsset: Decimal;
+}
+
+function measureInitialRouAsset(
+  presentValue: Decimal,
+  input: Asc842LeaseScheduleInput,
+  scale: number,
+  roundingMode: Decimal.Rounding,
+): InitialRouMeasurement {
+  const initialDirectCosts = roundMoney(input.initialDirectCosts ?? 0, scale, roundingMode);
+  const prepaidLeasePayments = roundMoney(input.prepaidLeasePayments ?? 0, scale, roundingMode);
+  const leaseIncentives = roundMoney(input.leaseIncentives ?? 0, scale, roundingMode);
+  const initialRouAsset = roundMoney(
+    presentValue.plus(initialDirectCosts).plus(prepaidLeasePayments).minus(leaseIncentives),
+    scale,
+    roundingMode,
+  );
+  if (initialRouAsset.isNegative()) {
+    throw new Error(`Initial ROU asset cannot be negative; received ${initialRouAsset.toFixed(scale)}.`);
+  }
+  return { initialDirectCosts, prepaidLeasePayments, leaseIncentives, initialRouAsset };
+}
+
+function buildSchedulePeriodRow(
+  row: LiabilityPeriodRow,
+  idx: number,
+  isFinal: boolean,
+  commencementDate: string,
+  stepMonths: number,
+  timing: Asc842PaymentTiming,
+  classification: Asc842LeaseClassification,
+  openingRou: Decimal,
+  targetRouSlice: Decimal,
+  scale: number,
+  roundingMode: Decimal.Rounding,
+): Asc842LeaseSchedulePeriod {
+  const periodStart = addUtcMonthsClamped(commencementDate, idx * stepMonths);
+  const periodEnd = subtractOneDayUtc(addUtcMonthsClamped(commencementDate, (idx + 1) * stepMonths));
+  const paymentDate = timing === 'advance' ? periodStart : periodEnd;
+  const rouAmort = isFinal
+    ? openingRou
+    : classification === 'finance'
+      ? targetRouSlice
+      : roundMoney(targetRouSlice.minus(row.interestExpense), scale, roundingMode);
+  const endingRou = isFinal ? new Decimal(0) : roundMoney(openingRou.minus(rouAmort), scale, roundingMode);
+  return {
+    periodNumber: idx + 1,
+    paymentDate,
+    periodEndDate: periodEnd,
+    openingLiability: row.openingLiability,
+    payment: row.payment,
+    residualValuePayment: row.residualValuePayment,
+    interestExpense: row.interestExpense,
+    principalReduction: row.principalReduction,
+    endingLiability: row.endingLiability,
+    openingRouAsset: openingRou,
+    rouAmortization: rouAmort,
+    endingRouAsset: endingRou,
+    totalLeaseExpense: roundMoney(row.interestExpense.plus(rouAmort), scale, roundingMode),
+  };
+}
+
+function assembleSchedulePeriods(
+  liabilityRows: ReadonlyArray<LiabilityPeriodRow>,
+  targetRouSlices: ReadonlyArray<Decimal>,
+  initialRouAsset: Decimal,
+  commencementDate: string,
+  stepMonths: number,
+  timing: Asc842PaymentTiming,
+  classification: Asc842LeaseClassification,
+  scale: number,
+  roundingMode: Decimal.Rounding,
+): Asc842LeaseSchedulePeriod[] {
+  let rouBalance = initialRouAsset;
+  return liabilityRows.map((row, idx) => {
+    const period = buildSchedulePeriodRow(
+      row, idx, idx === liabilityRows.length - 1, commencementDate, stepMonths,
+      timing, classification, rouBalance, targetRouSlices[idx], scale, roundingMode,
+    );
+    rouBalance = period.endingRouAsset;
+    return period;
+  });
 }
 
 /**
@@ -319,96 +469,36 @@ export function generateAsc842LeaseSchedule(input: Asc842LeaseScheduleInput): As
   const roundingMode = input.roundingMode ?? DEFAULT_MONEY_ROUNDING;
   const timing: Asc842PaymentTiming = input.paymentTiming ?? 'arrears';
   const paymentsPerYear = input.paymentsPerYear ?? 12;
+  const stepMonths = periodMonthsStep(paymentsPerYear);
 
   const pv = calculateLeasePresentValue(input);
-  const initialDirectCosts = roundMoney(input.initialDirectCosts ?? 0, scale, roundingMode);
-  const prepaidLeasePayments = roundMoney(input.prepaidLeasePayments ?? 0, scale, roundingMode);
-  const leaseIncentives = roundMoney(input.leaseIncentives ?? 0, scale, roundingMode);
+  const rou = measureInitialRouAsset(pv.presentValue, input, scale, roundingMode);
   const residual = roundMoney(input.residualValueGuarantee ?? 0, scale, roundingMode);
-
-  const initialRouAsset = roundMoney(
-    pv.presentValue.plus(initialDirectCosts).plus(prepaidLeasePayments).minus(leaseIncentives),
-    scale,
-    roundingMode,
-  );
-  if (initialRouAsset.isNegative()) {
-    throw new Error(`Initial ROU asset cannot be negative; received ${initialRouAsset.toFixed(scale)}.`);
-  }
-
   const hpRate = new HighPrecisionDecimal(toDecimal(input.annualIbr).toString()).div(paymentsPerYear);
-  const liabilityRows = buildLiabilitySchedule(
-    pv.presentValue,
-    pv.resolvedPayments,
-    residual,
-    hpRate,
-    timing,
-    scale,
-    roundingMode,
-  );
-
-  const periodCount = liabilityRows.length;
-  const totalCashPayments = pv.totalUndiscountedPayments;
+  const liabilityRows = buildLiabilitySchedule(pv.presentValue, pv.resolvedPayments, residual, hpRate, timing, scale, roundingMode);
   const totalLeaseCost = roundMoney(
-    totalCashPayments.plus(initialDirectCosts).plus(prepaidLeasePayments).minus(leaseIncentives),
-    scale,
-    roundingMode,
+    pv.totalUndiscountedPayments.plus(rou.initialDirectCosts).plus(rou.prepaidLeasePayments).minus(rou.leaseIncentives),
+    scale, roundingMode,
   );
-  const targetRouSlices =
-    input.leaseClassification === 'finance'
-      ? allocateExactMoney(initialRouAsset, Array(periodCount).fill(1), scale, roundingMode)
-      : allocateExactMoney(totalLeaseCost, Array(periodCount).fill(1), scale, roundingMode);
-
-  const stepMonths = periodMonthsStep(paymentsPerYear);
-  let rouBalance = initialRouAsset;
-  const periods: Asc842LeaseSchedulePeriod[] = liabilityRows.map((row, idx) => {
-    const isFinal = idx === periodCount - 1;
-    const periodStart = addUtcMonthsClamped(input.commencementDate, idx * stepMonths);
-    const nextStart = addUtcMonthsClamped(input.commencementDate, (idx + 1) * stepMonths);
-    const periodEnd = subtractOneDayUtc(nextStart);
-    const paymentDate = timing === 'advance' ? periodStart : periodEnd;
-
-    const openingRou = rouBalance;
-    const rouAmort = isFinal
-      ? openingRou
-      : input.leaseClassification === 'finance'
-        ? targetRouSlices[idx]
-        : roundMoney(targetRouSlices[idx].minus(row.interestExpense), scale, roundingMode);
-    const endingRou = isFinal ? new Decimal(0) : roundMoney(openingRou.minus(rouAmort), scale, roundingMode);
-    const totalExpense = roundMoney(row.interestExpense.plus(rouAmort), scale, roundingMode);
-    rouBalance = endingRou;
-
-    return {
-      periodNumber: idx + 1,
-      paymentDate,
-      periodEndDate: periodEnd,
-      openingLiability: row.openingLiability,
-      payment: row.payment,
-      interestExpense: row.interestExpense,
-      principalReduction: row.principalReduction,
-      endingLiability: row.endingLiability,
-      openingRouAsset: openingRou,
-      rouAmortization: rouAmort,
-      endingRouAsset: endingRou,
-      totalLeaseExpense: totalExpense,
-    };
-  });
+  const targetRouSlices = allocateExactMoney(
+    input.leaseClassification === 'finance' ? rou.initialRouAsset : totalLeaseCost,
+    Array(liabilityRows.length).fill(1), scale, roundingMode,
+  );
+  const periods = assembleSchedulePeriods(
+    liabilityRows, targetRouSlices, rou.initialRouAsset, input.commencementDate,
+    stepMonths, timing, input.leaseClassification, scale, roundingMode,
+  );
 
   return {
-    classification: input.leaseClassification,
-    paymentTiming: timing,
-    commencementDate: input.commencementDate,
-    periodicRate: pv.periodicRate,
-    initialLeaseLiability: pv.presentValue,
-    initialDirectCosts,
-    prepaidLeasePayments,
-    leaseIncentives,
-    initialRouAsset,
-    residualValueGuarantee: residual,
-    totalCashPayments,
+    classification: input.leaseClassification, paymentTiming: timing, scale,
+    commencementDate: input.commencementDate, periodicRate: pv.periodicRate,
+    initialLeaseLiability: pv.presentValue, initialDirectCosts: rou.initialDirectCosts,
+    prepaidLeasePayments: rou.prepaidLeasePayments, leaseIncentives: rou.leaseIncentives,
+    initialRouAsset: rou.initialRouAsset, residualValueGuarantee: residual,
+    totalCashPayments: pv.totalUndiscountedPayments,
     totalInterestExpense: sumExactMoney(periods.map((p) => p.interestExpense), scale, roundingMode),
     totalRouAmortization: sumExactMoney(periods.map((p) => p.rouAmortization), scale, roundingMode),
-    totalLeaseCost,
-    periods,
+    totalLeaseCost, periods,
   };
 }
 
@@ -464,58 +554,178 @@ function buildInitialRecognitionDraft(
   };
 }
 
-function buildFinancePeriodEntries(
+function buildCashLiabilityDraft(
+  amount: Decimal,
+  effectiveDate: string,
+  description: string,
+  accounts: Asc842AccountMap,
+  meta: Asc842CompanyMeta,
+  entryType: string,
+  dims?: JournalEntryLineDimensionDraft[],
+): JournalEntryDraft | null {
+  const lines: JournalEntryLineDraft[] = [];
+  pushSignedLine(lines, accounts.leaseLiabilityAccountId, amount, description, dims);
+  pushSignedLine(lines, accounts.cashAccountId, amount.negated(), description, dims);
+  if (lines.length < 2) {
+    return null;
+  }
+  return {
+    EffectiveDate: effectiveDate,
+    EntryType: entryType,
+    Description: description,
+    LinkedEntityID: meta.linkedEntityId,
+    LinkedRecordID: meta.linkedRecordId,
+    Lines: lines,
+  };
+}
+
+function buildPeriodRouAmortDraft(
   period: Asc842LeaseSchedulePeriod,
   accounts: Asc842AccountMap,
   meta: Asc842CompanyMeta,
   prefix: string,
+  entryType: string,
+  dims?: JournalEntryLineDimensionDraft[],
+): JournalEntryDraft | null {
+  const amortDesc = `${prefix} — Period ${period.periodNumber} ROU Amortization`;
+  const lines: JournalEntryLineDraft[] = [];
+  pushSignedLine(lines, accounts.amortizationExpenseAccountId, period.rouAmortization, amortDesc, dims);
+  pushSignedLine(lines, accounts.rouAssetAccountId, period.rouAmortization.negated(), amortDesc, dims);
+  if (lines.length < 2) {
+    return null;
+  }
+  return {
+    EffectiveDate: period.periodEndDate,
+    EntryType: entryType,
+    Description: amortDesc,
+    LinkedEntityID: meta.linkedEntityId,
+    LinkedRecordID: meta.linkedRecordId,
+    Lines: lines,
+  };
+}
+
+function buildAdvanceFinanceEntries(
+  period: Asc842LeaseSchedulePeriod,
+  accounts: Asc842AccountMap,
+  meta: Asc842CompanyMeta,
+  prefix: string,
+  entryType: string,
   dims?: JournalEntryLineDimensionDraft[],
 ): JournalEntryDraft[] {
-  const entryType = meta.entryType ?? 'LeaseAmortization';
   const entries: JournalEntryDraft[] = [];
+  const regularPayment = period.payment.minus(period.residualValuePayment);
+  const payDraft = buildCashLiabilityDraft(
+    regularPayment, period.paymentDate, `${prefix} — Period ${period.periodNumber} Lease Payment`,
+    accounts, meta, entryType, dims,
+  );
+  if (payDraft) entries.push(payDraft);
 
+  const interestLines: JournalEntryLineDraft[] = [];
+  const intDesc = `${prefix} — Period ${period.periodNumber} Interest Accrual`;
+  pushSignedLine(interestLines, accounts.interestExpenseAccountId, period.interestExpense, intDesc, dims);
+  pushSignedLine(interestLines, accounts.leaseLiabilityAccountId, period.interestExpense.negated(), intDesc, dims);
+  if (interestLines.length >= 2) {
+    entries.push({ EffectiveDate: period.periodEndDate, EntryType: entryType, Description: intDesc, LinkedEntityID: meta.linkedEntityId, LinkedRecordID: meta.linkedRecordId, Lines: interestLines });
+  }
+
+  const rvgDraft = buildCashLiabilityDraft(
+    period.residualValuePayment, period.periodEndDate, `${prefix} — Period ${period.periodNumber} Residual Value Guarantee`,
+    accounts, meta, entryType, dims,
+  );
+  if (rvgDraft) entries.push(rvgDraft);
+  return entries;
+}
+
+function buildArrearsFinanceEntries(
+  period: Asc842LeaseSchedulePeriod,
+  accounts: Asc842AccountMap,
+  meta: Asc842CompanyMeta,
+  prefix: string,
+  entryType: string,
+  dims?: JournalEntryLineDimensionDraft[],
+): JournalEntryDraft[] {
   const paymentLines: JournalEntryLineDraft[] = [];
   const payDesc = `${prefix} — Period ${period.periodNumber} Liability & Interest`;
   pushSignedLine(paymentLines, accounts.leaseLiabilityAccountId, period.principalReduction, payDesc, dims);
   pushSignedLine(paymentLines, accounts.interestExpenseAccountId, period.interestExpense, payDesc, dims);
   pushSignedLine(paymentLines, accounts.cashAccountId, period.payment.negated(), payDesc, dims);
-  if (paymentLines.length >= 2) {
-    entries.push({
-      EffectiveDate: period.paymentDate,
-      EntryType: entryType,
-      Description: payDesc,
-      LinkedEntityID: meta.linkedEntityId,
-      LinkedRecordID: meta.linkedRecordId,
-      Lines: paymentLines,
-    });
+  if (paymentLines.length < 2) {
+    return [];
   }
-
-  const amortLines: JournalEntryLineDraft[] = [];
-  const amortDesc = `${prefix} — Period ${period.periodNumber} ROU Amortization`;
-  pushSignedLine(amortLines, accounts.amortizationExpenseAccountId, period.rouAmortization, amortDesc, dims);
-  pushSignedLine(amortLines, accounts.rouAssetAccountId, period.rouAmortization.negated(), amortDesc, dims);
-  if (amortLines.length >= 2) {
-    entries.push({
-      EffectiveDate: period.periodEndDate,
-      EntryType: entryType,
-      Description: amortDesc,
-      LinkedEntityID: meta.linkedEntityId,
-      LinkedRecordID: meta.linkedRecordId,
-      Lines: amortLines,
-    });
-  }
-
-  return entries;
+  return [{
+    EffectiveDate: period.paymentDate,
+    EntryType: entryType,
+    Description: payDesc,
+    LinkedEntityID: meta.linkedEntityId,
+    LinkedRecordID: meta.linkedRecordId,
+    Lines: paymentLines,
+  }];
 }
 
-function buildOperatingPeriodEntries(
+function buildFinancePeriodEntries(
   period: Asc842LeaseSchedulePeriod,
+  timing: Asc842PaymentTiming,
   accounts: Asc842AccountMap,
   meta: Asc842CompanyMeta,
   prefix: string,
   dims?: JournalEntryLineDimensionDraft[],
 ): JournalEntryDraft[] {
   const entryType = meta.entryType ?? 'LeaseAmortization';
+  const entries = timing === 'advance'
+    ? buildAdvanceFinanceEntries(period, accounts, meta, prefix, entryType, dims)
+    : buildArrearsFinanceEntries(period, accounts, meta, prefix, entryType, dims);
+  const amortDraft = buildPeriodRouAmortDraft(period, accounts, meta, prefix, entryType, dims);
+  if (amortDraft) entries.push(amortDraft);
+  return entries;
+}
+
+function buildAdvanceOperatingEntries(
+  period: Asc842LeaseSchedulePeriod,
+  accounts: Asc842AccountMap,
+  meta: Asc842CompanyMeta,
+  prefix: string,
+  entryType: string,
+  dims?: JournalEntryLineDimensionDraft[],
+): JournalEntryDraft[] {
+  const entries: JournalEntryDraft[] = [];
+  const expenseAccount = accounts.leaseExpenseAccountId ?? accounts.amortizationExpenseAccountId;
+  const regularPayment = period.payment.minus(period.residualValuePayment);
+
+  const payDraft = buildCashLiabilityDraft(
+    regularPayment, period.paymentDate, `${prefix} — Period ${period.periodNumber} Lease Payment`,
+    accounts, meta, entryType, dims,
+  );
+  if (payDraft) entries.push(payDraft);
+
+  const accrualDesc = `${prefix} — Period ${period.periodNumber} Operating Lease Expense`;
+  const accrualLines: JournalEntryLineDraft[] = [];
+  pushSignedLine(accrualLines, expenseAccount, period.totalLeaseExpense, accrualDesc, dims);
+  pushSignedLine(accrualLines, accounts.leaseLiabilityAccountId, period.interestExpense.negated(), accrualDesc, dims);
+  pushSignedLine(accrualLines, accounts.rouAssetAccountId, period.rouAmortization.negated(), accrualDesc, dims);
+  if (accrualLines.length >= 2) {
+    entries.push({ EffectiveDate: period.periodEndDate, EntryType: entryType, Description: accrualDesc, LinkedEntityID: meta.linkedEntityId, LinkedRecordID: meta.linkedRecordId, Lines: accrualLines });
+  }
+
+  const rvgDraft = buildCashLiabilityDraft(
+    period.residualValuePayment, period.periodEndDate, `${prefix} — Period ${period.periodNumber} Residual Value Guarantee`,
+    accounts, meta, entryType, dims,
+  );
+  if (rvgDraft) entries.push(rvgDraft);
+  return entries;
+}
+
+function buildOperatingPeriodEntries(
+  period: Asc842LeaseSchedulePeriod,
+  timing: Asc842PaymentTiming,
+  accounts: Asc842AccountMap,
+  meta: Asc842CompanyMeta,
+  prefix: string,
+  dims?: JournalEntryLineDimensionDraft[],
+): JournalEntryDraft[] {
+  const entryType = meta.entryType ?? 'LeaseAmortization';
+  if (timing === 'advance') {
+    return buildAdvanceOperatingEntries(period, accounts, meta, prefix, entryType, dims);
+  }
   const expenseAccount = accounts.leaseExpenseAccountId ?? accounts.amortizationExpenseAccountId;
   const desc = `${prefix} — Period ${period.periodNumber} Operating Lease Expense`;
   const lines: JournalEntryLineDraft[] = [];
@@ -543,12 +753,21 @@ function buildOperatingPeriodEntries(
 /**
  * Emit exact penny-balanced `JournalEntryDraft` entries for Day-1 initial recognition and
  * every periodic lease payment, interest accretion, and ROU asset amortization event.
+ *
+ * Throws if `schedule.scale > DEFAULT_MONEY_SCALE` (2), because journal entry line
+ * columns are `DECIMAL(18,2)` and cannot store sub-cent amounts without unbalancing entries.
  */
 export function buildAsc842JournalEntryDrafts(
   schedule: Asc842LeaseScheduleResult,
   accounts: Asc842AccountMap,
   companyMeta: Asc842CompanyMeta = {},
 ): Asc842JournalDraftSet {
+  if (schedule.scale > DEFAULT_MONEY_SCALE) {
+    throw new Error(
+      `Cannot build DECIMAL(18,2) ASC 842 journal entry drafts from a scale-${schedule.scale} schedule; ` +
+        `regenerate the schedule with scale <= ${DEFAULT_MONEY_SCALE} or consume the Decimal schedule directly.`,
+    );
+  }
   const prefix = companyMeta.descriptionPrefix ?? `ASC 842 ${schedule.classification} lease`;
   const dims = companyMeta.dimensions && companyMeta.dimensions.length > 0 ? companyMeta.dimensions : undefined;
   const initialRecognition = buildInitialRecognitionDraft(schedule, accounts, companyMeta);
@@ -557,8 +776,8 @@ export function buildAsc842JournalEntryDrafts(
     periodNumber: period.periodNumber,
     entries:
       schedule.classification === 'finance'
-        ? buildFinancePeriodEntries(period, accounts, companyMeta, prefix, dims)
-        : buildOperatingPeriodEntries(period, accounts, companyMeta, prefix, dims),
+        ? buildFinancePeriodEntries(period, schedule.paymentTiming, accounts, companyMeta, prefix, dims)
+        : buildOperatingPeriodEntries(period, schedule.paymentTiming, accounts, companyMeta, prefix, dims),
   }));
 
   const allDrafts: JournalEntryDraft[] = [

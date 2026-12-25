@@ -111,6 +111,60 @@ describe('ASC 606 revenue recognition engine', () => {
     expect(sevenths.periods[6].remainingDeferred.toFixed(2)).toBe('0.00');
   });
 
+  it('derives anniversary months for mid-month ratable-monthly endDate contracts and weights final stubs', () => {
+    const annualMidMonth = generateAsc606Schedule({
+      method: 'ratable-monthly',
+      totalAmount: '12000.00',
+      startDate: '2026-01-15',
+      endDate: '2027-01-14',
+    });
+    expect(annualMidMonth.periods).toHaveLength(12);
+    expect(annualMidMonth.periods.every((p) => p.amount.toFixed(2) === '1000.00')).toBe(true);
+    expect(annualMidMonth.periods[0].startDate).toBe('2026-01-15');
+    expect(annualMidMonth.periods[0].endDate).toBe('2026-02-14');
+    expect(annualMidMonth.periods[11].startDate).toBe('2026-12-15');
+    expect(annualMidMonth.periods[11].endDate).toBe('2027-01-14');
+    expect(annualMidMonth.totalRecognized.toFixed(2)).toBe('12000.00');
+
+    const threeMonthMidMonth = generateAsc606Schedule({
+      method: 'ratable-monthly',
+      totalAmount: '300.00',
+      startDate: '2026-01-15',
+      endDate: '2026-04-14',
+    });
+    expect(threeMonthMidMonth.periods).toHaveLength(3);
+    expect(threeMonthMidMonth.periods.map((p) => p.amount.toFixed(2))).toEqual(['100.00', '100.00', '100.00']);
+
+    // 3 full anniversary months + 15-day stub out of 30-day anniversary month (2026-04-15..2026-05-14) = weight 3.5.
+    const withStub = generateAsc606Schedule({
+      method: 'ratable-monthly',
+      totalAmount: '350.00',
+      startDate: '2026-01-15',
+      endDate: '2026-04-29',
+    });
+    expect(withStub.periods).toHaveLength(4);
+    expect(withStub.periods.map((p) => p.amount.toFixed(2))).toEqual(['100.00', '100.00', '100.00', '50.00']);
+    expect(withStub.periods[3].startDate).toBe('2026-04-15');
+    expect(withStub.periods[3].endDate).toBe('2026-04-29');
+    expect(withStub.totalRecognized.toFixed(2)).toBe('350.00');
+  });
+
+  it('rejects building DECIMAL(18,2) drafts from a scale-3 ASC 606 schedule', () => {
+    const kwdSchedule = generateAsc606Schedule({
+      method: 'ratable-monthly',
+      totalAmount: '100.000',
+      startDate: '2026-01-01',
+      periodCount: 3,
+      scale: 3,
+    });
+    expect(() =>
+      buildAsc606JournalEntryDrafts(kwdSchedule, {
+        deferredRevenueAccountId: GL_DEF_REV,
+        revenueAccountId: GL_REVENUE,
+      }),
+    ).toThrow(/DECIMAL\(18,2\)/);
+  });
+
   it('supports percentage and fixed-amount milestone schedules with exact reconciliation', () => {
     const pctSchedule = generateAsc606Schedule({
       method: 'milestone',

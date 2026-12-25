@@ -12,6 +12,7 @@ import Decimal from 'decimal.js';
 import type { JournalEntryDraft, JournalEntryLineDimensionDraft, JournalEntryLineDraft } from './contract.js';
 import {
   DEFAULT_MONEY_ROUNDING,
+  DEFAULT_MONEY_SCALE,
   DEFAULT_RATE_SCALE,
   HighPrecisionDecimal,
   addUtcDays,
@@ -149,49 +150,88 @@ export interface RealizedFxGainLossResult {
   settlementDraft: JournalEntryDraft | null;
 }
 
+function resolveStorableDraftLegs(
+  side: FxPositionSide,
+  booked: Decimal,
+  settled: Decimal,
+  functionalScale: number,
+  gainLoss: Decimal,
+): { booked: Decimal; settled: Decimal; gainLoss: Decimal } {
+  if (functionalScale <= DEFAULT_MONEY_SCALE) {
+    return { booked, settled, gainLoss };
+  }
+  // DB journal entry columns are DECIMAL(18,2) and normalizeLines rounds half-away-from-zero.
+  // Derive the FX gain/loss leg from the rounded 2dp booked/settled legs so the draft always balances.
+  const draftBooked = roundMoney(booked, DEFAULT_MONEY_SCALE, Decimal.ROUND_HALF_UP);
+  const draftSettled = roundMoney(settled, DEFAULT_MONEY_SCALE, Decimal.ROUND_HALF_UP);
+  const draftGainLoss = roundMoney(
+    side === 'asset' ? draftSettled.minus(draftBooked) : draftBooked.minus(draftSettled),
+    DEFAULT_MONEY_SCALE,
+    Decimal.ROUND_HALF_UP,
+  );
+  return { booked: draftBooked, settled: draftSettled, gainLoss: draftGainLoss };
+}
+
+function buildRealizedSettlementLines(
+  accounts: RealizedFxAccountMap,
+  side: FxPositionSide,
+  legs: { booked: Decimal; settled: Decimal; gainLoss: Decimal },
+  description: string,
+  dims?: JournalEntryLineDimensionDraft[],
+): JournalEntryLineDraft[] {
+  const { cashAccountId, controlAccountId, fxGainAccountId, fxLossAccountId } = accounts;
+  const lines: JournalEntryLineDraft[] =
+    side === 'asset'
+      ? [
+          { GLAccountID: cashAccountId, DebitAmount: decimalToNumber(legs.settled), Description: description, Dimensions: dims },
+          { GLAccountID: controlAccountId, CreditAmount: decimalToNumber(legs.booked), Description: description, Dimensions: dims },
+        ]
+      : [
+          { GLAccountID: controlAccountId, DebitAmount: decimalToNumber(legs.booked), Description: description, Dimensions: dims },
+          { GLAccountID: cashAccountId, CreditAmount: decimalToNumber(legs.settled), Description: description, Dimensions: dims },
+        ];
+  if (legs.gainLoss.gt(0)) {
+    lines.push({ GLAccountID: fxGainAccountId, CreditAmount: decimalToNumber(legs.gainLoss), Description: `${description} — FX Gain`, Dimensions: dims });
+  } else if (legs.gainLoss.lt(0)) {
+    lines.push({ GLAccountID: fxLossAccountId, DebitAmount: decimalToNumber(legs.gainLoss.abs()), Description: `${description} — FX Loss`, Dimensions: dims });
+  }
+  return lines;
+}
+
 function buildRealizedSettlementDraft(
   input: RealizedFxGainLossInput,
   side: FxPositionSide,
   booked: Decimal,
   settled: Decimal,
   gainLoss: Decimal,
+  functionalScale: number,
 ): JournalEntryDraft | null {
   if (!input.accounts) {
     return null;
   }
-  const { cashAccountId, controlAccountId, fxGainAccountId, fxLossAccountId } = input.accounts;
+  const legs = resolveStorableDraftLegs(side, booked, settled, functionalScale, gainLoss);
+  if (legs.booked.isZero() && legs.settled.isZero()) {
+    return null;
+  }
   const dims = input.dimensions && input.dimensions.length > 0 ? input.dimensions : undefined;
-  const description =
-    input.description ?? `Realized FX settlement (${input.foreignCurrency} -> ${input.functionalCurrency})`;
-  const lines: JournalEntryLineDraft[] = [];
-
-  if (side === 'asset') {
-    lines.push({ GLAccountID: cashAccountId, DebitAmount: decimalToNumber(settled), Description: description, Dimensions: dims });
-    lines.push({ GLAccountID: controlAccountId, CreditAmount: decimalToNumber(booked), Description: description, Dimensions: dims });
-  } else {
-    lines.push({ GLAccountID: controlAccountId, DebitAmount: decimalToNumber(booked), Description: description, Dimensions: dims });
-    lines.push({ GLAccountID: cashAccountId, CreditAmount: decimalToNumber(settled), Description: description, Dimensions: dims });
-  }
-
-  if (gainLoss.isPositive()) {
-    lines.push({ GLAccountID: fxGainAccountId, CreditAmount: decimalToNumber(gainLoss), Description: `${description} — FX Gain`, Dimensions: dims });
-  } else if (gainLoss.isNegative()) {
-    lines.push({ GLAccountID: fxLossAccountId, DebitAmount: decimalToNumber(gainLoss.abs()), Description: `${description} — FX Loss`, Dimensions: dims });
-  }
-
+  const description = input.description ?? `Realized FX settlement (${input.foreignCurrency} -> ${input.functionalCurrency})`;
   return {
     EffectiveDate: input.settlementDate,
     EntryType: input.entryType ?? 'FxRealizedGainLoss',
     Description: description,
     LinkedEntityID: input.linkedEntityId,
     LinkedRecordID: input.linkedRecordId,
-    Lines: lines,
+    Lines: buildRealizedSettlementLines(input.accounts, side, legs, description, dims),
   };
 }
 
 /**
  * Compute exact realized FX gain/loss on settlement of a foreign-currency receivable (`'asset'`)
  * or payable (`'liability'`), and optionally emit the penny-balanced settlement `JournalEntryDraft`.
+ *
+ * For currencies with `functionalScale > 2` (e.g., KWD/BHD/OMR), returned Decimal amounts keep
+ * full `functionalScale` precision while `settlementDraft` legs are rounded to `DECIMAL(18,2)`
+ * with the gain/loss leg derived from the rounded legs so the draft passes `runDraftPipeline`.
  */
 export function calculateRealizedFxGainLoss(input: RealizedFxGainLossInput): RealizedFxGainLossResult {
   const side: FxPositionSide = input.positionSide ?? 'asset';
@@ -205,29 +245,15 @@ export function calculateRealizedFxGainLoss(input: RealizedFxGainLossInput): Rea
     throw new Error(`foreignAmount must be strictly greater than zero; received ${foreignAmount.toString()}.`);
   }
 
-  const booking = convertForeignAmount(foreignAmount, input.bookingRate, {
-    rateConvention: convention,
-    functionalScale,
-    roundingMode,
-  });
-  const settlement = convertForeignAmount(foreignAmount, input.settlementRate, {
-    rateConvention: convention,
-    functionalScale,
-    roundingMode,
-  });
-
+  const booking = convertForeignAmount(foreignAmount, input.bookingRate, { rateConvention: convention, functionalScale, roundingMode });
+  const settlement = convertForeignAmount(foreignAmount, input.settlementRate, { rateConvention: convention, functionalScale, roundingMode });
   const rawGainLoss =
     side === 'asset'
       ? settlement.functionalAmount.minus(booking.functionalAmount)
       : booking.functionalAmount.minus(settlement.functionalAmount);
   const realizedGainLoss = roundMoney(rawGainLoss, functionalScale, roundingMode);
-
   const settlementDraft = buildRealizedSettlementDraft(
-    input,
-    side,
-    booking.functionalAmount,
-    settlement.functionalAmount,
-    realizedGainLoss,
+    input, side, booking.functionalAmount, settlement.functionalAmount, realizedGainLoss, functionalScale,
   );
 
   return {
@@ -331,10 +357,101 @@ function mirrorDraftAsReversal(
   };
 }
 
+function revalueSinglePosition(
+  pos: FxOpenPositionInput,
+  functionalScale: number,
+  roundingMode: Decimal.Rounding,
+): FxRevaluationPositionResult {
+  const foreignScale = getCurrencyMinorUnits(pos.foreignCurrency);
+  const foreignBalance = roundMoney(pos.foreignBalance, foreignScale, roundingMode);
+  const carrying = roundMoney(pos.carryingFunctionalAmount, functionalScale, roundingMode);
+  const converted = convertForeignAmount(foreignBalance, pos.closingRate, {
+    rateConvention: pos.rateConvention ?? 'direct',
+    functionalScale,
+    roundingMode,
+  });
+  const isLiability = pos.positionType === 'ap';
+  const rawDiff = isLiability
+    ? carrying.minus(converted.functionalAmount)
+    : converted.functionalAmount.minus(carrying);
+  return {
+    id: pos.id,
+    positionType: pos.positionType,
+    foreignCurrency: pos.foreignCurrency.toUpperCase(),
+    foreignBalance,
+    closingRate: converted.exchangeRate,
+    carryingFunctionalAmount: carrying,
+    revaluedFunctionalAmount: converted.functionalAmount,
+    unrealizedGainLoss: roundMoney(rawDiff, functionalScale, roundingMode),
+  };
+}
+
+function resolveRevaluationDraftDelta(
+  result: FxRevaluationPositionResult,
+  functionalScale: number,
+): Decimal {
+  if (functionalScale <= DEFAULT_MONEY_SCALE) {
+    return result.unrealizedGainLoss;
+  }
+  // Keep draft legs storable at DECIMAL(18,2) matching SQL Server rounding.
+  const draftCarrying = roundMoney(result.carryingFunctionalAmount, DEFAULT_MONEY_SCALE, Decimal.ROUND_HALF_UP);
+  const draftRevalued = roundMoney(result.revaluedFunctionalAmount, DEFAULT_MONEY_SCALE, Decimal.ROUND_HALF_UP);
+  const rawDiff = result.positionType === 'ap'
+    ? draftCarrying.minus(draftRevalued)
+    : draftRevalued.minus(draftCarrying);
+  return roundMoney(rawDiff, DEFAULT_MONEY_SCALE, Decimal.ROUND_HALF_UP);
+}
+
+function buildPositionRevaluationLines(
+  pos: FxOpenPositionInput,
+  draftDelta: Decimal,
+  accounts: UnrealizedFxAccountMap,
+  baseDescription: string,
+): JournalEntryLineDraft[] {
+  if (draftDelta.isZero()) {
+    return [];
+  }
+  const dims = pos.dimensions && pos.dimensions.length > 0 ? pos.dimensions : undefined;
+  const lineDesc = pos.description ?? `${baseDescription} — ${pos.id}`;
+  const absAmount = decimalToNumber(draftDelta.abs());
+  if (draftDelta.gt(0)) {
+    return [
+      { GLAccountID: pos.controlAccountId, DebitAmount: absAmount, Description: lineDesc, Dimensions: dims },
+      { GLAccountID: accounts.fxGainAccountId, CreditAmount: absAmount, Description: `${lineDesc} (FX Gain)`, Dimensions: dims },
+    ];
+  }
+  return [
+    { GLAccountID: accounts.fxLossAccountId, DebitAmount: absAmount, Description: `${lineDesc} (FX Loss)`, Dimensions: dims },
+    { GLAccountID: pos.controlAccountId, CreditAmount: absAmount, Description: lineDesc, Dimensions: dims },
+  ];
+}
+
+function buildRevaluationDraft(
+  input: UnrealizedFxRevaluationInput,
+  revalLines: JournalEntryLineDraft[],
+  baseDescription: string,
+): JournalEntryDraft | null {
+  if (revalLines.length < 2) {
+    return null;
+  }
+  return {
+    EffectiveDate: input.revaluationDate,
+    EntryType: input.entryType ?? 'FxRevaluation',
+    Description: baseDescription,
+    LinkedEntityID: input.linkedEntityId,
+    LinkedRecordID: input.linkedRecordId,
+    Lines: revalLines,
+  };
+}
+
 /**
  * Revalue period-end open monetary positions (AR, AP, Foreign Cash) at closing `DECIMAL(18,8)`
  * spot rates, emitting a balanced revaluation `JournalEntryDraft` and an optional opening
  * auto-reversal `JournalEntryDraft` for the next period.
+ *
+ * For currencies with `functionalScale > 2` (e.g., KWD/BHD/OMR), returned Decimal amounts keep
+ * full `functionalScale` precision while draft legs are derived at `DECIMAL(18,2)` so both the
+ * revaluation draft and its auto-reversal pass `runDraftPipeline`.
  */
 export function calculateUnrealizedFxRevaluation(
   input: UnrealizedFxRevaluationInput,
@@ -342,93 +459,24 @@ export function calculateUnrealizedFxRevaluation(
   const functionalScale = input.functionalScale ?? getCurrencyMinorUnits(input.functionalCurrency);
   const roundingMode = input.roundingMode ?? DEFAULT_MONEY_ROUNDING;
   const includeAutoReversal = input.includeAutoReversal ?? true;
-  const reversalDate = includeAutoReversal
-    ? (input.reversalDate ?? addUtcDays(input.revaluationDate, 1))
-    : null;
-  const baseDescription =
-    input.description ?? `Period-end FX revaluation (${input.revaluationDate})`;
+  const reversalDate = includeAutoReversal ? (input.reversalDate ?? addUtcDays(input.revaluationDate, 1)) : null;
+  const baseDescription = input.description ?? `Period-end FX revaluation (${input.revaluationDate})`;
 
-  const results: FxRevaluationPositionResult[] = [];
-  const revalLines: JournalEntryLineDraft[] = [];
-  const gains: Decimal[] = [];
-  const losses: Decimal[] = [];
-
-  for (const pos of input.positions) {
-    const foreignScale = getCurrencyMinorUnits(pos.foreignCurrency);
-    const foreignBalance = roundMoney(pos.foreignBalance, foreignScale, roundingMode);
-    const carrying = roundMoney(pos.carryingFunctionalAmount, functionalScale, roundingMode);
-    const converted = convertForeignAmount(foreignBalance, pos.closingRate, {
-      rateConvention: pos.rateConvention ?? 'direct',
-      functionalScale,
-      roundingMode,
-    });
-
-    const isLiability = pos.positionType === 'ap';
-    const rawDiff = isLiability
-      ? carrying.minus(converted.functionalAmount)
-      : converted.functionalAmount.minus(carrying);
-    const unrealized = roundMoney(rawDiff, functionalScale, roundingMode);
-
-    results.push({
-      id: pos.id,
-      positionType: pos.positionType,
-      foreignCurrency: pos.foreignCurrency.toUpperCase(),
-      foreignBalance,
-      closingRate: converted.exchangeRate,
-      carryingFunctionalAmount: carrying,
-      revaluedFunctionalAmount: converted.functionalAmount,
-      unrealizedGainLoss: unrealized,
-    });
-
-    if (unrealized.isZero()) {
-      continue;
-    }
-
-    const dims = pos.dimensions && pos.dimensions.length > 0 ? pos.dimensions : undefined;
-    const lineDesc = pos.description ?? `${baseDescription} — ${pos.id}`;
-    const absAmount = decimalToNumber(unrealized.abs());
-
-    if (unrealized.isPositive()) {
-      gains.push(unrealized);
-      // Asset gain: Dr Asset, Cr FX Gain. Liability gain: Dr AP, Cr FX Gain.
-      revalLines.push({ GLAccountID: pos.controlAccountId, DebitAmount: absAmount, Description: lineDesc, Dimensions: dims });
-      revalLines.push({ GLAccountID: input.accounts.fxGainAccountId, CreditAmount: absAmount, Description: `${lineDesc} (FX Gain)`, Dimensions: dims });
-    } else {
-      losses.push(unrealized.abs());
-      // Asset loss: Dr FX Loss, Cr Asset. Liability loss: Dr FX Loss, Cr AP.
-      revalLines.push({ GLAccountID: input.accounts.fxLossAccountId, DebitAmount: absAmount, Description: `${lineDesc} (FX Loss)`, Dimensions: dims });
-      revalLines.push({ GLAccountID: pos.controlAccountId, CreditAmount: absAmount, Description: lineDesc, Dimensions: dims });
-    }
-  }
-
-  const totalUnrealizedGain = sumExactMoney(gains, functionalScale, roundingMode);
-  const totalUnrealizedLoss = sumExactMoney(losses, functionalScale, roundingMode);
-  const netUnrealizedGainLoss = roundMoney(
-    totalUnrealizedGain.minus(totalUnrealizedLoss),
-    functionalScale,
-    roundingMode,
+  const results = input.positions.map((pos) => revalueSinglePosition(pos, functionalScale, roundingMode));
+  const revalLines = input.positions.flatMap((pos, i) =>
+    buildPositionRevaluationLines(pos, resolveRevaluationDraftDelta(results[i], functionalScale), input.accounts, baseDescription),
   );
 
-  const revaluationDraft: JournalEntryDraft | null =
-    revalLines.length >= 2
-      ? {
-          EffectiveDate: input.revaluationDate,
-          EntryType: input.entryType ?? 'FxRevaluation',
-          Description: baseDescription,
-          LinkedEntityID: input.linkedEntityId,
-          LinkedRecordID: input.linkedRecordId,
-          Lines: revalLines,
-        }
-      : null;
+  const gains = results.filter((r) => r.unrealizedGainLoss.gt(0)).map((r) => r.unrealizedGainLoss);
+  const losses = results.filter((r) => r.unrealizedGainLoss.lt(0)).map((r) => r.unrealizedGainLoss.abs());
+  const totalUnrealizedGain = sumExactMoney(gains, functionalScale, roundingMode);
+  const totalUnrealizedLoss = sumExactMoney(losses, functionalScale, roundingMode);
+  const netUnrealizedGainLoss = roundMoney(totalUnrealizedGain.minus(totalUnrealizedLoss), functionalScale, roundingMode);
 
-  const autoReversalDraft: JournalEntryDraft | null =
-    revaluationDraft && reversalDate
-      ? mirrorDraftAsReversal(
-          revaluationDraft,
-          reversalDate,
-          input.reversalEntryType ?? input.entryType ?? 'FxRevaluation',
-        )
-      : null;
+  const revaluationDraft = buildRevaluationDraft(input, revalLines, baseDescription);
+  const autoReversalDraft = revaluationDraft && reversalDate
+    ? mirrorDraftAsReversal(revaluationDraft, reversalDate, input.reversalEntryType ?? input.entryType ?? 'FxRevaluation')
+    : null;
 
   return {
     revaluationDate: input.revaluationDate,

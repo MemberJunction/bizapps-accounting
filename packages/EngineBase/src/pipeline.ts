@@ -79,7 +79,8 @@ export interface NormalizedLine {
   SourceLineIndexes: number[];
 }
 
-const round2 = (n: number): number => decimalToNumber(roundMoney(n, DEFAULT_MONEY_SCALE));
+const round2 = (n: number): number =>
+  decimalToNumber(roundMoney(n, DEFAULT_MONEY_SCALE, Decimal.ROUND_HALF_UP));
 const uuidKey = (id: string): string => (id ?? '').trim().toLowerCase();
 
 // ─── Stage 1 — shape ─────────────────────────────────────────────────────────
@@ -199,8 +200,8 @@ export function normalizeLines(draft: JournalEntryDraft, lookups: PipelineLookup
     const key = mergeKey(side, line.GLAccountID, dims);
     const existing = buckets.get(key);
     if (existing) {
-      if (side === 'D') existing.line.DebitAmount = decimalToNumber(roundMoney(toDecimal(existing.line.DebitAmount ?? 0).plus(amount), DEFAULT_MONEY_SCALE));
-      else existing.line.CreditAmount = decimalToNumber(roundMoney(toDecimal(existing.line.CreditAmount ?? 0).plus(amount), DEFAULT_MONEY_SCALE));
+      if (side === 'D') existing.line.DebitAmount = decimalToNumber(roundMoney(toDecimal(existing.line.DebitAmount ?? 0).plus(amount), DEFAULT_MONEY_SCALE, Decimal.ROUND_HALF_UP));
+      else existing.line.CreditAmount = decimalToNumber(roundMoney(toDecimal(existing.line.CreditAmount ?? 0).plus(amount), DEFAULT_MONEY_SCALE, Decimal.ROUND_HALF_UP));
       existing.line.Description = existing.line.Description ?? line.Description ?? null;
       existing.line.SourceLineIndexes.push(i);
       return;
@@ -259,8 +260,8 @@ export function checkDraftBalance(normalized: NormalizedLine[]): JEValidationErr
   }
   // Exact Decimal.js comparison eliminates IEEE-754 float64 accumulation drift
   // (e.g. 233.51 + 25.30 + 43.78 === 302.59) while preserving BALANCE_TOLERANCE compatibility.
-  const roundedDebits = roundMoney(totalDebits, DEFAULT_MONEY_SCALE);
-  const roundedCredits = roundMoney(totalCredits, DEFAULT_MONEY_SCALE);
+  const roundedDebits = roundMoney(totalDebits, DEFAULT_MONEY_SCALE, Decimal.ROUND_HALF_UP);
+  const roundedCredits = roundMoney(totalCredits, DEFAULT_MONEY_SCALE, Decimal.ROUND_HALF_UP);
   const rawDiff = totalDebits.minus(totalCredits).abs();
   if (rawDiff.greaterThan(BALANCE_TOLERANCE)) {
     errors.push({

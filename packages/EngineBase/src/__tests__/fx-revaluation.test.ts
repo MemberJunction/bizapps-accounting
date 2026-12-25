@@ -219,4 +219,78 @@ describe('FX conversion, realized gain/loss, and unrealized revaluation engine',
     expect(result.revaluationDraft).toBeNull();
     expect(result.autoReversalDraft).toBeNull();
   });
+
+  it('emits balanced DECIMAL(18,2) drafts for 3-decimal KWD functional currency and passes runDraftPipeline', () => {
+    // Exact Cycle 1 reproducer: 103.33 USD into KWD at booking 0.30725123 / settlement 0.31011
+    // Exact 3dp: booked 31.748, settled 32.044, gain 0.296
+    // DECIMAL(18,2) draft: Dr Cash 32.04 / Cr AR 31.75 + Cr FX Gain 0.29
+    const realized = calculateRealizedFxGainLoss({
+      positionSide: 'asset',
+      foreignAmount: '103.33',
+      foreignCurrency: 'USD',
+      functionalCurrency: 'KWD',
+      bookingRate: '0.30725123',
+      settlementRate: '0.31011',
+      settlementDate: '2026-06-15',
+      accounts: {
+        cashAccountId: GL_CASH_USD,
+        controlAccountId: GL_AR,
+        fxGainAccountId: GL_FX_GAIN,
+        fxLossAccountId: GL_FX_LOSS,
+      },
+    });
+    expect(realized.bookedFunctionalAmount.toFixed(3)).toBe('31.748');
+    expect(realized.settledFunctionalAmount.toFixed(3)).toBe('32.044');
+    expect(realized.realizedGainLoss.toFixed(3)).toBe('0.296');
+    expect(realized.settlementDraft).not.toBeNull();
+    expect(assertJournalEntryBalanced(realized.settlementDraft!.Lines).balanced).toBe(true);
+    expect(runDraftPipeline(realized.settlementDraft!, lookups).errors).toEqual([]);
+
+    // Non-zero KWD-functional unrealized revaluation + auto-reversal
+    const reval = calculateUnrealizedFxRevaluation({
+      revaluationDate: '2026-06-30',
+      functionalCurrency: 'KWD',
+      positions: [
+        {
+          id: 'INV-USD-KWD-1',
+          positionType: 'ar',
+          foreignCurrency: 'USD',
+          foreignBalance: '103.33',
+          carryingFunctionalAmount: '31.748',
+          closingRate: '0.31011',
+          controlAccountId: GL_AR,
+        },
+      ],
+      accounts: { fxGainAccountId: GL_FX_GAIN, fxLossAccountId: GL_FX_LOSS },
+    });
+    expect(reval.netUnrealizedGainLoss.toFixed(3)).toBe('0.296');
+    expect(reval.revaluationDraft).not.toBeNull();
+    expect(reval.autoReversalDraft).not.toBeNull();
+    expect(assertJournalEntryBalanced(reval.revaluationDraft!.Lines).balanced).toBe(true);
+    expect(runDraftPipeline(reval.revaluationDraft!, lookups).errors).toEqual([]);
+    expect(runDraftPipeline(reval.autoReversalDraft!, lookups).errors).toEqual([]);
+
+    // Deterministic sweep across 200 fractional USD->KWD rates confirming 100% pipeline balance.
+    for (let i = 1; i <= 200; i++) {
+      const amount = (100 + i * 1.13).toFixed(2);
+      const bookRate = (0.305 + (i % 17) * 0.00013719).toFixed(8);
+      const settleRate = (0.306 + (i % 23) * 0.00019123).toFixed(8);
+      const res = calculateRealizedFxGainLoss({
+        positionSide: i % 2 === 0 ? 'asset' : 'liability',
+        foreignAmount: amount,
+        foreignCurrency: 'USD',
+        functionalCurrency: 'KWD',
+        bookingRate: bookRate,
+        settlementRate: settleRate,
+        settlementDate: '2026-06-20',
+        accounts: {
+          cashAccountId: GL_CASH_USD,
+          controlAccountId: i % 2 === 0 ? GL_AR : GL_AP,
+          fxGainAccountId: GL_FX_GAIN,
+          fxLossAccountId: GL_FX_LOSS,
+        },
+      });
+      expect(runDraftPipeline(res.settlementDraft!, lookups).errors).toEqual([]);
+    }
+  });
 });

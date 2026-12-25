@@ -313,6 +313,27 @@ describe('checkDraftBalance (stage 5 — UNBALANCED)', () => {
     ] });
     expect(checkDraftBalance(norm(draft))).toEqual([]);
   });
+
+  it('rounds half-cents with ROUND_HALF_UP to match SQL Server DECIMAL conversion', () => {
+    // 10.005 -> 10.01 and 1.125 -> 1.13 (matches Math.round & SQL Server, unlike banker's HALF_EVEN).
+    const draftA = balancedDraft({ Lines: [
+      { GLAccountID: GL.aAR, DebitAmount: 10.01 },
+      { GLAccountID: GL.aRev, CreditAmount: 10.005 },
+    ] });
+    const outA = runDraftPipeline(draftA, lookups);
+    expect(outA.errors).toEqual([]);
+    expect(outA.normalized[0].DebitAmount).toBe(10.01);
+    expect(outA.normalized[1].CreditAmount).toBe(10.01);
+
+    const draftB = balancedDraft({ Lines: [
+      { GLAccountID: GL.aAR, DebitAmount: 1.13 },
+      { GLAccountID: GL.aRev, CreditAmount: 1.125 },
+    ] });
+    const outB = runDraftPipeline(draftB, lookups);
+    expect(outB.errors).toEqual([]);
+    expect(outB.normalized[0].DebitAmount).toBe(1.13);
+    expect(outB.normalized[1].CreditAmount).toBe(1.13);
+  });
 });
 
 // ─── composition ─────────────────────────────────────────────────────────────

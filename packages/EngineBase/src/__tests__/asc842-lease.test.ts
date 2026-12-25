@@ -155,25 +155,130 @@ describe('ASC 842 lease present-value and amortization engine', () => {
     }
   });
 
-  it('handles advance-payment leases with residual value guarantee and zero final balances', () => {
+  it('handles advance-payment finance leases with residual value guarantee and exact EffectiveDates', () => {
     const schedule = generateAsc842LeaseSchedule({
       leaseClassification: 'finance',
-      commencementDate: '2026-01-01',
+      commencementDate: '2026-01-15',
       paymentAmount: '1500.00',
-      periodCount: 12,
+      periodCount: 3,
       annualIbr: '0.072',
       paymentTiming: 'advance',
       residualValueGuarantee: '5000.00',
     });
 
-    const last = schedule.periods[11];
+    const last = schedule.periods[2];
     expect(last.endingLiability.toFixed(2)).toBe('0.00');
     expect(last.endingRouAsset.toFixed(2)).toBe('0.00');
+    expect(last.residualValuePayment.toFixed(2)).toBe('5000.00');
 
     const drafts = buildAsc842JournalEntryDrafts(schedule, ACCOUNTS);
+    // Period 1: cash payment at period start (2026-01-15), interest accrual & ROU amort at period end (2026-02-14).
+    const p1 = drafts.periods[0].entries;
+    expect(p1[0].EffectiveDate).toBe('2026-01-15');
+    expect(p1[0].Description).toMatch(/Lease Payment/);
+    expect(p1[1].EffectiveDate).toBe('2026-02-14');
+    expect(p1[1].Description).toMatch(/Interest Accrual/);
+    expect(p1[2].EffectiveDate).toBe('2026-02-14');
+    expect(p1[2].Description).toMatch(/ROU Amortization/);
+
+    // Final period: regular payment at start (2026-03-15); interest, RVG payment, and ROU amort at lease end (2026-04-14).
+    const p3 = drafts.periods[2].entries;
+    expect(p3[0].EffectiveDate).toBe('2026-03-15');
+    expect(p3[0].Lines.find((l) => l.CreditAmount != null)?.CreditAmount).toBe(1500);
+    const rvgEntry = p3.find((e) => e.Description?.includes('Residual Value Guarantee'));
+    expect(rvgEntry).toBeDefined();
+    expect(rvgEntry!.EffectiveDate).toBe('2026-04-14');
+    expect(rvgEntry!.Lines.find((l) => l.CreditAmount != null)?.CreditAmount).toBe(5000);
+
     for (const draft of drafts.allDrafts) {
       expect(assertJournalEntryBalanced(draft.Lines).balanced).toBe(true);
       expect(runDraftPipeline(draft, lookups).errors).toEqual([]);
     }
+  });
+
+  it('handles advance-payment operating leases with payment dated at period start and accrual at period end', () => {
+    const schedule = generateAsc842LeaseSchedule({
+      leaseClassification: 'operating',
+      commencementDate: '2026-01-15',
+      paymentAmount: '2000.00',
+      periodCount: 3,
+      annualIbr: '0.06',
+      paymentTiming: 'advance',
+      residualValueGuarantee: '1000.00',
+    });
+
+    const last = schedule.periods[2];
+    expect(last.endingLiability.toFixed(2)).toBe('0.00');
+    expect(last.endingRouAsset.toFixed(2)).toBe('0.00');
+
+    const drafts = buildAsc842JournalEntryDrafts(schedule, ACCOUNTS);
+    const p1 = drafts.periods[0].entries;
+    expect(p1).toHaveLength(2);
+    expect(p1[0].EffectiveDate).toBe('2026-01-15');
+    expect(p1[0].Description).toMatch(/Lease Payment/);
+    expect(p1[1].EffectiveDate).toBe('2026-02-14');
+    expect(p1[1].Description).toMatch(/Operating Lease Expense/);
+
+    const p3 = drafts.periods[2].entries;
+    const rvgEntry = p3.find((e) => e.Description?.includes('Residual Value Guarantee'));
+    expect(rvgEntry).toBeDefined();
+    expect(rvgEntry!.EffectiveDate).toBe('2026-04-14');
+
+    for (const draft of drafts.allDrafts) {
+      expect(assertJournalEntryBalanced(draft.Lines).balanced).toBe(true);
+      expect(runDraftPipeline(draft, lookups).errors).toEqual([]);
+    }
+  });
+
+  it('generates exact dates for supported frequencies and rejects unsupported paymentsPerYear', () => {
+    const quarterly = generateAsc842LeaseSchedule({
+      leaseClassification: 'finance',
+      commencementDate: '2026-01-01',
+      paymentAmount: '3000.00',
+      periodCount: 4,
+      paymentsPerYear: 4,
+      annualIbr: '0.08',
+    });
+    expect(quarterly.periods.map((p) => p.periodEndDate)).toEqual([
+      '2026-03-31',
+      '2026-06-30',
+      '2026-09-30',
+      '2026-12-31',
+    ]);
+
+    const annual = generateAsc842LeaseSchedule({
+      leaseClassification: 'finance',
+      commencementDate: '2026-01-01',
+      paymentAmount: '12000.00',
+      periodCount: 2,
+      paymentsPerYear: 1,
+      annualIbr: '0.05',
+    });
+    expect(annual.periods.map((p) => p.periodEndDate)).toEqual(['2026-12-31', '2027-12-31']);
+
+    for (const unsupported of [5, 24, 26, 52]) {
+      expect(() =>
+        generateAsc842LeaseSchedule({
+          leaseClassification: 'finance',
+          commencementDate: '2026-01-01',
+          paymentAmount: '500.00',
+          periodCount: unsupported,
+          paymentsPerYear: unsupported,
+          annualIbr: '0.06',
+        }),
+      ).toThrow(/Unsupported paymentsPerYear/i);
+    }
+  });
+
+  it('rejects building DECIMAL(18,2) drafts from a scale-3 ASC 842 schedule', () => {
+    const kwdSchedule = generateAsc842LeaseSchedule({
+      leaseClassification: 'finance',
+      commencementDate: '2026-01-01',
+      paymentAmount: '100.000',
+      periodCount: 3,
+      annualIbr: '0.06',
+      scale: 3,
+    });
+    expect(() => buildAsc842JournalEntryDrafts(kwdSchedule, ACCOUNTS)).toThrow(/DECIMAL\(18,2\)/);
   });
 });

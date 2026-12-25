@@ -82,6 +82,8 @@ export interface Asc606SchedulePeriod {
 /** Full output of an ASC 606 schedule generation call. */
 export interface Asc606ScheduleResult {
   method: Asc606RecognitionMethod;
+  /** Monetary decimal scale used when computing the schedule amounts. */
+  scale: number;
   totalAmount: Decimal;
   totalRecognized: Decimal;
   periods: Asc606SchedulePeriod[];
@@ -298,6 +300,7 @@ function buildRatableDailySchedule(input: Asc606RatableDailyInput): Asc606Schedu
 
   return {
     method: 'ratable-daily',
+    scale,
     totalAmount,
     totalRecognized: sumExactMoney(periods.map((p) => p.amount), scale, roundingMode),
     periods,
@@ -335,25 +338,60 @@ function allocateEqualSlices(
   });
 }
 
-function resolveMonthlySlices(input: Asc606RatableMonthlyInput): { startDate: string; endDate: string }[] {
+interface MonthlySlice {
+  startDate: string;
+  endDate: string;
+  weight: Decimal;
+}
+
+function buildAnniversaryMonthlySlices(startDate: string, count: number): MonthlySlice[] {
+  const unit = new HighPrecisionDecimal(1);
+  return Array.from({ length: count }, (_, i) => {
+    const sliceStart = addUtcMonthsClamped(startDate, i);
+    const nextStart = addUtcMonthsClamped(startDate, i + 1);
+    return { startDate: sliceStart, endDate: subtractOneDayUtc(nextStart), weight: unit };
+  });
+}
+
+function buildEndDateMonthlySlices(startDate: string, endDate: string): MonthlySlice[] {
+  // Validate range ordering up front via calendarDaysInclusive.
+  calendarDaysInclusive(startDate, endDate);
+  const slices: MonthlySlice[] = [];
+  for (let i = 0; ; i++) {
+    const sliceStart = addUtcMonthsClamped(startDate, i);
+    if (sliceStart > endDate) {
+      break;
+    }
+    const nextStart = addUtcMonthsClamped(startDate, i + 1);
+    const fullEnd = subtractOneDayUtc(nextStart);
+    if (fullEnd <= endDate) {
+      slices.push({ startDate: sliceStart, endDate: fullEnd, weight: new HighPrecisionDecimal(1) });
+      if (fullEnd === endDate) {
+        break;
+      }
+    } else {
+      const stubDays = calendarDaysInclusive(sliceStart, endDate);
+      const fullDays = calendarDaysInclusive(sliceStart, fullEnd);
+      slices.push({
+        startDate: sliceStart,
+        endDate,
+        weight: new HighPrecisionDecimal(stubDays).div(fullDays),
+      });
+      break;
+    }
+  }
+  return slices;
+}
+
+function resolveMonthlySlices(input: Asc606RatableMonthlyInput): MonthlySlice[] {
   if (input.periodCount !== undefined) {
     if (!Number.isInteger(input.periodCount) || input.periodCount < 1) {
       throw new Error(`periodCount must be a positive integer; received ${String(input.periodCount)}.`);
     }
-    const slices: { startDate: string; endDate: string }[] = [];
-    for (let i = 0; i < input.periodCount; i++) {
-      const startDate = addUtcMonthsClamped(input.startDate, i);
-      const nextStart = addUtcMonthsClamped(input.startDate, i + 1);
-      const endDate = subtractOneDayUtc(nextStart);
-      slices.push({ startDate, endDate });
-    }
-    return slices;
+    return buildAnniversaryMonthlySlices(input.startDate, input.periodCount);
   }
   if (input.endDate) {
-    return splitIntoUtcMonthlyPeriods(input.startDate, input.endDate).map((p) => ({
-      startDate: p.startDate,
-      endDate: p.endDate,
-    }));
+    return buildEndDateMonthlySlices(input.startDate, input.endDate);
   }
   throw new Error('Ratable monthly schedule requires either periodCount or endDate.');
 }
@@ -370,7 +408,10 @@ function buildRatableMonthlySchedule(input: Asc606RatableMonthlyInput): Asc606Sc
   const totalAmount = roundMoney(input.totalAmount, scale, roundingMode);
   const placement = input.residualPlacement ?? 'first';
   const slices = resolveMonthlySlices(input);
-  const amounts = allocateEqualSlices(totalAmount, slices.length, placement, scale, roundingMode);
+  const hasFractionalStub = slices.some((slice) => !slice.weight.equals(1));
+  const amounts = hasFractionalStub
+    ? allocateExactMoney(totalAmount, slices.map((s) => s.weight), scale, roundingMode)
+    : allocateEqualSlices(totalAmount, slices.length, placement, scale, roundingMode);
 
   const periods = buildRunningSchedulePeriods(
     totalAmount,
@@ -379,7 +420,9 @@ function buildRatableMonthlySchedule(input: Asc606RatableMonthlyInput): Asc606Sc
       endDate: slice.endDate,
       recognitionDate: slice.endDate,
       amount: amounts[i],
-      label: `Month ${i + 1} of ${slices.length}`,
+      label: slice.weight.equals(1)
+        ? `Month ${i + 1} of ${slices.length}`
+        : `Month ${i + 1} of ${slices.length} (partial stub)`,
     })),
     scale,
     roundingMode,
@@ -387,6 +430,7 @@ function buildRatableMonthlySchedule(input: Asc606RatableMonthlyInput): Asc606Sc
 
   return {
     method: 'ratable-monthly',
+    scale,
     totalAmount,
     totalRecognized: sumExactMoney(periods.map((p) => p.amount), scale, roundingMode),
     periods,
@@ -417,6 +461,7 @@ function buildMilestoneSchedule(input: Asc606MilestoneInput): Asc606ScheduleResu
 
   return {
     method: 'milestone',
+    scale,
     totalAmount,
     totalRecognized: sumExactMoney(periods.map((p) => p.amount), scale, roundingMode),
     periods,
@@ -491,6 +536,34 @@ function computePocRatio(period: Asc606PocPeriodInput): Decimal {
   return actual.div(estimated);
 }
 
+function buildPocPeriodRow(
+  period: Asc606PocPeriodInput,
+  index: number,
+  currentTotal: Decimal,
+  priorCumulative: Decimal,
+  scale: number,
+  roundingMode: Decimal.Rounding,
+): Asc606SchedulePeriod {
+  const ratio = computePocRatio(period);
+  const targetCumulative = roundMoney(
+    new HighPrecisionDecimal(currentTotal.toString()).times(ratio).toString(),
+    scale,
+    roundingMode,
+  );
+  const periodAmount = roundMoney(targetCumulative.minus(priorCumulative), scale, roundingMode);
+  return {
+    periodNumber: index + 1,
+    startDate: period.startDate ?? period.endDate,
+    endDate: period.endDate,
+    recognitionDate: period.recognitionDate ?? period.endDate,
+    amount: periodAmount,
+    cumulativeRecognized: targetCumulative,
+    remainingDeferred: roundMoney(currentTotal.minus(targetCumulative), scale, roundingMode),
+    label: period.label ?? `Period ${index + 1}`,
+    cumulativePercent: roundRate(ratio.toString()),
+  };
+}
+
 function buildPercentageOfCompletionSchedule(
   input: Asc606PercentageOfCompletionInput,
 ): Asc606ScheduleResult {
@@ -502,35 +575,18 @@ function buildPercentageOfCompletionSchedule(
 
   let currentTotal = roundMoney(input.totalAmount, scale, roundingMode);
   let priorCumulative = new Decimal(0);
-  const periods: Asc606SchedulePeriod[] = input.periods.map((period, index) => {
+  const periods = input.periods.map((period, index) => {
     if (period.revisedTotalAmount !== undefined) {
       currentTotal = roundMoney(period.revisedTotalAmount, scale, roundingMode);
     }
-    const ratio = computePocRatio(period);
-    const targetCumulative = roundMoney(
-      new HighPrecisionDecimal(currentTotal.toString()).times(ratio).toString(),
-      scale,
-      roundingMode,
-    );
-    const periodAmount = roundMoney(targetCumulative.minus(priorCumulative), scale, roundingMode);
-    priorCumulative = targetCumulative;
-    const remaining = roundMoney(currentTotal.minus(targetCumulative), scale, roundingMode);
-
-    return {
-      periodNumber: index + 1,
-      startDate: period.startDate ?? period.endDate,
-      endDate: period.endDate,
-      recognitionDate: period.recognitionDate ?? period.endDate,
-      amount: periodAmount,
-      cumulativeRecognized: targetCumulative,
-      remainingDeferred: remaining,
-      label: period.label ?? `Period ${index + 1}`,
-      cumulativePercent: roundRate(ratio.toString()),
-    };
+    const row = buildPocPeriodRow(period, index, currentTotal, priorCumulative, scale, roundingMode);
+    priorCumulative = row.cumulativeRecognized;
+    return row;
   });
 
   return {
     method: 'percentage-of-completion',
+    scale,
     totalAmount: currentTotal,
     totalRecognized: sumExactMoney(periods.map((p) => p.amount), scale, roundingMode),
     periods,
@@ -544,12 +600,21 @@ function buildPercentageOfCompletionSchedule(
  * Positive periods post Dr Deferred Revenue / Cr Revenue.
  * Negative catch-up periods automatically flip sides (Dr Revenue / Cr Deferred Revenue)
  * so every line amount stays strictly positive and passes `runDraftPipeline`.
+ *
+ * Throws if `schedule.scale > DEFAULT_MONEY_SCALE` (2), because journal entry line
+ * columns are `DECIMAL(18,2)` and cannot store sub-cent amounts without altering totals.
  */
 export function buildAsc606JournalEntryDrafts(
   schedule: Asc606ScheduleResult,
   accounts: Asc606AccountMap,
   options: Asc606DraftOptions = {},
 ): JournalEntryDraft[] {
+  if (schedule.scale > DEFAULT_MONEY_SCALE) {
+    throw new Error(
+      `Cannot build DECIMAL(18,2) ASC 606 journal entry drafts from a scale-${schedule.scale} schedule; ` +
+        `regenerate the schedule with scale <= ${DEFAULT_MONEY_SCALE} or consume the Decimal schedule directly.`,
+    );
+  }
   const entryType = options.entryType ?? 'RevenueRecognition';
   const prefix = options.descriptionPrefix ?? 'ASC 606 revenue recognition';
   const dims = options.dimensions && options.dimensions.length > 0 ? options.dimensions : undefined;

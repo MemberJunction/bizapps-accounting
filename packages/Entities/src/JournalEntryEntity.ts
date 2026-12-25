@@ -103,13 +103,13 @@ export class JournalEntryEntity extends mjBizAppsAccountingJournalEntryEntity {
                 const value = l.DebitAmount;
                 return value != null && Number.isFinite(value) ? sum.plus(new Decimal(value)) : sum;
             }, new Decimal(0))
-            .toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
+            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
         const totalCredits = lines
             .reduce((sum, l) => {
                 const value = l.CreditAmount;
                 return value != null && Number.isFinite(value) ? sum.plus(new Decimal(value)) : sum;
             }, new Decimal(0))
-            .toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
+            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
         if (!totalDebits.equals(totalCredits)) {
             result.Success = false;
             result.Errors.push(
