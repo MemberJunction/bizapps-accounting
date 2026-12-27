@@ -286,6 +286,9 @@ importers:
       '@mj-biz-apps/accounting-entities':
         specifier: ^7.1.0
         version: link:../Entities
+      decimal.js:
+        specifier: ^10.6.0
+        version: 10.6.0
     devDependencies:
       '@memberjunction/core':
         specifier: '>=6.3.0-edge.4 <6.4.0'
@@ -305,6 +308,9 @@ importers:
 
   packages/Entities:
     dependencies:
+      decimal.js:
+        specifier: ^10.6.0
+        version: 10.6.0
       zod:
         specifier: ^3.25.28
         version: 3.25.76
