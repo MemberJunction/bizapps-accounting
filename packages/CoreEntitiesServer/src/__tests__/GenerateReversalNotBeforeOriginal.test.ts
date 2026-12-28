@@ -39,7 +39,7 @@ function arrange(effectiveDate: Date | string): { source: JournalEntryEntityServ
     ContextCurrentUser: { ID: 'USER_1' },
     ProviderToUse: { GetEntityObject: async () => reversal },
     Lines: { Count: 1, Items: [] },
-    BackReferenceReversal: async () => {},
+    backReferenceReversal: async () => {},
   };
   return { source: source as unknown as JournalEntryEntityServer, reversal };
 }

@@ -52,7 +52,7 @@ function arrange(): { source: JournalEntryEntityServer; reversal: CapturedRevers
     ProviderToUse: provider,
     // Non-zero Count skips LoadLines; no Items means no lines to copy — the date is what is under test.
     Lines: { Count: 1, Items: [] },
-    BackReferenceReversal: async () => {},
+    backReferenceReversal: async () => {},
   };
   return { source: source as unknown as JournalEntryEntityServer, reversal };
 }

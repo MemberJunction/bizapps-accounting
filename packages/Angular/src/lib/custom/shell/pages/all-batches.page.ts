@@ -141,7 +141,7 @@ export class AllBatchesPageComponent implements OnInit, OnDestroy {
   }
 
   /** Recompute the grid's RunViewParams from the current filter set + the app-wide company scope. */
-  public applyFilters(): void {
+  public applyFilters(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const filter = this.buildFilter();
     this.GridParams = {
       EntityName: BATCH_ENTITY,

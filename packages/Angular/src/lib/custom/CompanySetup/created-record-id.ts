@@ -12,7 +12,7 @@ import { CompositeKey } from '@memberjunction/core';
  *
  * @returns the written key, or null when the record carries none
  */
-export function createdRecordId(record: { PrimaryKey: CompositeKey }, fieldName = 'ID'): string | null {
+export function createdRecordId(record: { PrimaryKey: CompositeKey }, fieldName = 'ID'): string | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const value: unknown = record.PrimaryKey.GetValueByFieldName(fieldName);
   return value === null || value === undefined || value === '' ? null : String(value);
 }

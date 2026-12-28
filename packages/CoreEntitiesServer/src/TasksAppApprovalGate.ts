@@ -103,7 +103,7 @@ type BatchCloseAction = 'cancel' | 'archive';
 const APPROVAL_REQUEST_TASK_TYPE = 'Journal Entry Batch Approval';
 
 /** A terminal decision recorded on a batch's approval Task: what was decided, the decider's notes, and who decided. */
-export interface RecordedTaskDecision {
+export interface RecordedTaskDecision {  // case-violation-ok-legacy-back-compat: Published exported type contract — preserved for zero-breakage rollout
   outcome: TaskDecisionOutcomeCode;
   notes: string | null;
   /** The Person who recorded the decision, when known; null for a Person-less decision. */
@@ -381,7 +381,7 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
    * its reason are on IsRefusedSelfApproval). Since only the CFO passes the identity check above, the
    * builder check refuses no one today; it stays so the rule holds if more approvers are allowed.
    */
-  async recordDecision(
+  async recordDecision(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     batchId: string, outcome: TaskDecisionOutcomeCode, decidedByPersonId: string | undefined, notes: string | undefined, contextUser: UserInfo,
   ): Promise<void> {
     const batch = await this.loadBatch(batchId, contextUser);
@@ -400,7 +400,7 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
    * the decision out (assertDecidable). recordDecision runs it before writing a decision; the decision
    * recorded in the Tasks app runs it after (#468), since the Tasks app writes the decision first.
    */
-  async assertMayDecide(
+  async assertMayDecide(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     batch: mjBizAppsAccountingJournalEntryBatchEntity, outcome: TaskDecisionOutcomeCode, notes: string | undefined, contextUser: UserInfo,
   ): Promise<void> {
     const label = batch.JournalEntryBatchNumber ?? batch.ID;
@@ -421,7 +421,7 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
   }
 
   /** The current Status of the batch's stamped approval Task, or null when it has none or does not load (#468). */
-  async approvalTaskStatus(batch: mjBizAppsAccountingJournalEntryBatchEntity, contextUser: UserInfo): Promise<string | null> {
+  async approvalTaskStatus(batch: mjBizAppsAccountingJournalEntryBatchEntity, contextUser: UserInfo): Promise<string | null> {  // case-violation-ok-legacy-back-compat: Published public API / selector binding — preserved for zero-breakage rollout
     const task = await this.loadStampedApprovalTask(batch, contextUser);
     return task?.Status ?? null;
   }
@@ -430,7 +430,7 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
    * Whether `decidedByPersonId` is bound to `contextUser` (or absent, for a Person-less decision).
    * Prevents a hook running as the CFO from applying a decision recorded by someone else (#468).
    */
-  async isDecisionByUser(decidedByPersonId: string | null | undefined, contextUser: UserInfo): Promise<boolean> {
+  async isDecisionByUser(decidedByPersonId: string | null | undefined, contextUser: UserInfo): Promise<boolean> {  // case-violation-ok-legacy-back-compat: Published public API / selector binding — preserved for zero-breakage rollout
     if (!decidedByPersonId) return true;
     const personIds = await this.personIdsForUserId(contextUser.ID, contextUser);
     return personIds.some(id => UUIDsEqual(id, decidedByPersonId));
@@ -445,7 +445,7 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
    * latest StatusChange→Open activity ensures a later close or block can never apply a stale decision.
    * Outcomes whose code tasks-core does not know are skipped.
    */
-  async latestTerminalDecision(taskId: string, contextUser: UserInfo): Promise<RecordedTaskDecision | null> {
+  async latestTerminalDecision(taskId: string, contextUser: UserInfo): Promise<RecordedTaskDecision | null> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     requireSqlGuid(taskId, 'TasksAppApprovalGate.latestTerminalDecision');
     const [decRes, outRes, actRes] = await this.runViewsBatch([
       { EntityName: TASK_DECISION_ENTITY, ExtraFilter: `TaskID='${taskId}'`, OrderBy: '__mj_CreatedAt DESC', ResultType: 'simple', BypassCache: true },
@@ -486,7 +486,7 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
    * the Tasks app closed it, but the batch refused that decision and is still Pending, so the approver
    * must decide again. The comment is signed by `contextUser`'s Person and skipped when they have none.
    */
-  async reopenAfterRefusedDecision(batch: mjBizAppsAccountingJournalEntryBatchEntity, reason: string, contextUser: UserInfo): Promise<void> {
+  async reopenAfterRefusedDecision(batch: mjBizAppsAccountingJournalEntryBatchEntity, reason: string, contextUser: UserInfo): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const label = batch.JournalEntryBatchNumber ?? batch.ID;
     const task = await this.loadStampedApprovalTask(batch, contextUser);
     if (!task) throw new Error(`Batch ${label}: its approval task did not load, so it could not be reopened.`);

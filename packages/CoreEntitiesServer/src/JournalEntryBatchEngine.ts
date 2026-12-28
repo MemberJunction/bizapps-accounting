@@ -127,7 +127,7 @@ export function netLines(lines: NettableLine[]): NetGroup[] {
   return NetLines(lines);
 }
 
-export interface BuildJournalEntryBatchResult {
+export interface BuildJournalEntryBatchResult {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   batchId: string;
   summaryJournalEntryId: string;
   summaryLineCount: number;
@@ -138,7 +138,7 @@ export interface BuildJournalEntryBatchResult {
   approvalTaskId: string | null;
 }
 
-export interface ErpPostResult {
+export interface ErpPostResult {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   success: boolean;
   externalJournalEntryBatchRef?: string;
   error?: string;
@@ -159,7 +159,7 @@ export type ErpPoster = (
 ) => Promise<ErpPostResult>;
 
 /** A poster that accepts every batch, for a JournalEntryBatchDispatchServices test double with no live ERP tenant. */
-export const mockErpPoster: ErpPoster = async (batch) => ({
+export const mockErpPoster: ErpPoster = async (batch) => ({  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   success: true,
   externalJournalEntryBatchRef: `MOCK-${batch.JournalEntryBatchNumber}`,
 });
@@ -178,7 +178,7 @@ export const mockErpPoster: ErpPoster = async (batch) => ({
  *   · `Unavailable` — the target ERP offers no lookup, or its lookup cannot be trusted to find a
  *                     posting (`reason` says why).
  */
-export type ErpJournalLookupResult =
+export type ErpJournalLookupResult =  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   | { status: 'NotFound' }
   | { status: 'Found'; externalJournalEntryBatchRef: string }
   | { status: 'Foreign'; detail: string }
@@ -194,10 +194,10 @@ export type ErpJournalLookup = (
 ) => Promise<ErpJournalLookupResult>;
 
 /** An ERP that offers no lookup: the check cannot be made. The partner of {@link mockErpPoster} in a test double. */
-export const unavailableErpLookup: ErpJournalLookup = async () => ({ status: 'Unavailable' });
+export const unavailableErpLookup: ErpJournalLookup = async () => ({ status: 'Unavailable' });  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
 /** CFO-approval workflow gate. `assertApproved` throws when the batch hasn't been approved to send. */
-export interface JournalEntryBatchApprovalGate {
+export interface JournalEntryBatchApprovalGate {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   /**
    * PRECONDITION, run BEFORE any write: throw if the company could never get an approver (e.g. no
    * configured CFO). A batch nobody could approve is dead on arrival — fail fast, before a batch
@@ -244,7 +244,7 @@ export class JournalEntryBatchPostingDateError extends Error {
 export const IN_CLAUSE_CHUNK_SIZE = 500;
 
 /** Split `items` into chunks of at most `size` so SQL `IN (...)` clauses and `RunView` row caps stay bounded (#488). */
-export function chunkArray<T>(items: readonly T[], size = IN_CLAUSE_CHUNK_SIZE): T[][] {
+export function chunkArray<T>(items: readonly T[], size = IN_CLAUSE_CHUNK_SIZE): T[][] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const chunks: T[][] = [];
   for (let i = 0; i < items.length; i += size) {
     chunks.push(items.slice(i, i + size));
@@ -331,7 +331,7 @@ async function assertPostingDayOpen(
  * Throws `EmptyJournalEntryBatchError` when there is nothing to batch (no candidates, or all groups net to
  * zero) — a batch with no summary line is never persisted.
  */
-export async function buildJournalEntryBatch(
+export async function buildJournalEntryBatch(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   companyId: string,
   targetSystem: JournalEntryBatchTargetSystem,
   batchedByUserId: string,
@@ -410,7 +410,7 @@ async function buildJournalEntryBatchCore(
  * type's IsJournalEntryBatchSummary flag). Drives the "build all pending" sweep: one single-company batch per
  * company returned (D7). Exported for the Accounting.BuildJournalEntryBatch remote op.
  */
-export async function pendingCompanies(contextUser: UserInfo, provider: IMetadataProvider, options: BuildJournalEntryBatchOptions = {}): Promise<string[]> {
+export async function pendingCompanies(contextUser: UserInfo, provider: IMetadataProvider, options: BuildJournalEntryBatchOptions = {}): Promise<string[]> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const p = resolveProviders(provider);
   const res = await p.rv.RunView<{ CompanyID: string }>(
     { EntityName: JE_ENTITY, ExtraFilter: await pendingCandidateFilter(options, contextUser, p), Fields: ['CompanyID'], ResultType: 'simple', BypassCache: true, IgnoreMaxRows: true },
@@ -426,7 +426,7 @@ export async function pendingCompanies(contextUser: UserInfo, provider: IMetadat
  * (summary JEs excluded via IsJournalEntryBatchSummary), gathered oldest-first; `cutoff` restricts to entries
  * on/before a date so an operator can batch "everything up to the end of the month".
  */
-export interface BuildJournalEntryBatchOptions {
+export interface BuildJournalEntryBatchOptions {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   /** Upper bound, always a whole DAY and INCLUSIVE of it (EffectiveDate < day + 1) — EffectiveDate
    *  is a DATE column, so there is no time of day to compare against. A `YYYY-MM-DD` string is that
    *  day; a date-time string is the BUSINESS day it falls on; a `Date` is a day at UTC midnight and
@@ -455,7 +455,7 @@ export interface BuildJournalEntryBatchOptions {
  * date-only cutoff). Every build, preview and scheduled sweep selects through this, so a company's
  * PostingStartDate keeps the entries dated before it out of every batch.
  */
-export async function pendingCandidateFilter(options: BuildJournalEntryBatchOptions, contextUser: UserInfo, p: Providers): Promise<string> {
+export async function pendingCandidateFilter(options: BuildJournalEntryBatchOptions, contextUser: UserInfo, p: Providers): Promise<string> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const { criteria, postingStart, approval } = await candidateFilterParts(options, contextUser, p);
   return [...criteria, ...postingStart, ...approval].join(' AND ');
 }
@@ -588,7 +588,7 @@ async function loadPostingStartDates(contextUser: UserInfo, p: Providers): Promi
  * other companies' entries are untouched. A floor on or before the per-call `startDay` adds nothing
  * (the startDate clause already bounds every company), so the later of the two wins — pure.
  */
-export function postingStartClauses(floors: PostingStartFloor[], startDay: string | null): string[] {
+export function postingStartClauses(floors: PostingStartFloor[], startDay: string | null): string[] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return floors
     .filter(f => !startDay || f.PostingStartDate > startDay)
     .map(f => `(CompanyID<>${sqlGuid(f.CompanyID)} OR EffectiveDate >= '${f.PostingStartDate}')`);
@@ -598,7 +598,7 @@ export function postingStartClauses(floors: PostingStartFloor[], startDay: strin
  * Split entries into those on/after their own company's PostingStartDate and those before it — pure.
  * The explicit-ID and view builds use it, since they select by id rather than through the filter.
  */
-export function partitionByPostingStart<T extends { ID: string; CompanyID: string; EffectiveDate: Date | string }>(
+export function partitionByPostingStart<T extends { ID: string; CompanyID: string; EffectiveDate: Date | string }>(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   rows: T[],
   floors: PostingStartFloor[],
 ): { onOrAfter: T[]; before: T[] } {
@@ -660,7 +660,7 @@ export class JournalEntryBatchFromViewError extends Error {
  * click — a stale selection is a loud "refresh and rebuild", never silently-written stale data),
  * then grouped by their header CompanyID and built ONE single-company batch per company (D7).
  */
-export async function buildJournalEntryBatchFromExplicitIds(
+export async function buildJournalEntryBatchFromExplicitIds(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   jeIds: string[],
   targetSystem: JournalEntryBatchTargetSystem,
   batchedByUserId: string,
@@ -741,14 +741,14 @@ async function assertOnOrAfterPostingStart(
  * default-on filters, else a LOUD reject naming offenders — never a silent drop), narrow to the
  * date window, then build per company via the explicit path. The snapshot is fixed at build time.
  */
-export interface BuildJournalEntryBatchFromViewOptions extends BuildJournalEntryBatchOptions {
+export interface BuildJournalEntryBatchFromViewOptions extends BuildJournalEntryBatchOptions {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   /** Default TRUE — a GLPosted entry in the view is excluded (overlap-safe). When false, a loud reject. */
   excludePosted?: boolean;
   /** Default TRUE — an already-Batched/locked entry in the view is excluded. When false, a loud reject. */
   excludeLocked?: boolean;
 }
 
-export async function buildJournalEntryBatchFromView(
+export async function buildJournalEntryBatchFromView(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   viewId: string,
   targetSystem: JournalEntryBatchTargetSystem,
   batchedByUserId: string,
@@ -831,7 +831,7 @@ function dropAwaitingApproval(ids: string[], viewRows: Array<{ ID: string; Appro
  * the (default-on) filter allows overlap, else a loud reject; any other status → always reject.
  * Deterministic + no I/O so it is unit-testable without a live view.
  */
-export function classifyViewEntries(
+export function classifyViewEntries(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   rows: Array<{ ID: string; Status: string }>,
   options: { excludePosted?: boolean; excludeLocked?: boolean } = {},
 ): { pending: string[]; rejected: string[]; excluded: string[] } {
@@ -995,7 +995,7 @@ async function setSummaryPointerAndTotals(
  * ⚠ OPEN: whether dispatch snapshots this resolution or re-resolves at post time
  * (the retired batch-line-item snapshot column has no successor yet).
  */
-export async function resolveExternalAccount(
+export async function resolveExternalAccount(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   glAccountId: string, targetSystem: JournalEntryBatchTargetSystem, contextUser: UserInfo, provider: IMetadataProvider,
   requireExternalAccountID = false,
 ): Promise<string> {
@@ -1003,7 +1003,7 @@ export async function resolveExternalAccount(
 }
 
 /** A GL account as the ERP receives it. */
-export interface ERPAccountRef {
+export interface ERPAccountRef {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   /** The ERP's G/L account number (see `resolveExternalAccount`). */
   accountNumber: string;
   /**
@@ -1015,7 +1015,7 @@ export interface ERPAccountRef {
 }
 
 /** `resolveExternalAccount`, plus the Business Central bank account the line posts to, if any. */
-export async function resolveERPAccount(
+export async function resolveERPAccount(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   glAccountId: string, targetSystem: JournalEntryBatchTargetSystem, contextUser: UserInfo, provider: IMetadataProvider,
   requireExternalAccountID = false,
 ): Promise<ERPAccountRef> {
@@ -1062,7 +1062,7 @@ function externalAccountNumber(gl: GLAccountWireFields, targetSystem: JournalEnt
  * A dimension tag in ERP wire format: the dimension's code and the chosen value's code
  * ("the ERP knows nothing of our IDs" — the same rule `resolveExternalAccount` follows).
  */
-export interface ExternalDimensionRef {
+export interface ExternalDimensionRef {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   code: string;
   valueCode: string;
 }
@@ -1077,7 +1077,7 @@ export interface ExternalDimensionRef {
  * Dimension or DimensionValue has no code is an error rather than a silent omission: dropping it
  * would post an untagged line, which is exactly the failure this resolution exists to prevent.
  */
-export async function resolveExternalDimensions(
+export async function resolveExternalDimensions(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   lineIds: string[], contextUser: UserInfo, provider: IMetadataProvider,
 ): Promise<Map<string, ExternalDimensionRef[]>> {
   const p = resolveProviders(provider);
@@ -1171,7 +1171,7 @@ async function lockJournalEntries(jeIds: string[], batchId: string, contextUser:
  * approval, the company's CFO or the batch's recorded approver, with the cancel written to the
  * approval Task. JournalEntryBatchEntityServer.Cancel resolves it through {@link JournalEntryBatchDispatchServices}.
  */
-export interface JournalEntryBatchCancelGate {
+export interface JournalEntryBatchCancelGate {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   /** Whether the batch's approval Task carries a terminal rejection; a rejected Pending batch is cancelled on it. */
   isRejected(batchId: string, contextUser: UserInfo): Promise<boolean>;
   /** Throw unless the user may cancel a Pending batch nobody rejected: the company's CFO or the batch's builder (golive #302). */
@@ -1189,14 +1189,14 @@ export interface JournalEntryBatchCancelGate {
 }
 
 /** What an archive records on the approval Task (golive #325). */
-export interface RecordedArchive {
+export interface RecordedArchive {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   reason: string;
   /** The status the batch was archived FROM, passed in for the same reason as {@link RecordedCancellation.fromStatus}. */
   fromStatus: string;
 }
 
 /** What a cancel records on the approval Task. */
-export interface RecordedCancellation {
+export interface RecordedCancellation {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   reason: string;
   /**
    * The status the batch was cancelled FROM. Passed in, not re-read: the recording runs inside the
@@ -1209,7 +1209,7 @@ export interface RecordedCancellation {
 }
 
 /** How a Failed cancel's ERP check came out, when it lets the cancel go ahead. */
-export interface FailedCancelErpCheck {
+export interface FailedCancelErpCheck {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   basis: ERPNotPostedBasis;
   /** For the approval Task comment. */
   description: string;
@@ -1244,7 +1244,7 @@ export type CancelJournalEntryBatchOptions = JournalEntryBatchCancelOptions;
  * see {@link JournalEntryBatchPostedDuringCancelError} and {@link JournalEntryBatchMismatchDuringCancelError}. The gate and the ERP lookup come from {@link JournalEntryBatchDispatchServices}, never from the
  * caller (#233).
  */
-export async function cancelJournalEntryBatch(
+export async function cancelJournalEntryBatch(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   batchId: string, contextUser: UserInfo, provider: IMetadataProvider, options: CancelJournalEntryBatchOptions = {},
 ): Promise<mjBizAppsAccountingJournalEntryBatchEntity> {
   const p = resolveProviders(provider);
@@ -1271,7 +1271,7 @@ export async function cancelJournalEntryBatch(
  * once it has written everything and before it commits, through `recheck`; see
  * JournalEntryBatchEntityServer.Cancel.
  */
-export async function checkFailedBatchBeforeCancel(
+export async function checkFailedBatchBeforeCancel(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   batch: mjBizAppsAccountingJournalEntryBatchEntity, contextUser: UserInfo, provider: IMetadataProvider, lookup: ErpJournalLookup, confirmed: boolean,
 ): Promise<FailedCancelErpCheck> {
   const doc = batch.JournalEntryBatchNumber ?? batch.ID;
@@ -1350,7 +1350,7 @@ export class JournalEntryBatchPostedDuringCancelError extends Error {
  * passed the cancel gate. Throws when the →Sent save is refused; a →Posted save that fails leaves the
  * batch Failed, saying a retry records it.
  */
-export async function recordFailedBatchPosted(
+export async function recordFailedBatchPosted(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   batch: JournalEntryBatchEntityServer, externalJournalEntryBatchRef: string, contextUser: UserInfo, provider: IMetadataProvider,
 ): Promise<mjBizAppsAccountingJournalEntryBatchEntity> {
   const p = resolveProviders(provider);
@@ -1392,7 +1392,7 @@ function cancelRefusal(
  * re-gather ALL current candidates for the batch's company (every unbatched Pending JE, incl. ones
  * added since) and rebuild the netted summary on the SAME batch record.
  */
-export async function regenerateJournalEntryBatch(
+export async function regenerateJournalEntryBatch(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   batchId: string, targetSystem: JournalEntryBatchTargetSystem, contextUser: UserInfo, provider: IMetadataProvider,
 ): Promise<BuildJournalEntryBatchResult> {
   const p = resolveProviders(provider);
@@ -1444,7 +1444,7 @@ export async function regenerateJournalEntryBatch(
 // ─── approveJournalEntryBatch ────────────────────────────────────────────────────────────
 
 /** The human sign-off: Pending → Approved (+audit). Content freezes here (trg_JournalEntryBatch_Immutability). */
-export async function approveJournalEntryBatch(
+export async function approveJournalEntryBatch(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   batchId: string, approvedByUserId: string, contextUser: UserInfo, provider: IMetadataProvider,
 ): Promise<mjBizAppsAccountingJournalEntryBatchEntity> {
   // The batch records its approver from the context user (#447); a different ID here would be a
@@ -1467,7 +1467,7 @@ export async function approveJournalEntryBatch(
  * not options: the engine resolves them through {@link JournalEntryBatchDispatchServices} (#233), so
  * a caller cannot replace the approval check or the ERP it posts to.
  */
-export interface SendJournalEntryBatchOptions {
+export interface SendJournalEntryBatchOptions {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   /** The provider for this call — injected by the caller (required; no global fallback). */
   provider: IMetadataProvider;
   /**
@@ -1574,7 +1574,7 @@ const SENDABLE_FROM: ReadonlyArray<string> = ['Approved', 'Failed'];
  * than sitting at Approved unseen. The matched first send is the exception: marked Failed, its retry
  * would find the same match and record it Posted.
  */
-export async function sendJournalEntryBatch(batchId: string, contextUser: UserInfo, options: SendJournalEntryBatchOptions): Promise<mjBizAppsAccountingJournalEntryBatchEntity> {
+export async function sendJournalEntryBatch(batchId: string, contextUser: UserInfo, options: SendJournalEntryBatchOptions): Promise<mjBizAppsAccountingJournalEntryBatchEntity> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const p = resolveProviders(options.provider);
   const services = JournalEntryBatchDispatchServices.Resolve();
   return sendBatch(batchId, contextUser, p, services.CreateApprovalGate(p.md), services, options.confirmNotAlreadyPostedInERP === true);
@@ -1700,7 +1700,7 @@ async function sentSaveFailure(
  * JournalEntryType added later; a financial control has to default the other way, so a new entry
  * type requires approval until an admin names it.
  */
-export function assertAutoPostPolicy(options: BuildJournalEntryBatchOptions): void {
+export function assertAutoPostPolicy(options: BuildJournalEntryBatchOptions): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (!options.entryTypeCodes?.length) {
     throw new Error('Auto-posting needs a list of the entry types it may post (EntryTypeCodes). It works from an include-list only, so an entry type never posts unattended unless it is named.');
   }
@@ -1714,7 +1714,7 @@ export function assertAutoPostPolicy(options: BuildJournalEntryBatchOptions): vo
  * waiver approves as the caller, so any other caller would approve its own batch with no approval
  * Task. Fails closed when the user cache does not hold the system user.
  */
-export function assertAutoPostCaller(contextUser: UserInfo): void {
+export function assertAutoPostCaller(contextUser: UserInfo): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const systemUser = UserCache.Instance.GetSystemUser();
   if (!systemUser) {
     throw new Error('Auto-posting is restricted to the MJ system user, and the user cache does not hold it, so nothing was auto-posted.');
@@ -1735,7 +1735,7 @@ export class AutoPostDispatchError extends Error {
   }
 }
 
-export interface AutoPostJournalEntryBatchResult {
+export interface AutoPostJournalEntryBatchResult {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   build: BuildJournalEntryBatchResult;
   /** The batch as the send left it: Posted, or Failed with its ErrorMessage. */
   batch: mjBizAppsAccountingJournalEntryBatchEntity;
@@ -1750,7 +1750,7 @@ export interface AutoPostJournalEntryBatchResult {
  * Throws what the build throws (EmptyJournalEntryBatchError included) before any batch exists, and
  * {@link AutoPostDispatchError} once one does.
  */
-export async function autoPostJournalEntryBatch(
+export async function autoPostJournalEntryBatch(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   companyId: string,
   targetSystem: JournalEntryBatchTargetSystem,
   contextUser: UserInfo,
@@ -1952,7 +1952,7 @@ async function markJournalEntriesGLPosted(batch: mjBizAppsAccountingJournalEntry
 // ─── resumeJournalEntryBatchPosting — finish an incomplete Batched→GLPosted flip ─────────────
 
 /** What a resume did: the batch (still Posted) and how many entries it moved to GLPosted. */
-export interface ResumeJournalEntryBatchPostingResult {
+export interface ResumeJournalEntryBatchPostingResult {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   batch: mjBizAppsAccountingJournalEntryBatchEntity;
   journalEntriesPosted: number;
 }
@@ -1966,7 +1966,7 @@ export interface ResumeJournalEntryBatchPostingResult {
  *
  * Safe to run on a Posted batch whose flip completed — it finds nothing Batched and returns 0.
  */
-export async function resumeJournalEntryBatchPosting(
+export async function resumeJournalEntryBatchPosting(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   batchId: string, contextUser: UserInfo, provider: IMetadataProvider,
 ): Promise<ResumeJournalEntryBatchPostingResult> {
   const p = resolveProviders(provider);
@@ -1995,7 +1995,7 @@ export type StrandedJournalEntryRecovery = 'Retry' | 'ResumePosting';
  * One batch holding journal entries at `Batched` that no scheduled run or build will pick up. Keep in
  * sync with `StrandedJournalEntryBatchWire` in the Angular dispatch client, which duplicates this shape.
  */
-export interface StrandedJournalEntryBatch {
+export interface StrandedJournalEntryBatch {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   batchId: string;
   batchNumber: string | null;
   batchStatus: 'Failed' | 'Posted';
@@ -2019,7 +2019,7 @@ const STRANDING_STATUSES: ReadonlyArray<{ status: 'Failed' | 'Posted'; recovery:
  * Deliberately excludes `Archived` (entries locked on purpose — that is what archiving means) and
  * `Sent` (in flight: its outcome is Posted or Failed).
  */
-export async function findStrandedJournalEntries(contextUser: UserInfo, provider: IMetadataProvider): Promise<StrandedJournalEntryBatch[]> {
+export async function findStrandedJournalEntries(contextUser: UserInfo, provider: IMetadataProvider): Promise<StrandedJournalEntryBatch[]> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const p = resolveProviders(provider);
   const summaryType = await GetJournalEntryBatchSummaryEntryType(contextUser, p.md);
   const results = await p.rv.RunViews<{ JournalEntryBatchID: string; JournalEntryBatch: string | null }>(
@@ -2054,7 +2054,7 @@ function groupByBatch(rows: Array<{ JournalEntryBatchID: string; JournalEntryBat
 }
 
 /** What a batch actually is after a dispatch throw, and whether this call moved it to Failed. */
-export interface DispatchFailureRecord { status: string; marked: boolean }
+export interface DispatchFailureRecord { status: string; marked: boolean }  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
 
 /**
  * Triage a batch whose dispatch THREW, and report what is actually true of it.
@@ -2078,7 +2078,7 @@ export interface DispatchFailureRecord { status: string; marked: boolean }
  *
  * Deliberately does NOT route through `failBatch`, so the send path's own semantics are untouched.
  */
-export async function recordDispatchFailure(
+export async function recordDispatchFailure(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   batchId: string, error: string, contextUser: UserInfo, provider: IMetadataProvider, externalJournalEntryBatchRef: string | null = null,
 ): Promise<DispatchFailureRecord> {
   const p = resolveProviders(provider);
@@ -2160,7 +2160,7 @@ async function raiseRejectedPosting(
 }
 
 /** The finance exception for a batch the ERP rejected, keyed to the batch and its send attempt. */
-export function rejectedPostingException(batch: mjBizAppsAccountingJournalEntryBatchEntity, error: string): AccountingFinanceExceptionToRaise {
+export function rejectedPostingException(batch: mjBizAppsAccountingJournalEntryBatchEntity, error: string): AccountingFinanceExceptionToRaise {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const doc = batch.JournalEntryBatchNumber ?? batch.ID;
   const postingDay = batch.PostingDate ? ToCalendarDay(batch.PostingDate) : null;
   const summary = `Batch ${doc}${postingDay ? `, posting date ${postingDay},` : ''} was rejected by ${batch.TargetSystem}: ${error} ` +
@@ -2286,7 +2286,7 @@ export function AfterPostingDateReason(effectiveDay: string, postingDay: string)
  * newest entry they kept, that older entry gets left behind while a later one batches — the
  * "allowed, but visible" case. Excluding entries from the END of the pool is NOT out-of-order.
  */
-export function outOfOrderSkipCount(
+export function outOfOrderSkipCount(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   candidatesOldestFirst: Array<{ ID: string }>,
   includedIds: ReadonlySet<string>,
 ): number {
@@ -2306,7 +2306,7 @@ export function outOfOrderSkipCount(
  * Σ debits and Σ credits over the source lines, before netting — pure. The preview shows these
  * beside the netted totals so an entry whose lines cancel inside the batch is still visibly counted.
  */
-export function grossTotals(lines: NettableLine[]): { grossDebits: number; grossCredits: number } {
+export function grossTotals(lines: NettableLine[]): { grossDebits: number; grossCredits: number } {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   let grossDebits = 0, grossCredits = 0;
   for (const l of lines) {
     grossDebits += l.debit;
@@ -2316,7 +2316,7 @@ export function grossTotals(lines: NettableLine[]): { grossDebits: number; gross
 }
 
 /** Per-company Dr/Cr subtotals over the netted groups — pure. */
-export function perCompanySubtotals(groups: NetGroup[]): Array<{ CompanyID: string; Debit: number; Credit: number }> {
+export function perCompanySubtotals(groups: NetGroup[]): Array<{ CompanyID: string; Debit: number; Credit: number }> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const byCompany = new Map<string, { CompanyID: string; Debit: number; Credit: number }>();
   for (const g of groups) {
     const row = byCompany.get(g.companyId) ?? { CompanyID: g.companyId, Debit: 0, Credit: 0 };
@@ -2353,7 +2353,7 @@ async function runViewsBatch(
   return Promise.all(queries.map(q => p.rv.RunView(q, contextUser)));
 }
 
-export async function previewBatch(
+export async function previewBatch(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   options: BuildJournalEntryBatchOptions,
   contextUser: UserInfo,
   provider: IMetadataProvider,

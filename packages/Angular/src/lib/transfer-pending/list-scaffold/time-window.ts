@@ -97,7 +97,7 @@ function utcMidnightOf(day: string): Date {
  * @param zone the BUSINESS zone `today` is judged in; defaults to UTC so every existing call site
  *   (and the pre-existing UTC-pinned tests) keeps its old behaviour unless it opts in.
  */
-export function timeWindowRange(window: TimeWindowId, now: Date = new Date(), zone: string = UTC): TimeWindowRange {
+export function timeWindowRange(window: TimeWindowId, now: Date = new Date(), zone: string = UTC): TimeWindowRange {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (window === 'all') return { From: null, To: null };
 
   const today = utcMidnightOf(calendarDayIn(now, zone));
@@ -122,7 +122,7 @@ export function timeWindowRange(window: TimeWindowId, now: Date = new Date(), zo
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** `YYYY-MM-DD` in UTC — the form SQL Server compares safely against DATE/DATETIMEOFFSET. */
-export function toSqlDate(d: Date): string {
+export function toSqlDate(d: Date): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return d.toISOString().slice(0, 10);
 }
 
@@ -138,14 +138,14 @@ export function toSqlDate(d: Date): string {
  *   caller in `lib/custom/shell/pages/` or similar, which CAN import it), or the literal `'UTC'`
  *   if UTC is genuinely what's wanted.
  */
-export function timeWindowFilter(window: TimeWindowId, columnName: string, now: Date, zone: string): string | null {
+export function timeWindowFilter(window: TimeWindowId, columnName: string, now: Date, zone: string): string | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const { From, To } = timeWindowRange(window, now, zone);
   if (!From || !To) return null;
   return `${columnName} >= '${toSqlDate(From)}' AND ${columnName} < '${toSqlDate(To)}'`;
 }
 
 /** Compose any number of optional filter fragments into one ANDed ExtraFilter. */
-export function andFilters(...parts: Array<string | null | undefined>): string {
+export function andFilters(...parts: Array<string | null | undefined>): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return parts
     .map((p) => p?.trim())
     .filter((p): p is string => !!p && p.length > 0)

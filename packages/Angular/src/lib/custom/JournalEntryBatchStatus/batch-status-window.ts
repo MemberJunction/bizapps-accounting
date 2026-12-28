@@ -27,7 +27,7 @@ export interface BatchStatusWindowRange {
  * "last N days" list pages (`dispatch-status.page.ts`, `all-batches.page.ts`,
  * `all-journal-entries.page.ts`) were put on in the prior fix round.
  */
-export function resolveBatchStatusWindow(win: BatchStatusWindow): BatchStatusWindowRange {
+export function resolveBatchStatusWindow(win: BatchStatusWindow): BatchStatusWindowRange {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const today = BusinessTimeZoneEngine.Instance.Today();
     const from = win === '7d' ? AddDays(today, -6) : win === '30d' ? AddDays(today, -29) : today;
     return { FromDate: from, ToDate: today };

@@ -106,7 +106,7 @@ export abstract class CategoryShellBase extends BaseDashboard {
 
   /** Label for a rail page that isn't built yet — read back off the rail so it can't drift. */
   public PendingPageName(pageId: string): string {
-    return this.RailItemLabel(pageId) ?? 'This screen';
+    return this.railItemLabel(pageId) ?? 'This screen';
   }
 
   /**
@@ -114,12 +114,12 @@ export abstract class CategoryShellBase extends BaseDashboard {
    * header title (see the header note below).
    */
   public get ActivePageLabel(): string {
-    return this.RailItemLabel(this.ActivePageId) ?? this.CategoryTitle;
+    return this.railItemLabel(this.ActivePageId) ?? this.CategoryTitle;
   }
 
   /** The active page's icon. */
   public get ActivePageIcon(): string {
-    return this.RailItemIcon(this.ActivePageId) ?? this.CategoryIcon;
+    return this.railItemIcon(this.ActivePageId) ?? this.CategoryIcon;
   }
 
   /**
@@ -141,7 +141,7 @@ export abstract class CategoryShellBase extends BaseDashboard {
     return 'fa-solid fa-table-list';
   }
 
-  private RailItemLabel(pageId: string): string | null {
+  private railItemLabel(pageId: string): string | null {
     for (const section of this.RailSections) {
       const item = section.items.find((i) => i.id === pageId);
       if (item) return item.label;
@@ -149,7 +149,7 @@ export abstract class CategoryShellBase extends BaseDashboard {
     return null;
   }
 
-  private RailItemIcon(pageId: string): string | null {
+  private railItemIcon(pageId: string): string | null {
     for (const section of this.RailSections) {
       const item = section.items.find((i) => i.id === pageId);
       if (item?.icon) return item.icon;

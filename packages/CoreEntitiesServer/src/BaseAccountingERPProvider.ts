@@ -9,7 +9,7 @@ import type { AccountingVerbResult, AccountingVerbRunner } from './AccountingVer
 import type { ErpPostResult, ExternalDimensionRef } from './JournalEntryBatchEngine.js';
 
 /** One journal line as the engine sends it. */
-export interface ERPJournalLine {
+export interface ERPJournalLine {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   /** The ERP's identity for the account: the GL account's `ExternalAccountID`, or its `Code`. */
   accountNumber: string;
   /**
@@ -68,7 +68,7 @@ export interface FindERPJournalInput {
 }
 
 /** One posted ledger line, in the terms `CreateERPJournalInput.Lines` is sent in. */
-export interface ERPPostedJournalLine {
+export interface ERPPostedJournalLine {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   accountNumber: string;
   /** `YYYY-MM-DD`. */
   postingDate: string;
@@ -85,7 +85,7 @@ export interface ERPPostedJournalLine {
  *   · `Ok`          — the lines posted under the number; empty when nothing has posted. The ref is
  *                     the document they posted under, the ERP's own number when it renumbered (#205).
  */
-export type FindERPJournalResult =
+export type FindERPJournalResult =  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   | { status: 'Unavailable' }
   | { status: 'Error'; error: string }
   | { status: 'Ok'; lines: ERPPostedJournalLine[]; externalJournalEntryBatchRef: string };

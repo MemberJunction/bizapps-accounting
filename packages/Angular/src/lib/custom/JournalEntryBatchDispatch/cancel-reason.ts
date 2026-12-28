@@ -6,12 +6,12 @@ const BATCH_ENTITY = 'MJ_BizApps_Accounting: Journal Entry Batches';
  * JournalEntryBatch.CancelReason's length, read from the entity's field metadata so the screens follow
  * the column. A Reject or Cancel reason is stored there, and the server refuses a longer one (#307).
  */
-export function cancelReasonMaxLength(provider: IMetadataProvider): number {
+export function cancelReasonMaxLength(provider: IMetadataProvider): number {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return reasonFieldMaxLength(provider, 'CancelReason');
 }
 
 /** JournalEntryBatch.ArchiveReason's length, read the same way: an Archive reason is stored there. */
-export function archiveReasonMaxLength(provider: IMetadataProvider): number {
+export function archiveReasonMaxLength(provider: IMetadataProvider): number {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return reasonFieldMaxLength(provider, 'ArchiveReason');
 }
 

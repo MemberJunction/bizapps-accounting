@@ -192,7 +192,7 @@ export class JEWorkspacePageComponent extends BaseAngularComponent implements On
     return !!this.Draft?.CreatedEntryNumber;
   }
 
-  public async openNewDraft(): Promise<void> {
+  public async openNewDraft(): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.tabs.Open({
       Id: `je-draft-${++this.keySeq}-${Date.now()}`,
       Label: 'New JE',
@@ -544,7 +544,7 @@ export class JEWorkspacePageComponent extends BaseAngularComponent implements On
   }
 
   /** Any edit invalidates the server's verdict on the previous shape. */
-  public touch(): void {
+  public touch(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (this.tabs.ActiveId && this.Draft) this.tabs.UpdateState(this.tabs.ActiveId, this.Draft);
     // The memo lives in `d.Description` and its input calls `touch()` on every keystroke, so driving
     // the caption here makes it track the memo LIVE as the user types (renameActiveTab is cheap — a

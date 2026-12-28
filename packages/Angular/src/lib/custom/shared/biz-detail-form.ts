@@ -17,7 +17,7 @@ import { MJFormPresenterService, EntityFormConfig } from '@memberjunction/ng-bas
  */
 export type BizDetailMode = 'slide-in' | 'dialog';
 
-export interface BizDetailOptions {
+export interface BizDetailOptions {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   entityName: string;
   primaryKey: CompositeKey;
   /** Header title; falls back to the form host's default when omitted. */
@@ -40,7 +40,7 @@ const BIZ_DETAIL_CONFIG: EntityFormConfig = {
  * Open an entity record in the standardized bizapps detail surface. Returns the MJFormOverlayRef
  * (AfterSaved / AfterClosed / Close / Form) so callers can react to save/close.
  */
-export function openBizDetail(forms: MJFormPresenterService, opts: BizDetailOptions) {
+export function openBizDetail(forms: MJFormPresenterService, opts: BizDetailOptions) {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const slideIn = (opts.mode ?? 'slide-in') === 'slide-in';
   return forms.Open({
     EntityName: opts.entityName,
@@ -56,7 +56,7 @@ export function openBizDetail(forms: MJFormPresenterService, opts: BizDetailOpti
 
 
 /** Options for {@link openBizCreate} — same surfaces, no key (the form opens on a NEW record). */
-export interface BizCreateOptions {
+export interface BizCreateOptions {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   entityName: string;
   title?: string;
   mode?: BizDetailMode;
@@ -69,7 +69,7 @@ export interface BizCreateOptions {
  * config as {@link openBizDetail}; omitting the key is what puts the MJ form host in new-record
  * mode (new -> edit by default).
  */
-export function openBizCreate(forms: MJFormPresenterService, opts: BizCreateOptions) {
+export function openBizCreate(forms: MJFormPresenterService, opts: BizCreateOptions) {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const slideIn = (opts.mode ?? 'slide-in') === 'slide-in';
   return forms.Open({
     EntityName: opts.entityName,

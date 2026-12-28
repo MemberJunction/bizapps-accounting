@@ -91,7 +91,7 @@ export class ShellRailComponent implements OnInit, OnDestroy {
   private leaveTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** The rail is visually wide when the user expanded it OR when a collapsed rail is hover-peeked. */
-  private get ShowingWide(): boolean {
+  private get showingWide(): boolean {
     return !this.Collapsed || this.HoverExpanded;
   }
 
@@ -102,7 +102,7 @@ export class ShellRailComponent implements OnInit, OnDestroy {
    * peeking, the labels are back on screen, so a tooltip would just repeat what the user can read.
    */
   public get IconOnly(): boolean {
-    return !this.ShowingWide;
+    return !this.showingWide;
   }
 
   /**
@@ -110,7 +110,7 @@ export class ShellRailComponent implements OnInit, OnDestroy {
    * padding 12+12, icon 18, border 1 — derived so it stays exact if MJ retunes them); 240px expanded.
    */
   public get RailWidth(): number {
-    return this.ShowingWide ? 240 : 60;
+    return this.showingWide ? 240 : 60;
   }
 
   /** Host reserves the COLLAPSED footprint while hover-peeking, so the overlay never pushes the body. */
@@ -138,7 +138,7 @@ export class ShellRailComponent implements OnInit, OnDestroy {
   }
 
   /** Picking a destination dismisses the hover-peek immediately (the overlay has served its purpose). */
-  public onItemClicked(item: MJLeftNavItem): void {
+  public onItemClicked(item: MJLeftNavItem): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (this.HoverExpanded) { this.clearTimers(); this.HoverExpanded = false; }
     this.ItemClicked.emit(item);
   }

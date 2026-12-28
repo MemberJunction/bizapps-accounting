@@ -18,7 +18,7 @@
  * Returns the INNER text only — callers still supply the surrounding quotes, so the escaping and the
  * quoting stay visibly adjacent at the call site.
  */
-export function sqlLiteral(value: string): string {
+export function sqlLiteral(value: string): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return value.replace(/'/g, "''");
 }
 
@@ -29,7 +29,7 @@ export function sqlLiteral(value: string): string {
  * more than they meant, and a lone `[` raises a malformed-pattern error. We neutralise them with an
  * explicit ESCAPE character — callers MUST pair this with `ESCAPE '\'` (see `likeContains`).
  */
-export function sqlLikePattern(value: string): string {
+export function sqlLikePattern(value: string): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return sqlLiteral(value)
     .replace(/\\/g, '\\\\') // the escape char itself first, or we'd double-escape the ones we add
     .replace(/%/g, '\\%')
@@ -44,7 +44,7 @@ export function sqlLikePattern(value: string): string {
  * The result is intentionally NOT parenthesised — `andFilters` wraps each fragment, which is what
  * stops this OR-chain from binding loosely against sibling filters.
  */
-export function likeContains(columns: readonly string[], search: string): string | null {
+export function likeContains(columns: readonly string[], search: string): string | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const term = search.trim();
   if (!term || columns.length === 0) return null;
 

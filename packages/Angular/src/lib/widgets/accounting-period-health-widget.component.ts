@@ -535,36 +535,36 @@ export class AccountingPeriodHealthWidgetComponent
   @Output() public UserSettingsChanged: EventEmitter<JsonObject> = new EventEmitter<JsonObject>();
 
   // ── WidgetHostProps contract implementation ──
-  public readonly componentRole = 'widget' as const;
+  public readonly componentRole = 'widget' as const;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
-  public get surface(): WidgetSurface {
+  public get surface(): WidgetSurface {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this._widgetHostProps?.surface ?? 'dashboard';
   }
 
-  public get placementId(): string {
+  public get placementId(): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this._widgetHostProps?.placementId ?? this.Panel?.id ?? ACCOUNTING_PERIOD_HEALTH_WIDGET_CLASS;
   }
 
-  public get sizeClass(): WidgetSizeClass {
+  public get sizeClass(): WidgetSizeClass {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this._widgetHostProps?.sizeClass ?? 'md';
   }
 
-  public get hostContext(): WidgetHostContext {
+  public get hostContext(): WidgetHostContext {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this._widgetHostProps?.hostContext ?? {};
   }
 
-  public get userSettings(): Readonly<WidgetJsonObject> {
+  public get userSettings(): Readonly<WidgetJsonObject> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this._widgetHostProps?.userSettings ?? {};
   }
 
-  public get settingsSchema(): WidgetSettingsSchema | undefined {
+  public get settingsSchema(): WidgetSettingsSchema | undefined {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return (
       this._widgetHostProps?.settingsSchema ??
       AccountingPeriodHealthWidgetComponent.WidgetDiscoveryMetadata.SettingsSchema
     );
   }
 
-  public readonly onOpenRecord: DashboardWidgetHostProps['onOpenRecord'] = (request: WidgetOpenRecordRequest) => {
+  public readonly onOpenRecord: DashboardWidgetHostProps['onOpenRecord'] = (request: WidgetOpenRecordRequest) => {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (this._widgetHostProps?.onOpenRecord) {
       return this._widgetHostProps.onOpenRecord(request);
     }
@@ -583,7 +583,7 @@ export class AccountingPeriodHealthWidgetComponent
     }
   };
 
-  public readonly onInvokeAction: DashboardWidgetHostProps['onInvokeAction'] = async (
+  public readonly onInvokeAction: DashboardWidgetHostProps['onInvokeAction'] = async (  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     request: WidgetInvokeActionRequest,
   ): Promise<WidgetInvokeActionResult> => {
     if (this._widgetHostProps?.onInvokeAction) {
@@ -596,11 +596,11 @@ export class AccountingPeriodHealthWidgetComponent
     };
   };
 
-  public readonly onNotify: DashboardWidgetHostProps['onNotify'] = (request: WidgetNotifyRequest) => {
+  public readonly onNotify: DashboardWidgetHostProps['onNotify'] = (request: WidgetNotifyRequest) => {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this._widgetHostProps?.onNotify?.(request);
   };
 
-  public readonly onSaveUserSettings: DashboardWidgetHostProps['onSaveUserSettings'] = async (
+  public readonly onSaveUserSettings: DashboardWidgetHostProps['onSaveUserSettings'] = async (  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     settings: WidgetJsonObject,
   ) => {
     this.UserSettingsChanged.emit(settings);
@@ -674,7 +674,7 @@ export class AccountingPeriodHealthWidgetComponent
     });
   }
 
-  public async loadContent(): Promise<void> {
+  public async loadContent(): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const requestId = ++this.activeRequestId;
     const referenceDay = this.resolveReferenceDay();
     this.ErrorMessage = null;

@@ -220,7 +220,7 @@ export class JournalEntryBatchWorkspacePageComponent extends BaseAngularComponen
     return !!this.Draft?.BuiltJournalEntryBatchNumber;
   }
 
-  public openNewDraft(): void {
+  public openNewDraft(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const id = `draft-${this.tabs.Count + 1}-${Date.now()}`;
     this.tabs.Open({
       Id: id,

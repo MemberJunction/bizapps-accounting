@@ -28,7 +28,7 @@ export interface JournalLineAmountRow {
 }
 
 /** Validates a plain UUID string (validate-don't-escape posture for ExtraFilter interpolation). */
-export function isValidAccountingUuid(value: string | null | undefined): value is string {
+export function isValidAccountingUuid(value: string | null | undefined): value is string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return typeof value === 'string' && UUID_RE.test(value.trim());
 }
 
@@ -36,7 +36,7 @@ export function isValidAccountingUuid(value: string | null | undefined): value i
  * Derives the Journal Entry balance badge state from explicit load/error flags and totals.
  * Never reports `Balanced` while `LinesLoaded` is false, even when totals are zero.
  */
-export function deriveJournalBalanceState(input: DeriveJournalBalanceInput): JournalBalanceState {
+export function deriveJournalBalanceState(input: DeriveJournalBalanceInput): JournalBalanceState {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (input.LinesError) {
         return 'Error';
     }
@@ -47,7 +47,7 @@ export function deriveJournalBalanceState(input: DeriveJournalBalanceInput): Jou
 }
 
 /** Maps a derived balance state onto `@memberjunction/ui-primitives-core` badge presentation props. */
-export function deriveJournalBalanceBadge(input: DeriveJournalBalanceInput): JournalBalanceBadgePresentation {
+export function deriveJournalBalanceBadge(input: DeriveJournalBalanceInput): JournalBalanceBadgePresentation {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const state = deriveJournalBalanceState(input);
     switch (state) {
         case 'Loading':
@@ -62,7 +62,7 @@ export function deriveJournalBalanceBadge(input: DeriveJournalBalanceInput): Jou
 }
 
 /** Maps a Journal Entry `Status` value onto a `ui-primitives-core` semantic tone. */
-export function journalStatusTone(status: JEStatus | null | undefined): PrimitiveTone {
+export function journalStatusTone(status: JEStatus | null | undefined): PrimitiveTone {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     switch (status) {
         case 'GLPosted':
             return 'success';
@@ -102,14 +102,14 @@ export interface JournalLineAmount {
 }
 
 /** Functional-currency amount for the hero / totals strip. Empty string when the cell is blank. */
-export function formatJournalMoney(amount: number | null | undefined): string {
+export function formatJournalMoney(amount: number | null | undefined): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (amount == null) {
         return '';
     }
     return amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-export function journalLineTotals(lines: readonly JournalLineAmount[]): JournalLineTotals {
+export function journalLineTotals(lines: readonly JournalLineAmount[]): JournalLineTotals {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     let debits = 0;
     let credits = 0;
     for (const line of lines) {
@@ -119,7 +119,7 @@ export function journalLineTotals(lines: readonly JournalLineAmount[]): JournalL
     return { Debits: debits, Credits: credits };
 }
 
-export function journalStatusChipClass(status: JEStatus | null | undefined): string {
+export function journalStatusChipClass(status: JEStatus | null | undefined): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     switch (status) {
         case 'GLPosted':
             return 'mja-je-chip mja-je-chip--ok';
@@ -146,7 +146,7 @@ export function journalStatusChipClass(status: JEStatus | null | undefined): str
  * year) without forking the UTC-anchoring logic — `timeZone` is always forced to `'UTC'` regardless
  * of what a caller passes, so a copy/pasted options object can never reintroduce the local-parts bug.
  */
-export function formatJournalDate(
+export function formatJournalDate(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     value: Date | string | null | undefined,
     options: Intl.DateTimeFormatOptions = DATE_DISPLAY_OPTIONS,
 ): string {
@@ -162,12 +162,12 @@ export function formatJournalDate(
  * DATE as UTC midnight, so local getters put the 1st of a month into the PRIOR month for every
  * viewer west of UTC.
  */
-export function calendarMonthOf(value: Date | string | null | undefined): string | null {
+export function calendarMonthOf(value: Date | string | null | undefined): string | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return ToCalendarDay(value)?.slice(0, 7) ?? null;
 }
 
 /** The first and last calendar day among `DATE`-column values; null when none is a valid day. */
-export function calendarDaySpan(values: ReadonlyArray<Date | string | null | undefined>): { First: CalendarDay; Last: CalendarDay } | null {
+export function calendarDaySpan(values: ReadonlyArray<Date | string | null | undefined>): { First: CalendarDay; Last: CalendarDay } | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const days = values.map((v) => ToCalendarDay(v)).filter((d): d is CalendarDay => d !== null).sort();
     return days.length ? { First: days[0], Last: days[days.length - 1] } : null;
 }
@@ -180,7 +180,7 @@ export function calendarDaySpan(values: ReadonlyArray<Date | string | null | und
  * `GLPostedAt`; do not repoint a `DATE`-column field (like `EffectiveDate`) at this — use
  * `formatJournalDate` instead.
  */
-export function formatJournalTimestamp(value: Date | string | null | undefined): string {
+export function formatJournalTimestamp(value: Date | string | null | undefined): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (value == null || value === '') {
         return '—';
     }
@@ -195,7 +195,7 @@ export function formatJournalTimestamp(value: Date | string | null | undefined):
  * Load the entry's `Lines` collection and each line's `Dimensions`.
  * Uses the related-record graph — no parallel RunView.
  */
-export async function ensureJournalEntryLines(
+export async function ensureJournalEntryLines(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     record: mjBizAppsAccountingJournalEntryEntity,
     force = false,
 ): Promise<void> {

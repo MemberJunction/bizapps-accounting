@@ -33,7 +33,7 @@ export interface ReversalCandidate {
  * Note it is deliberately status-INDEPENDENT: a Batched/GLPosted entry is still reversible (that
  * is the whole point of a reversal — you cannot delete posted history, you offset it).
  */
-export function canReverse(entry: ReversalCandidate): boolean {
+export function canReverse(entry: ReversalCandidate): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (entry.ReversedByJournalEntryID) return false;
   if (entry.ReversesJournalEntryID) return false;
   if (entry.EntryType === 'Reversal') return false;
@@ -41,7 +41,7 @@ export function canReverse(entry: ReversalCandidate): boolean {
 }
 
 /** Why the reverse verb is unavailable — shown as the disabled button's tooltip. */
-export function reversalBlockedReason(entry: ReversalCandidate): string | null {
+export function reversalBlockedReason(entry: ReversalCandidate): string | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (entry.ReversedByJournalEntryID) return 'This entry has already been reversed.';
   if (entry.ReversesJournalEntryID || entry.EntryType === 'Reversal') return 'A reversal entry cannot itself be reversed.';
   return null;
@@ -60,17 +60,17 @@ export function reversalBlockedReason(entry: ReversalCandidate): string | null {
  * is why this predicate identifies the set without asserting a control over it. Callers should
  * surface it as "awaiting review, gate not yet in force", not as a block.
  */
-export function awaitsApproval(entry: { Status: JEStatus; EntryType: JEType }): boolean {
+export function awaitsApproval(entry: { Status: JEStatus; EntryType: JEType }): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return entry.EntryType === 'Manual' && entry.Status === 'Pending';
 }
 
 /** Dr must equal Cr. Money is compared at cent tolerance — never with `===` on floats. */
-export function isBalanced(totalDebits: number, totalCredits: number): boolean {
+export function isBalanced(totalDebits: number, totalCredits: number): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return Math.abs(totalDebits - totalCredits) < 0.005;
 }
 
 /** mj-stat-badge variant for a ledger status. */
-export function statusVariant(status: JEStatus): 'success' | 'info' | 'warning' | 'default' {
+export function statusVariant(status: JEStatus): 'success' | 'info' | 'warning' | 'default' {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   switch (status) {
     case 'GLPosted':
       return 'success';

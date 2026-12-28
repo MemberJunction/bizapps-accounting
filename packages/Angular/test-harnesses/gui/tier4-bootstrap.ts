@@ -59,7 +59,7 @@ async function disableHttpKeepAlive(): Promise<void> {
 }
 
 /** Boot the real GraphQL client against the running MJAPI. Idempotent. */
-export async function bootstrapTier4(): Promise<{ url: string }> {
+export async function bootstrapTier4(): Promise<{ url: string }> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const ps = JSON.parse(execSync(`${LAUNCHER} ps ${SLUG} --json`).toString());
   const api = (ps.processes ?? []).find(
     (p: { label?: string; status?: string; port?: number }) =>

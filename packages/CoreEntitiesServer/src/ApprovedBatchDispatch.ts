@@ -19,13 +19,13 @@ import { sqlGuidLiteral } from './SqlGuards.js';
 const BATCH_ENTITY = 'MJ_BizApps_Accounting: Journal Entry Batches';
 
 /** Which Approved batches a run sends. `null` means no narrowing on that field. */
-export interface ApprovedBatchDispatchFilter {
+export interface ApprovedBatchDispatchFilter {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   targetSystem: JournalEntryBatchTargetSystem | null;
   companyIds: string[] | null;
 }
 
 /** One batch's result. `status` is what the batch reads after the send, or what it was left at. */
-export interface ApprovedBatchDispatchOutcome {
+export interface ApprovedBatchDispatchOutcome {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   batchId: string;
   batchNumber: string;
   companyId: string;
@@ -50,7 +50,7 @@ interface ApprovedBatchRow {
 const TARGET_SYSTEMS: ReadonlyArray<JournalEntryBatchTargetSystem> = ['BusinessCentral', 'NetSuite', 'Other', 'QuickBooks', 'Sage', 'Xero'];
 
 /** The SQL filter for the run. Every value that reaches it is checked against a closed shape first. */
-export function approvedBatchFilter(filter: ApprovedBatchDispatchFilter): string {
+export function approvedBatchFilter(filter: ApprovedBatchDispatchFilter): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   const clauses = [`Status='Approved'`];
   if (filter.targetSystem) {
     if (!TARGET_SYSTEMS.includes(filter.targetSystem)) {
@@ -66,7 +66,7 @@ export function approvedBatchFilter(filter: ApprovedBatchDispatchFilter): string
 }
 
 /** The Approved batches the filter selects, oldest approval first. Throws when they cannot be read. */
-export async function readApprovedJournalEntryBatches(
+export async function readApprovedJournalEntryBatches(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   filter: ApprovedBatchDispatchFilter, contextUser: UserInfo, provider: IMetadataProvider,
 ): Promise<ApprovedBatchRow[]> {
   const rv = provider as unknown as IRunViewProvider;
@@ -91,7 +91,7 @@ export async function readApprovedJournalEntryBatches(
  * number the ERP already holds) throws and leaves the batch `Approved`, so the next run reports it
  * again until someone acts on it.
  */
-export async function dispatchApprovedJournalEntryBatch(
+export async function dispatchApprovedJournalEntryBatch(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   batch: ApprovedBatchRow, contextUser: UserInfo, provider: IMetadataProvider,
 ): Promise<ApprovedBatchDispatchOutcome> {
   const base = { batchId: batch.ID, batchNumber: batch.JournalEntryBatchNumber, companyId: batch.CompanyID, company: batch.Company ?? null };
@@ -112,7 +112,7 @@ export async function dispatchApprovedJournalEntryBatch(
 }
 
 /** Send every Approved batch the filter selects, one at a time, and report each one's outcome. */
-export async function dispatchApprovedJournalEntryBatches(
+export async function dispatchApprovedJournalEntryBatches(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   filter: ApprovedBatchDispatchFilter, contextUser: UserInfo, provider: IMetadataProvider,
 ): Promise<ApprovedBatchDispatchOutcome[]> {
   const batches = await readApprovedJournalEntryBatches(filter, contextUser, provider);

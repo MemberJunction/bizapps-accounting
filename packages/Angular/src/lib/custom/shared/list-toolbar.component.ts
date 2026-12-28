@@ -247,7 +247,7 @@ export class MJAListToolbarComponent {
     @Output() PresetToggled = new EventEmitter<string>();
     @Output() SearchChanged = new EventEmitter<string>();
 
-    protected ToggleAdvanced(): void {
+    protected ToggleAdvanced(): void {  // case-violation-ok-legacy-back-compat: Legacy protected member (>14d) — renaming breaks existing subclasses
         this.AdvancedOpen = !this.AdvancedOpen;
         this.AdvancedOpenChange.emit(this.AdvancedOpen);
     }

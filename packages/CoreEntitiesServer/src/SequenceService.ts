@@ -59,7 +59,7 @@ const JOURNAL_ENTRY_BATCH_NUMBER_SQL: NumberingSQL = {
  * the formatted EntryNumber 'JE-{CompanyCode}-{FY}-{seq:000000}' (plan D19:
  * gap-free, per company, per fiscal year).
  */
-export async function getNextJournalEntryNumber(
+export async function getNextJournalEntryNumber(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   companyId: string,
   fiscalYear: number,
   contextUser: UserInfo,
@@ -85,7 +85,7 @@ export async function getNextJournalEntryNumber(
  * Atomically increments the GLOBAL singleton batch counter and returns the
  * formatted JournalEntryBatchNumber 'BATCH-{seq:000000}'. (D-SEQ: batches are multi-company.)
  */
-export async function getNextJournalEntryBatchNumber(
+export async function getNextJournalEntryBatchNumber(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   contextUser: UserInfo,
   provider: IMetadataProvider,
 ): Promise<string> {

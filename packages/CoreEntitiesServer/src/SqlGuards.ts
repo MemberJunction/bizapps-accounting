@@ -15,7 +15,7 @@
 const UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 /** True when the value is a plain UUID string, safe to embed in a SQL predicate. */
-export function isSqlGuid(value: string | null | undefined): value is string {
+export function isSqlGuid(value: string | null | undefined): value is string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return typeof value === 'string' && UUID_PATTERN.test(value);
 }
 
@@ -23,7 +23,7 @@ export function isSqlGuid(value: string | null | undefined): value is string {
  * Require a plain UUID and return it unchanged. Throws with `context` in the message otherwise —
  * use at operation boundaries where the id arrives from a remote caller.
  */
-export function requireSqlGuid(value: string, context: string): string {
+export function requireSqlGuid(value: string, context: string): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (!isSqlGuid(value)) {
     throw new Error(`${context}: '${value}' is not a valid UUID — refusing to use it in a database filter.`);
   }
@@ -31,6 +31,6 @@ export function requireSqlGuid(value: string, context: string): string {
 }
 
 /** A validated, quoted SQL GUID literal (`'xxxxxxxx-…'`) ready to embed in an ExtraFilter. */
-export function sqlGuidLiteral(value: string, context: string): string {
+export function sqlGuidLiteral(value: string, context: string): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   return `'${requireSqlGuid(value, context)}'`;
 }
