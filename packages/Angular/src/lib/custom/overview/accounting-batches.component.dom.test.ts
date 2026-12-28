@@ -83,6 +83,10 @@ const LISTED_BATCH: BatchItem = {
   ExternalJournalEntryBatchRef: null,
   ArchiveReason: null,
   CancelReason: null,
+  HoldReason: null,
+  HeldAt: null,
+  HeldByUserID: null,
+  HeldByUser: null,
   CompanyID: COMPANY_ID,
   BatchedByUserID: BUILDER_USER_ID,
   ApprovedByUserID: null,
@@ -1083,10 +1087,12 @@ describe('AccountingBatchesPageComponent — Approve, Reject, Dispatch and Retry
     ]));
   }
 
-  it("shows the company's approver Approve and Reject on a Pending batch, Dispatch on an Approved one and Retry on a Failed one", async () => {
+  it("shows the company's approver Approve and Put on hold on a Pending batch, Dispatch on an Approved one and Retry on a Failed one (#567)", async () => {
     signInHolding(APPROVER_USER_ID, true);
     const actions = rowActions(await render());
-    expect(actions['JEB-TEST-0001'].slice(0, 2)).toEqual(['Approve', 'Reject']);
+    expect(actions['JEB-TEST-0001'].slice(0, 2)).toEqual(['Approve', 'Put on hold']);
+    expect(actions['JEB-TEST-0001']).toContain('Cancel');
+    expect(actions['JEB-TEST-0001']).not.toContain('Reject');
     expect(actions['JEB-TEST-0002'][0]).toBe('Dispatch');
     expect(actions['JEB-TEST-0003'][0]).toBe('Retry');
   });
@@ -1124,20 +1130,20 @@ describe('AccountingBatchesPageComponent — Approve, Reject, Dispatch and Retry
     expect(page.ActionMessage).toBe('Approved batch JEB-TEST-0001. It can now be dispatched to Business Central.');
   });
 
-  it('Reject asks for a reason and records it as the decision notes', async () => {
+  it('Cancel asks for a reason and cancels the Pending batch via CancelBatch (#567 unified Cancel)', async () => {
     signInHolding(APPROVER_USER_ID, true);
-    const decide = vi.spyOn(JournalEntryBatchDispatchClient.prototype, 'RecordDecision').mockResolvedValue({ Success: true });
+    const cancel = vi.spyOn(JournalEntryBatchDispatchClient.prototype, 'CancelBatch').mockResolvedValue({ Success: true, Status: 'Cancelled' });
     const page = (await render()).componentInstance;
 
-    page.OnReject(PENDING, new Event('click'));
-    expect(page.ActionDialog.Action).toBe('Reject');
-    expect(decide).not.toHaveBeenCalled();
+    page.OnCancel(PENDING, new Event('click'));
+    expect(page.ActionDialog.Action).toBe('Cancel');
+    expect(cancel).not.toHaveBeenCalled();
 
     page.ActionDialog.Reason = '  wrong posting date  ';
     await page.ConfirmActionDialog();
-    expect(decide).toHaveBeenCalledWith(PENDING.ID, 'Rejected', 'wrong posting date');
+    expect(cancel).toHaveBeenCalledWith(PENDING.ID, 'wrong posting date', false);
     expect(page.ActionDialog.IsOpen).toBe(false);
-    expect(page.DecidingBatchID).toBeNull();
+    expect(page.CancellingBatchID).toBeNull();
   });
 
   it('Dispatch reports a batch that did not post as an error', async () => {

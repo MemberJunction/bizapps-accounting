@@ -128,14 +128,16 @@ function batchUrgencyRank(status: DispatchBatchStatus): number {
       return 1;
     case 'Pending':
       return 2;
-    case 'Sent':
+    case 'On Hold':
       return 3;
-    case 'Posted':
+    case 'Sent':
       return 4;
-    case 'Cancelled':
+    case 'Posted':
       return 5;
-    case 'Archived':
+    case 'Cancelled':
       return 6;
+    case 'Archived':
+      return 7;
   }
 }
 
@@ -144,6 +146,7 @@ function batchStatusTone(status: DispatchBatchStatus): WidgetTone {
     case 'Failed':
       return 'error';
     case 'Approved':
+    case 'On Hold':
       return 'warning';
     case 'Pending':
     case 'Sent':

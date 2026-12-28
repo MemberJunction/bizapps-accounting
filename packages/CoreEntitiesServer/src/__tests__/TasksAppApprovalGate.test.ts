@@ -115,7 +115,7 @@ describe('TasksAppApprovalGate.recordDecision — only a decision the batch can 
     const lookups = { count: 0 };
     const gate = new TasksAppApprovalGate(stubProvider(OTHER_USER_ID, status, lookups));
     await expect(gate.recordDecision(BATCH_ID, 'Approved', undefined, undefined, cfo)).rejects.toThrow(
-      `Batch BATCH-0007 is ${status}; a decision can be recorded only on a Pending batch.`,
+      `Batch BATCH-0007 is ${status}; a decision can be recorded only on a Pending or On Hold batch.`,
     );
     expect(lookups.count).toBe(0);
   });

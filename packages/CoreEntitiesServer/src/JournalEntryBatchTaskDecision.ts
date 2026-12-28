@@ -75,12 +75,17 @@ export async function withBatchDecisionLock<T>(batchId: string, work: () => Prom
  * Task (TasksAppApprovalGate.recordDecision), then approve or cancel the batch.
  */
 export async function recordJournalEntryBatchDecision(
-  batchId: string, outcome: TaskDecisionOutcomeCode, decidedByPersonId: string | undefined, notes: string | undefined,
-  contextUser: UserInfo, provider: IMetadataProvider,
+  batchId: string,
+  outcome: TaskDecisionOutcomeCode,
+  decidedByPersonId: string | undefined,
+  notes: string | undefined,
+  contextUser: UserInfo,
+  provider: IMetadataProvider,
+  postingDate?: string | null,
 ): Promise<void> {
   await withBatchDecisionLock(batchId, async () => {
     await new TasksAppApprovalGate(provider).recordDecision(batchId, outcome, decidedByPersonId, notes, contextUser);
-    await applyDecision(batchId, { outcome, notes: notes ?? null }, contextUser, provider);
+    await applyDecision(batchId, { outcome, notes: notes ?? null }, contextUser, provider, postingDate);
   });
 }
 
@@ -149,10 +154,18 @@ async function decisionRefusal(
 
 /** Approve the batch on an approving decision; otherwise cancel it with the decision's notes as the reason. */
 async function applyDecision(
-  batchId: string, decision: RecordedTaskDecision, contextUser: UserInfo, provider: IMetadataProvider,
+  batchId: string,
+  decision: RecordedTaskDecision,
+  contextUser: UserInfo,
+  provider: IMetadataProvider,
+  postingDate?: string | null,
 ): Promise<void> {
   if (IsApprovalOutcome(decision.outcome)) {
-    await approveJournalEntryBatch(batchId, contextUser.ID, contextUser, provider);
+    if (postingDate) {
+      await approveJournalEntryBatch(batchId, contextUser.ID, contextUser, provider, { postingDate });
+    } else {
+      await approveJournalEntryBatch(batchId, contextUser.ID, contextUser, provider);
+    }
   } else {
     await cancelJournalEntryBatch(batchId, contextUser, provider, { reason: decision.notes });
   }

@@ -40,6 +40,10 @@ const batch = (number: string, over: Partial<BatchListRow> = {}): BatchListRow =
     ExternalJournalEntryBatchRef: null,
     ArchiveReason: null,
     CancelReason: null,
+    HoldReason: null,
+    HeldAt: null,
+    HeldByUserID: null,
+    HeldByUser: null,
     ...over,
 });
 
@@ -53,11 +57,11 @@ describe('the batch list date range', () => {
     });
 
     it('lists the batches posted in the range, and every batch still needing action whatever its date', () => {
-        expect(BatchListFilter({ From: '2026-09-09', To: '' })).toBe("(PostingDate >= '2026-09-09') OR Status IN ('Pending','Approved','Failed')");
+        expect(BatchListFilter({ From: '2026-09-09', To: '' })).toBe("(PostingDate >= '2026-09-09') OR Status IN ('Pending','On Hold','Approved','Failed')");
         expect(BatchListFilter({ From: '2026-09-01', To: '2026-09-30' })).toBe(
-            "(PostingDate >= '2026-09-01' AND PostingDate <= '2026-09-30') OR Status IN ('Pending','Approved','Failed')",
+            "(PostingDate >= '2026-09-01' AND PostingDate <= '2026-09-30') OR Status IN ('Pending','On Hold','Approved','Failed')",
         );
-        expect(BatchListFilter({ From: '', To: '2026-09-30' })).toBe("(PostingDate <= '2026-09-30') OR Status IN ('Pending','Approved','Failed')");
+        expect(BatchListFilter({ From: '', To: '2026-09-30' })).toBe("(PostingDate <= '2026-09-30') OR Status IN ('Pending','On Hold','Approved','Failed')");
     });
 
     it('lists every batch when neither end is set', () => {
@@ -66,7 +70,7 @@ describe('the batch list date range', () => {
 
     it('never writes text that is not a calendar day into the filter', () => {
         expect(BatchListFilter({ From: "2026-09-09' OR 1=1 --", To: 'tomorrow' })).toBe('');
-        expect(BatchListFilter({ From: '2026-13-45', To: '2026-09-30' })).toBe("(PostingDate <= '2026-09-30') OR Status IN ('Pending','Approved','Failed')");
+        expect(BatchListFilter({ From: '2026-13-45', To: '2026-09-30' })).toBe("(PostingDate <= '2026-09-30') OR Status IN ('Pending','On Hold','Approved','Failed')");
     });
 });
 

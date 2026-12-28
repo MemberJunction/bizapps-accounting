@@ -39,6 +39,10 @@ const batch = (n: number, over: Partial<BatchItem> = {}): BatchItem => ({
   ExternalJournalEntryBatchRef: null,
   ArchiveReason: null,
   CancelReason: null,
+  HoldReason: null,
+  HeldAt: null,
+  HeldByUserID: null,
+  HeldByUser: null,
   CompanyID: COMPANY_A,
   BatchedByUserID: USER_ID,
   ApprovedByUserID: null,
@@ -129,7 +133,7 @@ describe('AccountingBatchesPageComponent — the list reads a posting-date range
     const fixture = await render();
 
     expect(batchReads).toHaveLength(1);
-    expect(batchReads[0].ExtraFilter).toBe(`(PostingDate >= '${OPENING_FROM}') OR Status IN ('Pending','Approved','Failed')`);
+    expect(batchReads[0].ExtraFilter).toBe(`(PostingDate >= '${OPENING_FROM}') OR Status IN ('Pending','On Hold','Approved','Failed')`);
     expect(batchReads[0].MaxRows).toBe(1000);
     const from = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[aria-label="Posting date from"]');
     expect(from?.value).toBe(OPENING_FROM);
@@ -151,7 +155,7 @@ describe('AccountingBatchesPageComponent — the list reads a posting-date range
 
     setInput(fixture, 'input[aria-label="Posting date to"]', '2026-07-31');
     await settle(fixture);
-    expect(batchReads.at(-1)?.ExtraFilter).toBe(`(PostingDate >= '${OPENING_FROM}' AND PostingDate <= '2026-07-31') OR Status IN ('Pending','Approved','Failed')`);
+    expect(batchReads.at(-1)?.ExtraFilter).toBe(`(PostingDate >= '${OPENING_FROM}' AND PostingDate <= '2026-07-31') OR Status IN ('Pending','On Hold','Approved','Failed')`);
 
     setInput(fixture, 'input[aria-label="Posting date from"]', '');
     setInput(fixture, 'input[aria-label="Posting date to"]', '');

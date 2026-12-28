@@ -77,6 +77,7 @@ export {
   AutoPostDispatchError,
   resumeJournalEntryBatchPosting,
   findStrandedJournalEntries,
+  findPendingRecognitionEntriesForBatch,
   recordDispatchFailure,
   JournalEntryBatchFailureNotRecordedError,
   cancelJournalEntryBatch,
@@ -116,6 +117,10 @@ export type {
   CancelJournalEntryBatchOptions,
   RecordedCancellation,
   RecordedArchive,
+  RecordedHold,
+  RecordedReleaseHold,
+  RecordedUnarchive,
+  PendingRecognitionWarningInfo,
   SendJournalEntryBatchOptions,
   AutoPostJournalEntryBatchResult,
   DispatchFailureRecord,
@@ -207,6 +212,9 @@ export {
   GetJournalEntryBatchApprovalStateOperation,
   ArchiveJournalEntryBatchOperation,
   CancelJournalEntryBatchOperation,
+  HoldJournalEntryBatchOperation,
+  ReleaseJournalEntryBatchHoldOperation,
+  UnarchiveJournalEntryBatchOperation,
   ResumeJournalEntryBatchPostingOperation,
   GetStrandedJournalEntriesOperation,
   LoadJournalEntryBatchOperations,
@@ -252,6 +260,7 @@ export {
   GetFinanceExceptionTypesOperation,
   RaiseFinanceExceptionsOperation,
   ClearFinanceExceptionOperation,
+  ResolveFinanceExceptionsOperation,
   LoadFinanceExceptionOperations,
 } from './FinanceExceptionOperations.js';
 export {
@@ -259,6 +268,12 @@ export {
   FinanceExceptionClearContextFor,
   UserCanClearFinanceExceptions,
   ParseFinanceExceptionConfiguration,
+  ResolveFinanceExceptions,
+  type AccountingFinanceExceptionToResolve,
+  type AccountingResolveFinanceExceptionsInput,
+  type AccountingResolveFinanceExceptionResult,
+  type AccountingResolveFinanceExceptionsError,
+  type AccountingResolveFinanceExceptionsOutput,
 } from './FinanceExceptions.js';
 // Who may clear which finance exception (golive #320 §4): per-type, unattributed-creator and
 // escalated-creator rights a host turns on by granting them to its roles.

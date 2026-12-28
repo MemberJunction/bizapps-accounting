@@ -46,6 +46,7 @@ type BatchStatus = NonNullable<mjBizAppsAccountingJournalEntryBatchEntityType['S
  */
 const NO_BATCHES: Readonly<Record<BatchStatus, number>> = {
   Pending: 0,
+  'On Hold': 0,
   Approved: 0,
   Sent: 0,
   Posted: 0,

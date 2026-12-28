@@ -49,6 +49,14 @@ interface DispatchJournalEntryBatchOutputWire {
 interface GetJournalEntryBatchApprovalStateOutputWire { Approved: boolean; Reason?: string }
 interface RecordJournalEntryBatchDecisionOutputWire { Recorded: true }
 interface ArchiveJournalEntryBatchOutputWire { Status: string; ArchivedAt: string | null }
+interface HoldJournalEntryBatchOutputWire {
+  Status: string;
+  HeldAt: string | null;
+  PendingRecognitionCount: number;
+  PendingRecognitionWarning: string | null;
+}
+interface ReleaseJournalEntryBatchHoldOutputWire { Status: string }
+interface UnarchiveJournalEntryBatchOutputWire { Status: string }
 interface CancelJournalEntryBatchOutputWire {
   Status: string;
   CancelledAt: string | null;
@@ -120,6 +128,27 @@ export interface RecordJournalEntryBatchDecisionResult {
 }
 
 export interface ArchiveJournalEntryBatchResult {
+  Success: boolean;
+  Status?: string;
+  ErrorMessage?: string;
+}
+
+export interface HoldJournalEntryBatchResult {
+  Success: boolean;
+  Status?: string;
+  HeldAt?: string | null;
+  PendingRecognitionCount?: number;
+  PendingRecognitionWarning?: string | null;
+  ErrorMessage?: string;
+}
+
+export interface ReleaseJournalEntryBatchHoldResult {
+  Success: boolean;
+  Status?: string;
+  ErrorMessage?: string;
+}
+
+export interface UnarchiveJournalEntryBatchResult {
   Success: boolean;
   Status?: string;
   ErrorMessage?: string;
@@ -374,15 +403,69 @@ export class JournalEntryBatchDispatchClient {
   }
 
   /** Record an in-app CFO approve/reject decision on the batch's approval Task. */
-  public async RecordDecision(batchID: string, decision: JournalEntryBatchDecision, notes?: string): Promise<RecordJournalEntryBatchDecisionResult> {
+  public async RecordDecision(batchID: string, decision: JournalEntryBatchDecision, notes?: string, postingDate?: string): Promise<RecordJournalEntryBatchDecisionResult> {
     try {
-      const res = await this.dataProvider.RouteOperation<{ JournalEntryBatchID: string; Decision: JournalEntryBatchDecision; Notes: string | null }, RecordJournalEntryBatchDecisionOutputWire>(
-        'Accounting.RecordJournalEntryBatchDecision', { JournalEntryBatchID: batchID, Decision: decision, Notes: notes ?? null });
+      const payload: { JournalEntryBatchID: string; Decision: JournalEntryBatchDecision; Notes: string | null; PostingDate?: string | null } = {
+        JournalEntryBatchID: batchID,
+        Decision: decision,
+        Notes: notes ?? null,
+      };
+      if (postingDate) payload.PostingDate = postingDate;
+      const res = await this.dataProvider.RouteOperation<typeof payload, RecordJournalEntryBatchDecisionOutputWire>(
+        'Accounting.RecordJournalEntryBatchDecision', payload);
       if (!res.Success) return { Success: false, ErrorMessage: res.ErrorMessage ?? 'The server returned no result. Try again; if it keeps happening, please ask your administrator to check the server logs.' };
       return { Success: true };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       LogError(`JournalEntryBatchDispatchClient.RecordDecision failed: ${msg}`);
+      return { Success: false, ErrorMessage: msg };
+    }
+  }
+
+  /** Place a Pending or Approved batch On Hold with a required reason (golive #567). */
+  public async HoldBatch(batchID: string, reason: string): Promise<HoldJournalEntryBatchResult> {
+    try {
+      const res = await this.dataProvider.RouteOperation<{ JournalEntryBatchID: string; Reason: string }, HoldJournalEntryBatchOutputWire>(
+        'Accounting.HoldJournalEntryBatch', { JournalEntryBatchID: batchID, Reason: reason });
+      if (!res.Success || !res.Output) return { Success: false, ErrorMessage: res.ErrorMessage ?? 'The server returned no result. Try again; if it keeps happening, please ask your administrator to check the server logs.' };
+      return {
+        Success: true,
+        Status: res.Output.Status,
+        HeldAt: res.Output.HeldAt,
+        PendingRecognitionCount: res.Output.PendingRecognitionCount,
+        PendingRecognitionWarning: res.Output.PendingRecognitionWarning,
+      };
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      LogError(`JournalEntryBatchDispatchClient.HoldBatch failed: ${msg}`);
+      return { Success: false, ErrorMessage: msg };
+    }
+  }
+
+  /** Release an On Hold batch back to Pending (golive #567). */
+  public async ReleaseBatchHold(batchID: string, reason?: string): Promise<ReleaseJournalEntryBatchHoldResult> {
+    try {
+      const res = await this.dataProvider.RouteOperation<{ JournalEntryBatchID: string; Reason: string | null }, ReleaseJournalEntryBatchHoldOutputWire>(
+        'Accounting.ReleaseJournalEntryBatchHold', { JournalEntryBatchID: batchID, Reason: reason ?? null });
+      if (!res.Success || !res.Output) return { Success: false, ErrorMessage: res.ErrorMessage ?? 'The server returned no result. Try again; if it keeps happening, please ask your administrator to check the server logs.' };
+      return { Success: true, Status: res.Output.Status };
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      LogError(`JournalEntryBatchDispatchClient.ReleaseBatchHold failed: ${msg}`);
+      return { Success: false, ErrorMessage: msg };
+    }
+  }
+
+  /** Return an Archived batch back to Pending with a required reason (golive #567). */
+  public async UnarchiveBatch(batchID: string, reason: string): Promise<UnarchiveJournalEntryBatchResult> {
+    try {
+      const res = await this.dataProvider.RouteOperation<{ JournalEntryBatchID: string; Reason: string }, UnarchiveJournalEntryBatchOutputWire>(
+        'Accounting.UnarchiveJournalEntryBatch', { JournalEntryBatchID: batchID, Reason: reason });
+      if (!res.Success || !res.Output) return { Success: false, ErrorMessage: res.ErrorMessage ?? 'The server returned no result. Try again; if it keeps happening, please ask your administrator to check the server logs.' };
+      return { Success: true, Status: res.Output.Status };
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      LogError(`JournalEntryBatchDispatchClient.UnarchiveBatch failed: ${msg}`);
       return { Success: false, ErrorMessage: msg };
     }
   }

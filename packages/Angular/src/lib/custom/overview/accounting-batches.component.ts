@@ -65,7 +65,16 @@ import { BatchActionDialogComponent } from '../JournalEntryBatchDispatch/batch-a
 import { RetryConfirmState } from '../JournalEntryBatchDispatch/retry-confirm-dialog/retry-confirm-dialog.state';
 import { RetryConfirmDialogComponent } from '../JournalEntryBatchDispatch/retry-confirm-dialog/retry-confirm-dialog.component';
 import { SendApprovedBatchesComponent } from '../JournalEntryBatchDispatch/send-approved-batches/send-approved-batches.component';
-import { CompanyApprovers, IsErpAcceptedFailedBatch, MayArchiveBatch, MayCancelApprovedBatch, MayCancelPendingBatch, MayDecideBatch } from '../JournalEntryBatchDispatch/batch-action-permission';
+import {
+    CompanyApprovers,
+    IsErpAcceptedFailedBatch,
+    MayArchiveBatch,
+    MayCancelApprovedBatch,
+    MayCancelPendingBatch,
+    MayDecideBatch,
+    MayHoldBatch,
+    MayUnarchiveBatch,
+} from '../JournalEntryBatchDispatch/batch-action-permission';
 
 /**
  * The batch fields this page reads, PICKED from the generated entity class rather than
@@ -94,6 +103,10 @@ export type BatchItem = Pick<
     | 'ExternalJournalEntryBatchRef'
     | 'ArchiveReason'
     | 'CancelReason'
+    | 'HoldReason'
+    | 'HeldAt'
+    | 'HeldByUserID'
+    | 'HeldByUser'
     | 'CompanyID'
     | 'BatchedByUserID'
     | 'ApprovedByUserID'
@@ -115,7 +128,7 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
 /** The batch fields the list reads: `BatchItem`'s own. */
 const BATCH_FIELDS: Array<keyof BatchItem> = [
     'ID', 'JournalEntryBatchNumber', 'Status', 'TargetSystem', 'PostingDate', 'BatchedAt', 'TotalEntries', 'TotalDebits', 'TotalCredits',
-    'Company', 'ExternalJournalEntryBatchRef', 'ArchiveReason', 'CancelReason', 'CompanyID', 'BatchedByUserID', 'ApprovedByUserID',
+    'Company', 'ExternalJournalEntryBatchRef', 'ArchiveReason', 'CancelReason', 'HoldReason', 'HeldAt', 'HeldByUserID', 'HeldByUser', 'CompanyID', 'BatchedByUserID', 'ApprovedByUserID',
 ];
 
 interface BatchColumn {
@@ -325,6 +338,12 @@ function countOf(count: number, one: string, many: string): string {
                                             <span class="mja-status-pill" [attr.data-status]="batch.Status">
                                                 {{ batch.Status }}
                                             </span>
+                                            @if (batch.Status === 'On Hold' && batch.HoldReason) {
+                                                <span class="mja-archive-reason" [title]="HoldDetailTitle(batch)">
+                                                    {{ batch.HoldReason }}
+                                                    @if (batch.HeldByUser) { — {{ batch.HeldByUser }} }
+                                                </span>
+                                            }
                                             @if (batch.Status === 'Archived' && batch.ArchiveReason) {
                                                 <span class="mja-archive-reason" [title]="batch.ArchiveReason">{{ batch.ArchiveReason }}</span>
                                             }
@@ -365,21 +384,41 @@ function countOf(count: number, one: string, many: string): string {
                                                             (click)="OnApprove(batch, $event)">
                                                         <i class="fa-solid fa-thumbs-up" aria-hidden="true"></i> <span class="mja-btn-label">Approve</span>
                                                     </button>
-                                                    <button mjButton variant="danger" size="sm" type="button"
-                                                            aria-label="Reject"
-                                                            [disabled]="DecidingBatchID === batch.ID"
-                                                            title="Rejects and cancels this batch. Its entries become available for a new batch."
-                                                            (click)="OnReject(batch, $event)">
-                                                        <i class="fa-solid fa-thumbs-down" aria-hidden="true"></i> <span class="mja-btn-label">Reject</span>
+                                                }
+                                                @if (CanHold(batch)) {
+                                                    <button mjButton variant="secondary" size="sm" type="button"
+                                                            aria-label="Put on hold"
+                                                            [disabled]="HoldingBatchID === batch.ID"
+                                                            title="Puts this batch on hold so it is not sent to the ERP or picked up by builds."
+                                                            (click)="OnHold(batch, $event)">
+                                                        <i class="fa-solid fa-pause" aria-hidden="true"></i> <span class="mja-btn-label">Put on hold</span>
+                                                    </button>
+                                                }
+                                                @if (CanReleaseHold(batch)) {
+                                                    <button mjButton variant="secondary" size="sm" type="button"
+                                                            aria-label="Release"
+                                                            [disabled]="HoldingBatchID === batch.ID"
+                                                            title="Releases this batch from On Hold back to Pending."
+                                                            (click)="OnReleaseHold(batch, $event)">
+                                                        <i class="fa-solid fa-play" aria-hidden="true"></i> <span class="mja-btn-label">Release</span>
                                                     </button>
                                                 }
                                                 @if (CanArchive(batch)) {
                                                     <button mjButton variant="secondary" size="sm" type="button"
                                                             aria-label="Archive"
                                                             [disabled]="ArchivingBatchID === batch.ID"
-                                                            title="Closes this batch permanently without sending it. Its entries stay locked to it."
+                                                            title="Closes this batch without sending it. Its entries stay locked to it."
                                                             (click)="OnArchive(batch, $event)">
                                                         <i class="fa-solid fa-box-archive" aria-hidden="true"></i> <span class="mja-btn-label">Archive</span>
+                                                    </button>
+                                                }
+                                                @if (CanUnarchive(batch)) {
+                                                    <button mjButton variant="secondary" size="sm" type="button"
+                                                            aria-label="Unarchive"
+                                                            [disabled]="ArchivingBatchID === batch.ID"
+                                                            title="Returns this archived batch back to Pending."
+                                                            (click)="OnUnarchive(batch, $event)">
+                                                        <i class="fa-solid fa-box-open" aria-hidden="true"></i> <span class="mja-btn-label">Unarchive</span>
                                                     </button>
                                                 }
                                                 @if (CanCancel(batch)) {
@@ -1337,6 +1376,7 @@ export class AccountingBatchesPageComponent implements OnInit {
 
     public Stages: StageCount[] = [
         { Status: 'Pending', Count: 0, Color: '#d97706', Icon: 'fa-solid fa-clock' },
+        { Status: 'On Hold', Count: 0, Color: '#b45309', Icon: 'fa-solid fa-pause' },
         { Status: 'Approved', Count: 0, Color: '#0284c7', Icon: 'fa-solid fa-user-check' },
         { Status: 'Sent', Count: 0, Color: '#7c3aed', Icon: 'fa-solid fa-paper-plane' },
         { Status: 'Posted', Count: 0, Color: '#16a34a', Icon: 'fa-solid fa-circle-check' },
@@ -1414,8 +1454,9 @@ export class AccountingBatchesPageComponent implements OnInit {
     public CancellingBatchID: string | null = null;
     public DecidingBatchID: string | null = null;
     public DispatchingBatchID: string | null = null;
+    public HoldingBatchID: string | null = null;
 
-    /** The Reject / Archive / Cancel dialog (#405), shared with Batch approvals and Dispatch status. */
+    /** The Hold / Unarchive / Archive / Cancel / Approve-from-On-Hold dialog (#405, golive #567). */
     public ActionDialog = new BatchActionDialogState<BatchItem>();
 
     /** A Failed batch's retry waiting on the operator's ERP check (#182), shared with Dispatch status. */
@@ -1423,17 +1464,43 @@ export class AccountingBatchesPageComponent implements OnInit {
 
     /** Whether any row's action is in flight: one batch action at a time. */
     private get anyRowBusy(): boolean {
-        return !!(this.ArchivingBatchID || this.CancellingBatchID || this.DecidingBatchID || this.DispatchingBatchID);
+        return !!(this.ArchivingBatchID || this.CancellingBatchID || this.DecidingBatchID || this.DispatchingBatchID || this.HoldingBatchID);
+    }
+
+    /** Tooltip for an On Hold row showing who placed it on hold, when, and why (golive #567). */
+    public HoldDetailTitle(batch: BatchItem): string {
+        const parts: string[] = [];
+        if (batch.HoldReason) parts.push(batch.HoldReason);
+        if (batch.HeldByUser) parts.push(`Held by ${batch.HeldByUser}`);
+        if (batch.HeldAt) parts.push(`on ${this.FormatDay(batch.HeldAt)}`);
+        return parts.join(' — ');
     }
 
     /**
-     * Approve and Reject show on a Pending batch to the users the server would record a decision from
-     * (#339): the company's configured approver, and not the user who built the batch. This page is the
-     * app's one batch list, so a batch built here is decided here too (#466). The server stays the authority.
+     * Approve shows on a Pending or On Hold batch to the company's configured approver (golive #567).
+     * Approving from On Hold opens the posting-date confirmation dialog first.
      */
     public CanDecide(batch: BatchItem): boolean {
-        if (batch.Status !== 'Pending' || this.DecidingBatchID === batch.ID) return false;
+        if ((batch.Status !== 'Pending' && batch.Status !== 'On Hold') || this.DecidingBatchID === batch.ID) return false;
         return MayDecideBatch(batch, Metadata.Provider?.CurrentUser?.ID, this.companyApprovers);
+    }
+
+    /** Put on hold is allowed on Pending or Approved batches for the company approver or batch builder (#567). */
+    public CanHold(batch: BatchItem): boolean {
+        if ((batch.Status !== 'Pending' && batch.Status !== 'Approved') || this.HoldingBatchID === batch.ID) return false;
+        return MayHoldBatch(batch, Metadata.Provider?.CurrentUser?.ID, this.companyApprovers);
+    }
+
+    /** Release from On Hold back to Pending is allowed for the company approver or batch builder (#567). */
+    public CanReleaseHold(batch: BatchItem): boolean {
+        if (batch.Status !== 'On Hold' || this.HoldingBatchID === batch.ID) return false;
+        return MayHoldBatch(batch, Metadata.Provider?.CurrentUser?.ID, this.companyApprovers);
+    }
+
+    /** Unarchive returns an Archived batch to Pending with a required reason (#567 decision #5). */
+    public CanUnarchive(batch: BatchItem): boolean {
+        if (batch.Status !== 'Archived' || this.ArchivingBatchID === batch.ID) return false;
+        return MayUnarchiveBatch(batch, Metadata.Provider?.CurrentUser?.ID, this.companyApprovers, this.MayOperateBatches);
     }
 
     /** How many listed batches are Approved: what Send approved batches will send (golive #451). */
@@ -1459,26 +1526,60 @@ export class AccountingBatchesPageComponent implements OnInit {
         // The row itself opens the record — an action button inside it must not also navigate.
         event.stopPropagation();
         if (this.anyRowBusy) return;
+        if (batch.Status === 'On Hold') {
+            this.openActionDialog(batch, 'ApproveOnHold');
+            return;
+        }
+        await this.approve(batch);
+    }
+
+    private async approve(batch: BatchItem, postingDate?: string): Promise<false> {
         this.DecidingBatchID = batch.ID;
         this.ActionMessage = null;
         this.cdr.markForCheck();
         try {
-            const res = await this.dispatchClient.RecordDecision(batch.ID, 'Approved');
+            const res = postingDate
+                ? await this.dispatchClient.RecordDecision(batch.ID, 'Approved', undefined, postingDate)
+                : await this.dispatchClient.RecordDecision(batch.ID, 'Approved');
             this.ActionMessageIsError = !res.Success;
             this.ActionMessage = res.Success
                 ? `Approved batch ${batch.JournalEntryBatchNumber}. It can now be dispatched to ${this.ErpName(batch)}.`
                 : (res.ErrorMessage ?? `Your approval of batch ${batch.JournalEntryBatchNumber} was not recorded. Try again.`);
             await this.LoadBatches();
+            return false;
         } finally {
             this.DecidingBatchID = null;
             this.cdr.markForCheck();
         }
     }
 
-    /** A rejection cancels the batch, so it asks for the reason first (golive #302). */
-    public OnReject(batch: BatchItem, event: Event): void {
+    public OnHold(batch: BatchItem, event: Event): void {
         event.stopPropagation();
-        this.openActionDialog(batch, 'Reject');
+        this.openActionDialog(batch, 'Hold');
+    }
+
+    public async OnReleaseHold(batch: BatchItem, event: Event): Promise<void> {
+        event.stopPropagation();
+        if (this.anyRowBusy) return;
+        this.HoldingBatchID = batch.ID;
+        this.ActionMessage = null;
+        this.cdr.markForCheck();
+        try {
+            const res = await this.dispatchClient.ReleaseBatchHold(batch.ID);
+            this.ActionMessageIsError = !res.Success;
+            this.ActionMessage = res.Success
+                ? `Released batch ${batch.JournalEntryBatchNumber} from hold back to Pending.`
+                : (res.ErrorMessage ?? `Batch ${batch.JournalEntryBatchNumber} hold was not released. Try again.`);
+            await this.LoadBatches();
+        } finally {
+            this.HoldingBatchID = null;
+            this.cdr.markForCheck();
+        }
+    }
+
+    public OnUnarchive(batch: BatchItem, event: Event): void {
+        event.stopPropagation();
+        this.openActionDialog(batch, 'Unarchive');
     }
 
     /**
@@ -1542,7 +1643,7 @@ export class AccountingBatchesPageComponent implements OnInit {
      */
     public CanArchive(batch: BatchItem): boolean {
         if (IsErpAcceptedFailedBatch(batch)) return false;
-        if (!['Pending', 'Approved', 'Failed'].includes(batch.Status) || this.ArchivingBatchID === batch.ID) return false;
+        if (!['Pending', 'On Hold', 'Approved', 'Failed'].includes(batch.Status) || this.ArchivingBatchID === batch.ID) return false;
         return MayArchiveBatch(batch, Metadata.Provider?.CurrentUser?.ID, this.companyApprovers, this.MayOperateBatches);
     }
 
@@ -1575,9 +1676,9 @@ export class AccountingBatchesPageComponent implements OnInit {
      */
     public CanCancel(batch: BatchItem): boolean {
         if (IsErpAcceptedFailedBatch(batch)) return false;
-        if (!['Pending', 'Approved', 'Failed'].includes(batch.Status) || this.CancellingBatchID === batch.ID) return false;
+        if (!['Pending', 'On Hold', 'Approved', 'Failed'].includes(batch.Status) || this.CancellingBatchID === batch.ID) return false;
         const userId = Metadata.Provider?.CurrentUser?.ID;
-        return batch.Status === 'Pending'
+        return batch.Status === 'Pending' || batch.Status === 'On Hold'
             ? MayCancelPendingBatch(batch, userId, this.companyApprovers)
             : MayCancelApprovedBatch(batch, userId, this.companyApprovers);
     }
@@ -1620,19 +1721,25 @@ export class AccountingBatchesPageComponent implements OnInit {
         this.ActionMessage = null;
         this.cdr.markForCheck();
         try {
-            const needsCheck = action === 'Archive'
-                ? await this.archive(batch, dialog.TrimmedReason)
-                : action === 'Reject'
-                    ? await this.reject(batch, dialog.TrimmedReason)
-                    : await this.cancel(batch, dialog);
+            const needsCheck = await this.runActionDialog(batch, action, dialog);
             dialog.Busy = false;
             if (needsCheck) return;
             dialog.Close();
-            await this.LoadBatches();
+            if (action !== 'ApproveOnHold') await this.LoadBatches();
         } finally {
             dialog.Busy = false;
             this.setRowBusy(action, null);
             this.cdr.markForCheck();
+        }
+    }
+
+    private runActionDialog(batch: BatchItem, action: BatchAction, dialog: BatchActionDialogState<BatchItem>): Promise<boolean> {
+        switch (action) {
+            case 'ApproveOnHold': return this.approve(batch, dialog.PostingDate.trim());
+            case 'Hold': return this.hold(batch, dialog.TrimmedReason);
+            case 'Unarchive': return this.unarchive(batch, dialog.TrimmedReason);
+            case 'Archive': return this.archive(batch, dialog.TrimmedReason);
+            default: return this.cancel(batch, dialog);
         }
     }
 
@@ -1643,18 +1750,32 @@ export class AccountingBatchesPageComponent implements OnInit {
     }
 
     private setRowBusy(action: BatchAction, id: string | null): void {
-        if (action === 'Archive') this.ArchivingBatchID = id;
-        else if (action === 'Reject') this.DecidingBatchID = id;
+        if (action === 'Archive' || action === 'Unarchive') this.ArchivingBatchID = id;
+        else if (action === 'Hold') this.HoldingBatchID = id;
+        else if (action === 'ApproveOnHold') this.DecidingBatchID = id;
         else this.CancellingBatchID = id;
     }
 
-    /** Reject; the reason becomes the decision's notes and the batch's CancelReason. Never needs the ERP check. */
-    private async reject(batch: BatchItem, reason: string): Promise<false> {
-        const res = await this.dispatchClient.RecordDecision(batch.ID, 'Rejected', reason);
+    /** Put on hold; warns if related orders have pending revenue recognition entries (#567 decision #2). */
+    private async hold(batch: BatchItem, reason: string): Promise<false> {
+        const res = await this.dispatchClient.HoldBatch(batch.ID, reason);
+        this.ActionMessageIsError = !res.Success;
+        if (res.Success) {
+            const warning = res.PendingRecognitionWarning ? ` ${res.PendingRecognitionWarning}` : '';
+            this.ActionMessage = `Placed batch ${batch.JournalEntryBatchNumber} on hold.${warning}`;
+        } else {
+            this.ActionMessage = res.ErrorMessage ?? `Batch ${batch.JournalEntryBatchNumber} was not placed on hold. Try again.`;
+        }
+        return false;
+    }
+
+    /** Unarchive; returns an Archived batch back to Pending (#567 decision #5). */
+    private async unarchive(batch: BatchItem, reason: string): Promise<false> {
+        const res = await this.dispatchClient.UnarchiveBatch(batch.ID, reason);
         this.ActionMessageIsError = !res.Success;
         this.ActionMessage = res.Success
-            ? `Rejected batch ${batch.JournalEntryBatchNumber}. Its entries are available for a new batch.`
-            : (res.ErrorMessage ?? `Your rejection of batch ${batch.JournalEntryBatchNumber} was not recorded. Try again.`);
+            ? `Unarchived batch ${batch.JournalEntryBatchNumber}. It is now Pending.`
+            : (res.ErrorMessage ?? `Batch ${batch.JournalEntryBatchNumber} was not unarchived. Try again.`);
         return false;
     }
 

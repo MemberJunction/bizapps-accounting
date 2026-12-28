@@ -3,6 +3,8 @@
  *
  *   GetFinanceExceptionTypes   the detectors' thresholds (read-only)
  *   RaiseFinanceExceptions     idempotent raise from a consuming app, joining its transaction
+ *   ResolveFinanceExceptions   idempotent auto-close from the owning detector when the underlying
+ *                              cause is fixed (golive #356), joining its transaction
  *   ClearFinanceException      a reviewer who did not create the source record clears one, holding
  *                              the right the exception's rule names (FinanceExceptionClearPolicy.ts)
  *
@@ -29,15 +31,15 @@
  * FAILURE MODEL. Logical failures come back inside the output as `Success: false` with coded
  * `Errors`; the operations never throw for them.
  *
- * NO SELF-CLOSING (YET). An exception stays Open until a person clears it, even when the condition
- * behind it has since been fixed (the order confirmed, the progress attested, the read-back
- * succeeded). Whether exceptions should close themselves is an open product question (golive #320
- * §4 rule 2 / question 4). If it is adopted, the place for it is a separate operation the owning
- * detector calls when its condition clears — not this one — that saves through
- * SaveFinanceExceptionClearance as `Corrected`, with the system user as reviewer and a note naming
- * the condition, so automatic closes stay distinguishable from human decisions on the monthly
- * cleared list (saved query "Finance Exceptions Cleared"). It would need no new clearing right: the
- * rights here govern decisions to accept or waive.
+ * SELF-CLOSING (golive #356). When the owning detector observes that the underlying condition has
+ * been fixed (for example the order was confirmed or the progress was attested), it calls
+ * `Accounting.ResolveFinanceExceptions`, which saves through `SaveFinanceExceptionClearance` as
+ * `Corrected`, with the system user as reviewer and a required note naming the condition. Automatic
+ * closes therefore stay distinguishable from human decisions on the monthly cleared list (saved
+ * query "Finance Exceptions Cleared"), and already-cleared (`Reviewed` or `Corrected`) exceptions
+ * are never touched. It needs no clearing right: clearing rights govern human decisions to accept
+ * or waive, whereas `Accounting.ResolveFinanceExceptions` is `RequiresSystemUser` on the API and
+ * called in-process by server detectors.
  */
 import {
   DatabasePlatform,
@@ -113,6 +115,59 @@ interface ResolvedRaise {
   Input: AccountingFinanceExceptionToRaise;
   Type: FinanceExceptionTypeRow;
   SourceEntityID: string;
+}
+
+/** One exception to auto-close when its owning detector confirms the underlying cause is fixed (golive #356). */
+export interface AccountingFinanceExceptionToResolve {
+  /** Exception type code (matches FinanceExceptionType.Code). */
+  TypeCode: string;
+  /** The detector's dedupe key for this occurrence. */
+  DedupeKey: string;
+  /** Required note naming the condition that cleared (recorded in ReviewNote). */
+  Note: string;
+}
+
+/** Input for `Accounting.ResolveFinanceExceptions`. */
+export interface AccountingResolveFinanceExceptionsInput {
+  Resolutions: AccountingFinanceExceptionToResolve[];
+}
+
+/** Per-item outcome from `Accounting.ResolveFinanceExceptions`. */
+export interface AccountingResolveFinanceExceptionResult {
+  Index: number;
+  /** The matched exception ID, when one existed. */
+  FinanceExceptionID?: string;
+  /** True only when this call moved an Open exception to Corrected. */
+  Closed: boolean;
+  /** The exception's status after this call, or `'NotFound'` when no row matched. */
+  Status: 'Corrected' | 'Reviewed' | 'NotFound';
+}
+
+/** Logical error from `Accounting.ResolveFinanceExceptions`. */
+export interface AccountingResolveFinanceExceptionsError {
+  Index?: number;
+  Code: string;
+  Message: string;
+}
+
+/** Output for `Accounting.ResolveFinanceExceptions`. */
+export interface AccountingResolveFinanceExceptionsOutput {
+  Success: boolean;
+  Results: AccountingResolveFinanceExceptionResult[];
+  Errors?: AccountingResolveFinanceExceptionsError[];
+}
+
+/** A validated resolution, with its type resolved. */
+interface ResolvedAutoClose {
+  Index: number;
+  Input: AccountingFinanceExceptionToResolve;
+  Type: FinanceExceptionTypeRow;
+}
+
+/** Any (type, DedupeKey) target for locking existence reads. */
+interface DedupeTarget {
+  Type: Pick<FinanceExceptionTypeRow, 'ID'>;
+  DedupeKey: string;
 }
 
 // ─── shared ──────────────────────────────────────────────────────────────────
@@ -290,10 +345,10 @@ interface BoundSQL {
  * default collation already ignores case, and PostgreSQL compares lower() of both sides, the form
  * a unique index on lower("DedupeKey") in the PostgreSQL Finance Exceptions migration can serve.
  */
-function existingPredicate(chunk: ResolvedRaise[], platform: DatabasePlatform): BoundSQL {
+function existingPredicate(chunk: DedupeTarget[], platform: DatabasePlatform): BoundSQL {
   const byType = new Map<string, string[]>();
   for (const r of chunk) {
-    byType.set(r.Type.ID, [...(byType.get(r.Type.ID) ?? []), r.Input.DedupeKey]);
+    byType.set(r.Type.ID, [...(byType.get(r.Type.ID) ?? []), r.DedupeKey]);
   }
   const placeholder = PLACEHOLDER[platform];
   const Parameters: string[] = [];
@@ -319,7 +374,7 @@ function existingPredicate(chunk: ResolvedRaise[], platform: DatabasePlatform): 
  * raise of the same item waits and then reads this one's row. On PostgreSQL, FOR UPDATE locks the
  * rows found; the absent keys are covered by keyLockSql, which runs first.
  */
-function existingLookupSql(chunk: ResolvedRaise[], platform: DatabasePlatform): BoundSQL {
+function existingLookupSql(chunk: DedupeTarget[], platform: DatabasePlatform): BoundSQL {
   const predicate = existingPredicate(chunk, platform);
   const names = ['ID', 'FinanceExceptionTypeID', 'DedupeKey', 'Status', 'SourceCreatedByUserID', 'CreatorUnresolved'];
   const SQL =
@@ -336,35 +391,40 @@ function existingLookupSql(chunk: ResolvedRaise[], platform: DatabasePlatform): 
  * dedupeIdentity, and the locks are taken in key order so two overlapping raises cannot deadlock.
  * Two different keys that hash alike only wait for each other.
  */
-function keyLockSql(chunk: ResolvedRaise[]): BoundSQL {
-  const Parameters = [...new Set(chunk.map(r => `FinanceException|${dedupeIdentity(r.Type.ID, r.Input.DedupeKey)}`))];
+function keyLockSql(chunk: DedupeTarget[]): BoundSQL {
+  const Parameters = [...new Set(chunk.map(r => `FinanceException|${dedupeIdentity(r.Type.ID, r.DedupeKey)}`))];
   const values = Parameters.map((_, i) => `($${i + 1}::text)`).join(', ');
   const SQL = `SELECT pg_advisory_xact_lock(k) FROM (SELECT DISTINCT hashtextextended(v.lock_key, 0) AS k FROM (VALUES ${values}) AS v(lock_key)) AS keys ORDER BY k`;
   return { SQL, Parameters };
 }
 
-/** Existing rows for one chunk, locked. Call inside the raise's transaction. */
-async function loadExistingChunk(chunk: ResolvedRaise[], db: DatabaseProviderBase, ledger: UserInfo): Promise<ExistingExceptionRow[]> {
+/** Existing rows for one chunk, locked. Call inside the operation's transaction. */
+async function loadExistingChunk(chunk: DedupeTarget[], db: DatabaseProviderBase, ledger: UserInfo, operation: string): Promise<ExistingExceptionRow[]> {
   if (db.PlatformKey === 'postgresql') {
     const lock = keyLockSql(chunk);
-    await db.ExecuteSQL(lock.SQL, lock.Parameters, { description: 'Accounting.RaiseFinanceExceptions: lock the dedupe keys' }, ledger);
+    await db.ExecuteSQL(lock.SQL, lock.Parameters, { description: `${operation}: lock the dedupe keys` }, ledger);
   }
   const lookup = existingLookupSql(chunk, db.PlatformKey);
   const rows = await db.ExecuteSQL<ExistingExceptionRow>(
     lookup.SQL,
     lookup.Parameters,
-    { description: 'Accounting.RaiseFinanceExceptions: existing rows (locking read)' },
+    { description: `${operation}: existing rows (locking read)` },
     ledger,
   );
   return rows ?? [];
 }
 
-/** Existing rows for the raises, keyed by dedupeIdentity. Call inside the raise's transaction. */
-async function loadExisting(raises: ResolvedRaise[], provider: IMetadataProvider, ledger: UserInfo): Promise<Map<string, ExistingExceptionRow>> {
+/** Existing rows for the targets, keyed by dedupeIdentity. Call inside the operation's transaction. */
+async function loadExisting(
+  targets: DedupeTarget[],
+  provider: IMetadataProvider,
+  ledger: UserInfo,
+  operation = 'Accounting.RaiseFinanceExceptions',
+): Promise<Map<string, ExistingExceptionRow>> {
   const db = database(provider);
   const existing = new Map<string, ExistingExceptionRow>();
-  for (let i = 0; i < raises.length; i += EXISTING_LOOKUP_CHUNK) {
-    const rows = await loadExistingChunk(raises.slice(i, i + EXISTING_LOOKUP_CHUNK), db, ledger);
+  for (let i = 0; i < targets.length; i += EXISTING_LOOKUP_CHUNK) {
+    const rows = await loadExistingChunk(targets.slice(i, i + EXISTING_LOOKUP_CHUNK), db, ledger, operation);
     for (const row of rows) existing.set(dedupeIdentity(row.FinanceExceptionTypeID, row.DedupeKey), row);
   }
   return existing;
@@ -474,13 +534,119 @@ export async function RaiseFinanceExceptions(
 
   try {
     const Results = await inTransaction(provider, 'Accounting.RaiseFinanceExceptions', async () => {
-      const existing = await loadExisting(resolved.filter(r => r.Type.IsActive), provider, ledger);
+      const targets = resolved.filter(r => r.Type.IsActive).map(r => ({ Type: r.Type, DedupeKey: r.Input.DedupeKey }));
+      const existing = await loadExisting(targets, provider, ledger, 'Accounting.RaiseFinanceExceptions');
       return writeRaises(resolved, existing, provider, ledger);
     });
     return { Success: true, Results };
   } catch (e) {
     const Message = e instanceof Error ? e.message : String(e);
     LogError(`Accounting.RaiseFinanceExceptions failed: ${Message}`);
+    return { Success: false, Results: [], Errors: [{ Code: 'WRITE_FAILED', Message }] };
+  }
+}
+
+// ─── Accounting.ResolveFinanceExceptions (golive #356) ───────────────────────
+
+/** Every reason one resolution is malformed, before its type is looked up. */
+function resolutionShapeErrors(resolution: AccountingFinanceExceptionToResolve, index: number): AccountingResolveFinanceExceptionsError[] {
+  const errors: AccountingResolveFinanceExceptionsError[] = [];
+  const fail = (Code: string, Message: string) => errors.push({ Index: index, Code, Message });
+  if (!hasText(resolution?.TypeCode)) fail('TYPE_CODE_REQUIRED', 'TypeCode is required.');
+  if (!hasText(resolution?.DedupeKey)) fail('DEDUPE_KEY_REQUIRED', 'DedupeKey is required.');
+  if (!hasText(resolution?.Note)) fail('NOTE_REQUIRED', 'A note naming the condition that cleared is required.');
+  return errors;
+}
+
+/** Validates every resolution and resolves its type. Any error means nothing is written. */
+function resolveAutoCloses(
+  resolutions: AccountingFinanceExceptionToResolve[],
+  types: FinanceExceptionTypeRow[],
+): { resolved: ResolvedAutoClose[]; errors: AccountingResolveFinanceExceptionsError[] } {
+  const typeByCode = new Map(types.map(t => [t.Code, t]));
+  const resolved: ResolvedAutoClose[] = [];
+  const errors: AccountingResolveFinanceExceptionsError[] = [];
+  resolutions.forEach((resolution, index) => {
+    const shape = resolutionShapeErrors(resolution, index);
+    if (shape.length > 0) {
+      errors.push(...shape);
+      return;
+    }
+    const type = typeByCode.get(resolution.TypeCode.trim());
+    if (!type) {
+      errors.push({ Index: index, Code: 'TYPE_UNKNOWN', Message: `No finance exception type has the code '${resolution.TypeCode}'.` });
+      return;
+    }
+    resolved.push({ Index: index, Input: resolution, Type: type });
+  });
+  return { resolved, errors };
+}
+
+/** Auto-closes every Open matched exception as Corrected with the system user as reviewer. */
+async function writeResolutions(
+  resolutions: ResolvedAutoClose[],
+  existing: Map<string, ExistingExceptionRow>,
+  provider: IMetadataProvider,
+  ledger: UserInfo,
+): Promise<AccountingResolveFinanceExceptionResult[]> {
+  const results: AccountingResolveFinanceExceptionResult[] = [];
+  for (const item of resolutions) {
+    const found = existing.get(dedupeIdentity(item.Type.ID, item.Input.DedupeKey));
+    if (!found) {
+      results.push({ Index: item.Index, Closed: false, Status: 'NotFound' });
+      continue;
+    }
+    if (found.Status !== 'Open') {
+      const terminal: 'Corrected' | 'Reviewed' = found.Status === 'Reviewed' ? 'Reviewed' : 'Corrected';
+      results.push({ Index: item.Index, FinanceExceptionID: found.ID, Closed: false, Status: terminal });
+      continue;
+    }
+    const entity = await provider.GetEntityObject<FinanceExceptionEntityServer>(FINANCE_EXCEPTION_ENTITY, ledger);
+    if (!(await entity.Load(found.ID))) {
+      throw new Error(`Could not load finance exception ${found.ID} to auto-close it.`);
+    }
+    entity.Status = 'Corrected';
+    entity.ReviewedByUserID = ledger.ID;
+    entity.ReviewedAt = new Date();
+    entity.ReviewNote = item.Input.Note.trim();
+    if (!(await SaveFinanceExceptionClearance(entity))) {
+      throw new Error(`Could not auto-close finance exception ${found.ID}: ${entity.LatestResult?.CompleteMessage ?? 'save failed'}`);
+    }
+    found.Status = 'Corrected';
+    results.push({ Index: item.Index, FinanceExceptionID: found.ID, Closed: true, Status: 'Corrected' });
+  }
+  return results;
+}
+
+/**
+ * Auto-close Open finance exceptions when their owning detector observes that the underlying cause
+ * has been fixed (golive #356). Idempotent on (TypeCode, DedupeKey): absent rows return NotFound
+ * and already-cleared (Reviewed/Corrected) rows are never modified. Joins the caller's transaction.
+ */
+export async function ResolveFinanceExceptions(
+  input: AccountingResolveFinanceExceptionsInput | null | undefined,
+  provider: IMetadataProvider,
+): Promise<AccountingResolveFinanceExceptionsOutput> {
+  if (!Array.isArray(input?.Resolutions)) {
+    return { Success: false, Results: [], Errors: [{ Code: 'MALFORMED_INPUT', Message: 'Resolutions must be an array.' }] };
+  }
+  if (input.Resolutions.length === 0) return { Success: true, Results: [] };
+
+  const ledger = FinanceLedgerUser();
+  const types = await loadFinanceExceptionTypes(provider, ledger);
+  const { resolved, errors } = resolveAutoCloses(input.Resolutions, types);
+  if (errors.length > 0) return { Success: false, Results: [], Errors: errors };
+
+  try {
+    const Results = await inTransaction(provider, 'Accounting.ResolveFinanceExceptions', async () => {
+      const targets = resolved.map(r => ({ Type: r.Type, DedupeKey: r.Input.DedupeKey }));
+      const existing = await loadExisting(targets, provider, ledger, 'Accounting.ResolveFinanceExceptions');
+      return writeResolutions(resolved, existing, provider, ledger);
+    });
+    return { Success: true, Results };
+  } catch (e) {
+    const Message = e instanceof Error ? e.message : String(e);
+    LogError(`Accounting.ResolveFinanceExceptions failed: ${Message}`);
     return { Success: false, Results: [], Errors: [{ Code: 'WRITE_FAILED', Message }] };
   }
 }

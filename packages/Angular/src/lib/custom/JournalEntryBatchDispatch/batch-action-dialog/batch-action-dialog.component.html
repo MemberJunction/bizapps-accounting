@@ -1,23 +1,40 @@
 <mj-dialog [Visible]="State.IsOpen" [Title]="State.Title" Width="560px" (Close)="OnDismiss()">
   @if (State.Batch; as batch) {
     @switch (State.Action) {
-      @case ('Reject') {
+      @case ('Hold') {
         <p>
-          Rejecting <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span> cancels it. Its
-          {{ batch.TotalEntries }} entries become available for a new batch.
+          Putting <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span> on hold keeps its
+          {{ batch.TotalEntries }} entries locked in this batch and stops it from being sent to {{ ErpName(batch) }}
+          until it is released or approved.
+          @if (batch.Status === 'Approved') { Its approval will be cleared and it must be approved again before dispatch. }
         </p>
+      }
+      @case ('Unarchive') {
+        <p>
+          Unarchiving <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span> returns it to Pending and
+          reopens its approval request. Its {{ batch.TotalEntries }} entries remain in this batch.
+        </p>
+      }
+      @case ('ApproveOnHold') {
+        <p>
+          Confirm or update the posting date for <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span>
+          before approving it for dispatch to {{ ErpName(batch) }}.
+        </p>
+        <label class="bad-reason__label" for="bad-posting-date">Posting date (required)</label>
+        <input id="bad-posting-date" type="date" class="mj-input" [(ngModel)]="State.PostingDate" />
       }
       @case ('Archive') {
         <p>
-          Archiving <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span> closes it permanently. It is never sent to
-          {{ ErpName(batch) }}, and its {{ batch.TotalEntries }} entries stay locked to it. This is not a cancellation.
+          Archiving <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span> closes it so it is never sent to
+          {{ ErpName(batch) }}, and its {{ batch.TotalEntries }} entries stay locked to it. You can unarchive it later
+          with a reason. This is not a cancellation.
         </p>
       }
       @default {
         <p>
           Cancelling <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span> deletes its summary entry. Its
           {{ batch.TotalEntries }} entries become available for a new batch, which needs a new approval.
-          @if (batch.Status === 'Pending') { Its approval request is closed. }
+          @if (batch.Status === 'Pending' || batch.Status === 'On Hold') { Its approval request is closed. }
         </p>
         @if (State.ERPCheckReason === null) {
           @if (batch.Status === 'Failed') {
@@ -47,10 +64,12 @@
         }
       }
     }
-    <label class="bad-reason__label" for="bad-reason">Reason (required)</label>
-    <textarea id="bad-reason" class="mj-input bad-reason__input" rows="3" [(ngModel)]="State.Reason"></textarea>
-    @if (State.ReasonProblem) {
-      <span class="bad-reason__problem" role="alert">{{ State.ReasonProblem }}</span>
+    @if (State.Action !== 'ApproveOnHold') {
+      <label class="bad-reason__label" for="bad-reason">Reason (required)</label>
+      <textarea id="bad-reason" class="mj-input bad-reason__input" rows="3" [(ngModel)]="State.Reason"></textarea>
+      @if (State.ReasonProblem) {
+        <span class="bad-reason__problem" role="alert">{{ State.ReasonProblem }}</span>
+      }
     }
   }
   <mj-dialog-actions>
@@ -60,7 +79,9 @@
         <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Working…
       } @else {
         @switch (State.Action) {
-          @case ('Reject') { <i class="fa-solid fa-thumbs-down" aria-hidden="true"></i> Reject batch }
+          @case ('Hold') { <i class="fa-solid fa-pause" aria-hidden="true"></i> Put on hold }
+          @case ('Unarchive') { <i class="fa-solid fa-box-open" aria-hidden="true"></i> Unarchive batch }
+          @case ('ApproveOnHold') { <i class="fa-solid fa-thumbs-up" aria-hidden="true"></i> Approve batch }
           @case ('Archive') { <i class="fa-solid fa-box-archive" aria-hidden="true"></i> Archive batch }
           @default {
             <i class="fa-solid fa-ban" aria-hidden="true"></i>

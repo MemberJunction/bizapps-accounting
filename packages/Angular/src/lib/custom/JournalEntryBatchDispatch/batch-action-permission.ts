@@ -139,7 +139,29 @@ export function MayArchiveBatch(
   mayOperateBatches = false,
 ): boolean {
   if (!userId) return false;
-  return batch.Status === 'Pending'
+  return batch.Status === 'Pending' || batch.Status === 'On Hold'
     ? Boolean(mayOperateBatches) || isOneOf(userId, [approverOf(batch.CompanyID, approvers)])
     : MayCancelApprovedBatch(batch, userId, approvers);
+}
+
+/**
+ * Whether the server would let this user put a batch On Hold or release it from On Hold
+ * (golive #567 decision #3): both the company's configured approver and the batch's builder.
+ */
+export function MayHoldBatch(batch: PendingCancelBatch, userId: string | undefined, approvers: CompanyApprovers): boolean {
+  return isOneOf(userId, [approverOf(batch.CompanyID, approvers), batch.BatchedByUserID]);
+}
+
+/**
+ * Whether the server would let this user unarchive an Archived batch back to Pending
+ * (golive #567 decision #5): the company's configured approver or the Finance role.
+ */
+export function MayUnarchiveBatch(
+  batch: Pick<mjBizAppsAccountingJournalEntryBatchEntity, 'CompanyID'>,
+  userId: string | undefined,
+  approvers: CompanyApprovers,
+  mayOperateBatches = false,
+): boolean {
+  if (!userId) return false;
+  return Boolean(mayOperateBatches) || isOneOf(userId, [approverOf(batch.CompanyID, approvers)]);
 }

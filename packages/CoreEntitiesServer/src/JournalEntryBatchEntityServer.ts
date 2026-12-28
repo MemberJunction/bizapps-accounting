@@ -33,11 +33,13 @@ import { createHash } from 'node:crypto';
 import { BaseEntity, DatabaseProviderBase, EntitySaveOptions, IMetadataProvider, IRunViewProvider, LogError, LogStatus, UserInfo, ValidationErrorInfo, ValidationResult } from '@memberjunction/core';
 import { RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import {
+  mjBizAppsAccountingAccountingCompanyProfileEntity,
   mjBizAppsAccountingJournalEntryBatchEntity,
   mjBizAppsAccountingJournalEntryEntity,
   mjBizAppsAccountingJournalEntryLineEntity,
 } from '@mj-biz-apps/accounting-entities';
-import { ToCalendarDay } from '@mj-biz-apps/common-entities';
+import { FromCalendarDay, IsCalendarDay, ToCalendarDay } from '@mj-biz-apps/common-entities';
+import { JournalEntryEntityServer } from './JournalEntryEntityServer.js';
 
 import { JournalEntryBatchDispatchServices } from './JournalEntryBatchDispatchServices.js';
 import {
@@ -77,13 +79,14 @@ const FOOT_TOLERANCE = 0.005;
  * built and approved. Not from `Sent`, for the same reason as Archived.
  */
 const LEGAL_TRANSITIONS: Record<string, ReadonlyArray<string>> = {
-  Pending: ['Pending', 'Approved', 'Cancelled', 'Archived'],
-  Approved: ['Approved', 'Sent', 'Cancelled', 'Archived'],
+  Pending: ['Pending', 'On Hold', 'Approved', 'Cancelled', 'Archived'],
+  'On Hold': ['On Hold', 'Pending', 'Approved', 'Cancelled', 'Archived'],
+  Approved: ['Approved', 'On Hold', 'Sent', 'Cancelled', 'Archived'],
   Sent: ['Sent', 'Posted', 'Failed'],
   Failed: ['Failed', 'Sent', 'Cancelled', 'Archived'],
   Posted: ['Posted'],
   Cancelled: ['Cancelled'],
-  Archived: ['Archived'],
+  Archived: ['Archived', 'Pending'],
 };
 
 /** The statuses that may move to `target` — its incoming edges in LEGAL_TRANSITIONS. */
@@ -126,7 +129,8 @@ const AUDIT_FIELDS: ReadonlyArray<string> = [
   'BatchedAt', 'BatchedByUserID',
   'ApprovedAt', 'ApprovedByUserID',
   'ArchiveReason', 'ArchivedAt', 'ArchivedByUserID',
-  'CancelledAt', 'CancelledByUserID',
+  'CancelReason', 'CancelledAt', 'CancelledByUserID',
+  'HoldReason', 'HeldAt', 'HeldByUserID',
   'SentAt', 'SentByUserID',
   'ERPNotPostedConfirmedAt', 'ERPNotPostedConfirmedByUserID',
 ];
@@ -260,6 +264,17 @@ export class JournalEntryBatchEntityServer extends mjBizAppsAccountingJournalEnt
   private _archiving = false;
 
   /**
+   * Set only while {@link Hold} or {@link ReleaseHold} is saving. Transient: guards → On Hold and
+   * On Hold → Pending transitions (golive #567).
+   */
+  private _holding = false;
+
+  /**
+   * Set only while {@link Unarchive} is saving. Transient: guards Archived → Pending (golive #567).
+   */
+  private _unarchiving = false;
+
+  /**
    * Declare that the batching process is creating this batch (golive #193).
    *
    * Build is the create verb for a batch: the header, its netted summary journal entry, the lock
@@ -285,9 +300,9 @@ export class JournalEntryBatchEntityServer extends mjBizAppsAccountingJournalEnt
     return this.GetFieldByName('Status')?.OldValue as string | undefined;
   }
 
-  /** True while an unsaved Pending→Approved change is pending on this instance. */
+  /** True while an unsaved Pending|On Hold→Approved change is pending on this instance. */
   private get isApproving(): boolean {
-    return this.IsSaved && this.Status === 'Approved' && this.loadedStatus === 'Pending';
+    return this.IsSaved && this.Status === 'Approved' && (this.loadedStatus === 'Pending' || this.loadedStatus === 'On Hold');
   }
 
   override async Save(options?: EntitySaveOptions): Promise<boolean> {
@@ -365,6 +380,12 @@ export class JournalEntryBatchEntityServer extends mjBizAppsAccountingJournalEnt
       fail(`An Archived batch must carry a non-blank ArchiveReason plus ArchivedAt and ArchivedByUserID.`);
     }
 
+    // Hold audit triple (golive #567): an On Hold batch says why it is held, who put it on hold and when.
+    // Enforced at the DB too (CK_JournalEntryBatch_HoldAudit).
+    if (this.Status === 'On Hold' && (!this.HoldReason?.trim() || !this.HeldAt || !this.HeldByUserID)) {
+      fail(`An On Hold batch must carry a non-blank HoldReason plus HeldAt and HeldByUserID.`);
+    }
+
     // Cancel audit triple, once the batch had been approved: cancelling then discards a summary
     // the approver signed, so it says why. Enforced at the DB too (CK_JournalEntryBatch_CancelAudit).
     if (this.Status === 'Cancelled' && this.ApprovedAt && (!this.CancelReason?.trim() || !this.CancelledAt || !this.CancelledByUserID)) {
@@ -427,6 +448,18 @@ export class JournalEntryBatchEntityServer extends mjBizAppsAccountingJournalEnt
       return `A ${oldStatus} batch is archived only through Archive (the Archive action), which checks who may archive it and records ` +
         `the archive on its approval Task — setting Status directly would skip both.`;
     }
+    if (this.Status === 'On Hold' && !this._holding) {
+      return `A ${oldStatus} batch is placed On Hold only through Hold (the Put On Hold action), which checks who may hold it and records ` +
+        `the hold on its approval Task — setting Status directly would skip both.`;
+    }
+    if (this.Status === 'Pending' && oldStatus === 'On Hold' && !this._holding) {
+      return `An On Hold batch is released back to Pending only through ReleaseHold (the Release action), which checks who may release it — ` +
+        `setting Status directly would skip that check.`;
+    }
+    if (this.Status === 'Pending' && oldStatus === 'Archived' && !this._unarchiving) {
+      return `An Archived batch is returned to Pending only through Unarchive (the Unarchive action), which requires a reason, checks who may ` +
+        `unarchive it, and reopens its approval Task — setting Status directly would skip all of that.`;
+    }
     if (this.Status === 'Cancelled' && !this._cancelling) {
       return `A ${oldStatus} batch is cancelled only through Cancel (the Cancel action), which deletes its summary and releases its ` +
         `journal entries, and past approval also records who may cancel and why — setting Status directly would skip all of that.`;
@@ -436,7 +469,7 @@ export class JournalEntryBatchEntityServer extends mjBizAppsAccountingJournalEnt
 
   /** Whether one of this class's verbs is saving, so the audit fields it writes may change. */
   private get verbSaving(): boolean {
-    return this._approving || this._archiving || this._cancelling || this._dispatching;
+    return this._approving || this._archiving || this._cancelling || this._dispatching || this._holding || this._unarchiving;
   }
 
   /**
@@ -562,7 +595,7 @@ export class JournalEntryBatchEntityServer extends mjBizAppsAccountingJournalEnt
    * which has none to compare against — the other checks still run for it.
    */
   private sealProblems(content: ApprovedContent): string[] {
-    if (this.isApproving || this.Status === 'Pending') return [];
+    if (this.isApproving || this.Status === 'Pending' || this.Status === 'On Hold') return [];
     if (!this.ApprovedContentHash) {
       LogStatus(`JournalEntryBatchEntityServer: batch ${this.JournalEntryBatchNumber} was approved before the approved-content seal existed; checking control totals, member count and summary header only.`);
       return [];
@@ -806,8 +839,8 @@ export class JournalEntryBatchEntityServer extends mjBizAppsAccountingJournalEnt
     const gate = services.CreateCancelGate(provider);
     // Captured now: the record runs after the batch was saved Cancelled.
     const fromStatus = this.Status;
-    if (fromStatus === 'Pending') {
-      if (await gate.isRejected(this.ID, user)) return {};
+    if (fromStatus === 'Pending' || fromStatus === 'On Hold') {
+      if (fromStatus === 'Pending' && await gate.isRejected(this.ID, user)) return {};
       await gate.assertMayCancelPending(this.ID, user);
       this.assertReason(options);
       const cancellation = { reason: options.reason ?? '', fromStatus };
@@ -846,7 +879,7 @@ export class JournalEntryBatchEntityServer extends mjBizAppsAccountingJournalEnt
           'Cancelling would release its entries to post again. Retry it from Dispatch status instead: the retry records it Posted without sending it again.',
       );
     }
-    if (this.Status !== 'Pending' && !options.reason?.trim()) {
+    if (this.Status !== 'Pending' && this.Status !== 'On Hold' && !options.reason?.trim()) {
       throw new Error(`The batch was not cancelled: batch ${label} is ${this.Status}, and cancelling it discards an approved summary, so a reason is required.`);
     }
   }
@@ -884,23 +917,35 @@ export class JournalEntryBatchEntityServer extends mjBizAppsAccountingJournalEnt
   }
 
   /**
-   * Approve a Pending batch as `contextUser` (#447): the one way to the Approved status. Status,
-   * ApprovedAt and ApprovedByUserID are set here, from the user this runs as, so the record names
-   * who approved and nobody can name someone else. {@link Save} writes the approved-content seal and
-   * {@link ValidateAsync} checks the control totals in the same save.
-   *
-   * It does not check who may approve: that is the approval decision's job
-   * (TasksAppApprovalGate.recordDecision, run first by Accounting.RecordJournalEntryBatchDecision) or,
-   * for the scheduled-posting waiver, autoPostJournalEntryBatch's system-user check. A plain save
-   * that sets Status = Approved is refused by {@link Validate}, so neither can be skipped from the
-   * generic form or the GraphQL update.
+   * Approve a Pending or On Hold batch as `contextUser` (#447, golive #567): the one way to the
+   * Approved status. Status, ApprovedAt and ApprovedByUserID are set here, from the user this runs
+   * as, so the record names who approved and nobody can name someone else. When approving from
+   * On Hold, `options.postingDate` may change the batch's PostingDate (and its summary JE's
+   * EffectiveDate) before the approved-content seal is computed and saved.
    */
-  public async Approve(contextUser?: UserInfo): Promise<boolean> {
+  public async Approve(contextUser?: UserInfo, options?: { postingDate?: string | null }): Promise<boolean> {
     const label = this.JournalEntryBatchNumber ?? this.ID;
     if (!this.IsSaved) throw new Error('JournalEntryBatchEntityServer.Approve: the batch must be saved.');
-    if (this.Status !== 'Pending') throw new Error(`JournalEntryBatchEntityServer.Approve: batch ${label} is ${this.Status}; only a Pending batch can be approved.`);
+    const fromOnHold = this.Status === 'On Hold';
+    if (this.Status !== 'Pending' && !fromOnHold) {
+      throw new Error(`JournalEntryBatchEntityServer.Approve: batch ${label} is ${this.Status}; only a Pending or On Hold batch can be approved.`);
+    }
     const user = contextUser ?? this.ContextCurrentUser;
     if (!user) throw new Error('JournalEntryBatchEntityServer.Approve: a context user is required; the approval is recorded as that user.');
+
+    const requestedPostingDay = options?.postingDate?.trim() || null;
+    if (requestedPostingDay && !fromOnHold) {
+      throw new Error(`JournalEntryBatchEntityServer.Approve: posting date can only be changed when approving a batch from On Hold.`);
+    }
+    if (requestedPostingDay && fromOnHold) {
+      await this.applyOnHoldPostingDateChange(requestedPostingDay, user);
+    }
+
+    if (fromOnHold) {
+      this.HoldReason = null;
+      this.HeldAt = null;
+      this.HeldByUserID = null;
+    }
     this.Status = 'Approved';
     this.ApprovedAt = new Date();
     this.ApprovedByUserID = user.ID;
@@ -909,6 +954,226 @@ export class JournalEntryBatchEntityServer extends mjBizAppsAccountingJournalEnt
       return await this.Save();
     } finally {
       this._approving = false;
+    }
+  }
+
+  /**
+   * Validate and apply a posting date change when approving a batch from On Hold (golive #567).
+   * Validates YYYY-MM-DD shape, BooksClosedThroughDate, and member entry EffectiveDates, then
+   * updates the summary JE's EffectiveDate so the approved-content seal and summary header agree.
+   */
+  private async applyOnHoldPostingDateChange(postingDay: string, user: UserInfo): Promise<void> {
+    if (!IsCalendarDay(postingDay)) {
+      throw new Error(`The batch was not approved: posting date '${postingDay}' is not a valid YYYY-MM-DD date.`);
+    }
+    if (postingDay === ToCalendarDay(this.PostingDate)) return;
+
+    await this.assertPostingDateNotClosed(postingDay, user);
+    await this.assertPostingDateNotBeforeMembers(postingDay, user);
+
+    const summary = await this.LoadSummaryJournalEntry(true, user);
+    if (!summary) {
+      throw new Error(`The batch was not approved: batch ${this.JournalEntryBatchNumber ?? this.ID} has no summary journal entry.`);
+    }
+    const summaryServer = summary as JournalEntryEntityServer;
+    if (typeof summaryServer.SaveSummaryPostingDate === 'function') {
+      if (!(await summaryServer.SaveSummaryPostingDate(postingDay))) {
+        throw new Error(`The batch was not approved: updating the summary entry's date failed: ${summary.LatestResult?.CompleteMessage ?? 'unknown error'}`);
+      }
+    } else {
+      summary.EffectiveDate = FromCalendarDay(postingDay);
+      if (!(await summary.Save())) {
+        throw new Error(`The batch was not approved: updating the summary entry's date failed: ${summary.LatestResult?.CompleteMessage ?? 'unknown error'}`);
+      }
+    }
+    this.PostingDate = FromCalendarDay(postingDay);
+  }
+
+  private async assertPostingDateNotClosed(postingDay: string, user: UserInfo): Promise<void> {
+    const md = this.ProviderToUse as unknown as IMetadataProvider;
+    const profile = await md.GetEntityObject<mjBizAppsAccountingAccountingCompanyProfileEntity>(
+      'MJ_BizApps_Accounting: Accounting Company Profiles',
+      user,
+    );
+    if (!(await profile.Load(this.CompanyID))) return;
+    const closedThrough = profile.BooksClosedThroughDate ? ToCalendarDay(profile.BooksClosedThroughDate) : null;
+    if (closedThrough && postingDay <= closedThrough) {
+      throw new Error(
+        `The batch was not approved: posting date ${postingDay} is on or before this company's Books Closed Through Date (${closedThrough}). Choose a later posting date.`,
+      );
+    }
+  }
+
+  private async assertPostingDateNotBeforeMembers(postingDay: string, user: UserInfo): Promise<void> {
+    const members = await this.LoadMembers(true, user);
+    const summaryId = lowerId(this.SummaryJournalEntryID);
+    const latestMemberDay = members
+      .filter(m => lowerId(m.ID) !== summaryId)
+      .map(m => ToCalendarDay(m.EffectiveDate))
+      .filter((d): d is string => !!d)
+      .sort()
+      .at(-1);
+    if (latestMemberDay && postingDay < latestMemberDay) {
+      throw new Error(
+        `The batch was not approved: posting date ${postingDay} is earlier than the newest entry in the batch (${latestMemberDay}). Choose ${latestMemberDay} or later.`,
+      );
+    }
+  }
+
+  /**
+   * Place a Pending or Approved batch On Hold with a required reason (golive #567).
+   * Entries remain locked in the batch so nightly/monthly builds skip them, and dispatch skips
+   * On Hold batches. An Approved batch placed On Hold clears its approval stamp and reopens its
+   * approval Task so it must be approved again before dispatch.
+   */
+  public async Hold(reason: string, contextUser?: UserInfo): Promise<boolean> {
+    if (!this.IsSaved) throw new Error('The batch must be saved before it can be placed on hold.');
+    const user = contextUser ?? this.ContextCurrentUser;
+    if (!user) throw new Error('The batch was not placed on hold: a signed-in user is required.');
+    const provider = this.ProviderToUse as unknown as IMetadataProvider;
+    const gate = JournalEntryBatchDispatchServices.Resolve().CreateCancelGate(provider);
+    if (gate.assertMayHold) {
+      await gate.assertMayHold(this.ID, user);
+    } else {
+      await gate.assertMayCancelPending(this.ID, user);
+    }
+    const label = this.JournalEntryBatchNumber ?? this.ID;
+    if (this.Status !== 'Pending' && this.Status !== 'Approved') {
+      throw new Error(`The batch was not placed on hold: batch ${label} is ${this.Status}, and only a Pending or Approved batch can be placed On Hold.`);
+    }
+    if (!reason?.trim()) {
+      throw new Error(`The batch was not placed on hold: a reason is required.`);
+    }
+    const fromStatus = this.Status;
+    const trimmed = reason.trim();
+    const dbProvider = this.ProviderToUse as unknown as DatabaseProviderBase;
+    await dbProvider.BeginTransaction();
+    try {
+      if (fromStatus === 'Approved') {
+        this.ApprovedAt = null;
+        this.ApprovedByUserID = null;
+        this.ApprovedContentHash = null;
+      }
+      this.HoldReason = trimmed;
+      this.HeldAt = new Date();
+      this.HeldByUserID = user.ID;
+      this.Status = 'On Hold';
+      this._holding = true;
+      try {
+        if (!(await this.Save())) {
+          throw new Error(`The batch was not placed on hold: saving it failed: ${this.LatestResult?.CompleteMessage ?? 'unknown error'}`);
+        }
+      } finally {
+        this._holding = false;
+      }
+      if (gate.recordHold) {
+        await gate.recordHold(this.ID, { reason: trimmed, fromStatus }, user);
+      }
+      await dbProvider.CommitTransaction();
+      return true;
+    } catch (e) {
+      try { await dbProvider.RollbackTransaction(); } catch { /* rollback best-effort */ }
+      await this.reloadAfterRollback();
+      throw e;
+    }
+  }
+
+  /**
+   * Release an On Hold batch back to Pending (golive #567). Allowed for the company's approver
+   * or the batch's builder.
+   */
+  public async ReleaseHold(reason?: string | null, contextUser?: UserInfo): Promise<boolean> {
+    if (!this.IsSaved) throw new Error('The batch must be saved before its hold can be released.');
+    const user = contextUser ?? this.ContextCurrentUser;
+    if (!user) throw new Error('The batch hold was not released: a signed-in user is required.');
+    const provider = this.ProviderToUse as unknown as IMetadataProvider;
+    const gate = JournalEntryBatchDispatchServices.Resolve().CreateCancelGate(provider);
+    if (gate.assertMayHold) {
+      await gate.assertMayHold(this.ID, user);
+    } else {
+      await gate.assertMayCancelPending(this.ID, user);
+    }
+    const label = this.JournalEntryBatchNumber ?? this.ID;
+    if (this.Status !== 'On Hold') {
+      throw new Error(`The batch hold was not released: batch ${label} is ${this.Status}, and only an On Hold batch can be released to Pending.`);
+    }
+    const dbProvider = this.ProviderToUse as unknown as DatabaseProviderBase;
+    await dbProvider.BeginTransaction();
+    try {
+      this.HoldReason = null;
+      this.HeldAt = null;
+      this.HeldByUserID = null;
+      this.Status = 'Pending';
+      this._holding = true;
+      try {
+        if (!(await this.Save())) {
+          throw new Error(`The batch hold was not released: saving it failed: ${this.LatestResult?.CompleteMessage ?? 'unknown error'}`);
+        }
+      } finally {
+        this._holding = false;
+      }
+      if (gate.recordReleaseHold) {
+        await gate.recordReleaseHold(this.ID, { reason: reason?.trim() || null }, user);
+      }
+      await dbProvider.CommitTransaction();
+      return true;
+    } catch (e) {
+      try { await dbProvider.RollbackTransaction(); } catch { /* rollback best-effort */ }
+      await this.reloadAfterRollback();
+      throw e;
+    }
+  }
+
+  /**
+   * Return an Archived batch back to Pending with a required reason (golive #567 decision #5).
+   * Clears the archive audit (and any prior approval stamp) and reopens its approval Task.
+   */
+  public async Unarchive(reason: string, contextUser?: UserInfo): Promise<boolean> {
+    if (!this.IsSaved) throw new Error('The batch must be saved before it can be unarchived.');
+    const user = contextUser ?? this.ContextCurrentUser;
+    if (!user) throw new Error('The batch was not unarchived: a signed-in user is required.');
+    const provider = this.ProviderToUse as unknown as IMetadataProvider;
+    const gate = JournalEntryBatchDispatchServices.Resolve().CreateCancelGate(provider);
+    if (gate.assertMayUnarchive) {
+      await gate.assertMayUnarchive(this.ID, user);
+    } else {
+      await gate.assertMayArchive(this.ID, user);
+    }
+    const label = this.JournalEntryBatchNumber ?? this.ID;
+    if (this.Status !== 'Archived') {
+      throw new Error(`The batch was not unarchived: batch ${label} is ${this.Status}, and only an Archived batch can be unarchived.`);
+    }
+    if (!reason?.trim()) {
+      throw new Error(`The batch was not unarchived: a reason is required.`);
+    }
+    const trimmed = reason.trim();
+    const dbProvider = this.ProviderToUse as unknown as DatabaseProviderBase;
+    await dbProvider.BeginTransaction();
+    try {
+      this.ArchiveReason = null;
+      this.ArchivedAt = null;
+      this.ArchivedByUserID = null;
+      this.ApprovedAt = null;
+      this.ApprovedByUserID = null;
+      this.ApprovedContentHash = null;
+      this.Status = 'Pending';
+      this._unarchiving = true;
+      try {
+        if (!(await this.Save())) {
+          throw new Error(`The batch was not unarchived: saving it failed: ${this.LatestResult?.CompleteMessage ?? 'unknown error'}`);
+        }
+      } finally {
+        this._unarchiving = false;
+      }
+      if (gate.recordUnarchive) {
+        await gate.recordUnarchive(this.ID, { reason: trimmed }, user);
+      }
+      await dbProvider.CommitTransaction();
+      return true;
+    } catch (e) {
+      try { await dbProvider.RollbackTransaction(); } catch { /* rollback best-effort */ }
+      await this.reloadAfterRollback();
+      throw e;
     }
   }
 

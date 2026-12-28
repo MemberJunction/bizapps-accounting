@@ -615,6 +615,27 @@ export class JournalEntryEntityServer extends JournalEntryEntity {
     }
   }
 
+  /**
+   * Update the EffectiveDate of an On Hold batch's summary journal entry when the approver changes
+   * the batch's posting date upon approval (golive #567). Enforced at the DB by
+   * trg_JournalEntry_Immutability, which permits EffectiveDate changes on a Batched row only when
+   * it is the SummaryJournalEntryID of an On Hold batch.
+   */
+  public async SaveSummaryPostingDate(day: CalendarDay): Promise<boolean> {
+    if (!this.IsSaved) throw new Error('Summary journal entry must be saved before its posting date can change.');
+    if (this.Status !== 'Batched' || !this.JournalEntryBatchID) {
+      throw new Error(`Summary journal entry ${this.EntryNumber} is not locked to a batch.`);
+    }
+    this.EffectiveDate = FromCalendarDay(day);
+    const previous = this.effectiveDateRedateInProgress;
+    this.effectiveDateRedateInProgress = true;
+    try {
+      return await this.Save();
+    } finally {
+      this.effectiveDateRedateInProgress = previous;
+    }
+  }
+
   /** The lines are deleted with the entry, so the standalone-line approval guard lets them go. */
   public override async Delete(options?: EntityDeleteOptions): Promise<boolean> {
     return this.withLinesSavedThroughEntry(() => super.Delete(options));

@@ -79,5 +79,28 @@
       "lastModified": "2026-10-20T13:23:59.252Z",
       "checksum": "f10b5a1cd76b7cbed1365af61ca19109f323ca81f4dc8240a58b8e9eaa9fac3a"
     }
+  },
+  {
+    "fields": {
+      "Name": "Resolve Finance Exceptions",
+      "OperationKey": "Accounting.ResolveFinanceExceptions",
+      "Description": "Auto-close Open finance exceptions when their owning detector observes that the underlying cause has been fixed (golive #356). Idempotent on (TypeCode, DedupeKey): absent rows return NotFound and already-cleared (Reviewed or Corrected) rows are never touched. Closed rows are saved as Corrected with the system user as reviewer and the required Note naming the condition, so automatic closes stay distinguishable from human decisions on the monthly cleared list. Joins the caller's transaction when there is one. Requires the system user when called through the API so only server detectors may auto-close.",
+      "InputTypeName": "AccountingResolveFinanceExceptionsInput",
+      "InputTypeDefinition": "@file:types/accounting-resolve-finance-exceptions.input.ts",
+      "OutputTypeName": "AccountingResolveFinanceExceptionsOutput",
+      "OutputTypeDefinition": "@file:types/accounting-resolve-finance-exceptions.output.ts",
+      "RequiredScope": "accounting:write",
+      "CategoryID": "@lookup:MJ: Remote Operation Categories.Name=Finance Exceptions",
+      "InputTypeIsArray": false,
+      "OutputTypeIsArray": false,
+      "ExecutionMode": "Sync",
+      "RequiresSystemUser": true,
+      "GenerationType": "Manual",
+      "CodeApprovalStatus": "Approved",
+      "Status": "Active"
+    },
+    "primaryKey": {
+      "ID": "E5B4C21D-9A73-4F8B-B102-6C4E8D9A3F17"
+    }
   }
 ]

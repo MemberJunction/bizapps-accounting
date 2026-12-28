@@ -12,6 +12,8 @@ import {
     MayCancelApprovedBatch,
     MayCancelPendingBatch,
     MayDecideBatch,
+    MayHoldBatch,
+    MayUnarchiveBatch,
     type CompanyApprovers,
 } from '../JournalEntryBatchDispatch/batch-action-permission';
 import { JournalEntryBatchDispatchClient } from '../JournalEntryBatchDispatch/journal-entry-batch-dispatch.client';
@@ -19,8 +21,8 @@ import { RetryConfirmDialogComponent } from '../JournalEntryBatchDispatch/retry-
 import { RetryConfirmState } from '../JournalEntryBatchDispatch/retry-confirm-dialog/retry-confirm-dialog.state';
 import { TargetSystemLabel } from './journal-entry-batch-form.model';
 
-/** The actions a batch record can offer. The Batches screen offers the same six on its rows. */
-export type BatchFormAction = 'Dispatch' | 'Retry' | 'Approve' | 'Reject' | 'Archive' | 'Cancel';
+/** The actions a batch record can offer (golive #567: Reject unified into Cancel; Hold/Release/Unarchive added). */
+export type BatchFormAction = 'Dispatch' | 'Retry' | 'Approve' | 'Hold' | 'Release' | 'Archive' | 'Unarchive' | 'Cancel';
 
 /** What an action answered, for the form to show once it has read the batch again. */
 export interface BatchFormActionOutcome {
@@ -40,21 +42,34 @@ type Batch = mjBizAppsAccountingJournalEntryBatchEntity;
 /** The batch fields the rules read. */
 export type BatchFormActionBatch = Pick<Batch, 'Status' | 'CompanyID' | 'BatchedByUserID' | 'ApprovedByUserID' | 'ExternalJournalEntryBatchRef'>;
 
-const STOPPABLE: ReadonlyArray<string> = ['Pending', 'Approved', 'Failed'];
+const STOPPABLE: ReadonlyArray<string> = ['Pending', 'On Hold', 'Approved', 'Failed'];
 
 /**
  * The actions to offer on `batch` to `viewer`, in button order. These are the Batches screen's rules
- * (`CanDispatch`, `CanRetry`, `CanDecide`, `CanArchive`, `CanCancel`), read from the same permission
- * functions, so a button shows here exactly when it shows on the batch's row. The server decides.
+ * (`CanDispatch`, `CanRetry`, `CanDecide`, `CanHold`, `CanRelease`, `CanArchive`, `CanUnarchive`,
+ * `CanCancel`), read from the same permission functions, so a button shows here exactly when it
+ * shows on the batch's row. The server decides.
  */
 export function BatchFormActionsFor(batch: BatchFormActionBatch, viewer: BatchFormViewer): BatchFormAction[] {
     const actions: BatchFormAction[] = [];
     if (batch.Status === 'Approved' && viewer.MayOperateBatches) actions.push('Dispatch');
     if (batch.Status === 'Failed' && viewer.MayOperateBatches) actions.push('Retry');
-    if (batch.Status === 'Pending' && MayDecideBatch(batch, viewer.UserID, viewer.Approvers)) actions.push('Approve', 'Reject');
+    if ((batch.Status === 'Pending' || batch.Status === 'On Hold') && MayDecideBatch(batch, viewer.UserID, viewer.Approvers)) {
+        actions.push('Approve');
+    }
+    if ((batch.Status === 'Pending' || batch.Status === 'Approved') && MayHoldBatch(batch, viewer.UserID, viewer.Approvers)) {
+        actions.push('Hold');
+    }
+    if (batch.Status === 'On Hold' && MayHoldBatch(batch, viewer.UserID, viewer.Approvers)) {
+        actions.push('Release');
+    }
+    if (batch.Status === 'Archived' && MayUnarchiveBatch(batch, viewer.UserID, viewer.Approvers, viewer.MayOperateBatches)) {
+        actions.push('Unarchive');
+        return actions;
+    }
     if (!STOPPABLE.includes(batch.Status) || IsErpAcceptedFailedBatch(batch)) return actions;
     if (MayArchiveBatch(batch, viewer.UserID, viewer.Approvers, viewer.MayOperateBatches)) actions.push('Archive');
-    const mayCancel = batch.Status === 'Pending'
+    const mayCancel = batch.Status === 'Pending' || batch.Status === 'On Hold'
         ? MayCancelPendingBatch(batch, viewer.UserID, viewer.Approvers)
         : MayCancelApprovedBatch(batch, viewer.UserID, viewer.Approvers);
     if (mayCancel) actions.push('Cancel');
@@ -81,12 +96,19 @@ function buttonFor(action: BatchFormAction, target: string): ActionButton {
             };
         case 'Approve':
             return { Action: action, Label: 'Approve', Icon: 'fa-solid fa-thumbs-up', Primary: true, Hint: 'Approve this batch so it can be dispatched to the ERP.' };
-        case 'Reject':
-            return { Action: action, Label: 'Reject', Icon: 'fa-solid fa-thumbs-down', Primary: false, Hint: 'Reject and cancel this batch. Its entries become available for a new batch.' };
+        case 'Hold':
+            return { Action: action, Label: 'Put on hold', Icon: 'fa-solid fa-pause', Primary: false, Hint: 'Hold this batch so it stays out of the ERP and future builds until released or approved.' };
+        case 'Release':
+            return { Action: action, Label: 'Release', Icon: 'fa-solid fa-play', Primary: false, Hint: 'Release this batch from On Hold back to Pending.' };
         case 'Archive':
             return {
                 Action: action, Label: 'Archive', Icon: 'fa-solid fa-box-archive', Primary: false,
-                Hint: 'Close this batch permanently without sending it. Its entries stay locked to it.',
+                Hint: 'Close this batch without sending it. Its entries stay locked to it (can be unarchived later).',
+            };
+        case 'Unarchive':
+            return {
+                Action: action, Label: 'Unarchive', Icon: 'fa-solid fa-box-open', Primary: false,
+                Hint: 'Return this archived batch back to Pending.',
             };
         default:
             return { Action: action, Label: 'Cancel', Icon: 'fa-solid fa-ban', Primary: false, Hint: 'Cancel this batch. Its entries become available for a new batch.' };
@@ -158,12 +180,21 @@ export class JournalEntryBatchActionsComponent implements OnInit {
         return this.Batch.JournalEntryBatchNumber;
     }
 
-    /** A button was pressed. The three actions that need a reason open the dialog; the rest run. */
+    /** A button was pressed. Actions that need a reason or posting-date confirmation open the dialog; the rest run. */
     public async Run(action: BatchFormAction): Promise<void> {
         if (this.Busy || !BatchFormActionsFor(this.Batch, this.viewer).includes(action)) return;
-        if (action === 'Reject' || action === 'Archive' || action === 'Cancel') {
+        if (action === 'Approve' && this.Batch.Status === 'On Hold') {
+            this.ActionDialog.Open(this.Batch, 'ApproveOnHold', Metadata.Provider);
+            this.cdr.markForCheck();
+            return;
+        }
+        if (action === 'Hold' || action === 'Archive' || action === 'Unarchive' || action === 'Cancel') {
             this.ActionDialog.Open(this.Batch, action, Metadata.Provider);
             this.cdr.markForCheck();
+            return;
+        }
+        if (action === 'Release') {
+            await this.runBusy('Release', () => this.releaseHold());
             return;
         }
         await this.runBusy(action, () => (action === 'Approve' ? this.approve() : this.dispatch(false)));
@@ -198,8 +229,9 @@ export class JournalEntryBatchActionsComponent implements OnInit {
         const action = dialog.Action;
         if (!dialog.Batch || !action || !dialog.CanConfirm) return;
         dialog.Busy = true;
+        const formAction: BatchFormAction = action === 'ApproveOnHold' ? 'Approve' : action;
         try {
-            await this.runBusy(action, async () => {
+            await this.runBusy(formAction, async () => {
                 const outcome = await this.runDialogAction(action);
                 dialog.Busy = false;
                 if (outcome) dialog.Close();
@@ -225,15 +257,45 @@ export class JournalEntryBatchActionsComponent implements OnInit {
 
     private runDialogAction(action: BatchAction): Promise<BatchFormActionOutcome | null> {
         const reason = this.ActionDialog.TrimmedReason;
-        if (action === 'Archive') return this.archive(reason);
-        return action === 'Reject' ? this.reject(reason) : this.cancel(reason);
+        switch (action) {
+            case 'ApproveOnHold': return this.approve(this.ActionDialog.PostingDate.trim());
+            case 'Hold': return this.hold(reason);
+            case 'Unarchive': return this.unarchive(reason);
+            case 'Archive': return this.archive(reason);
+            default: return this.cancel(reason);
+        }
     }
 
-    private async approve(): Promise<BatchFormActionOutcome> {
-        const res = await this.client.RecordDecision(this.Batch.ID, 'Approved');
+    private async approve(postingDate?: string): Promise<BatchFormActionOutcome> {
+        const res = postingDate
+            ? await this.client.RecordDecision(this.Batch.ID, 'Approved', undefined, postingDate)
+            : await this.client.RecordDecision(this.Batch.ID, 'Approved');
         return res.Success
             ? { IsError: false, Message: `Approved batch ${this.number}. It can now be dispatched to ${TargetSystemLabel(this.Batch.TargetSystem)}.` }
             : { IsError: true, Message: res.ErrorMessage ?? `Your approval of batch ${this.number} was not recorded. Try again.` };
+    }
+
+    private async hold(reason: string): Promise<BatchFormActionOutcome> {
+        const res = await this.client.HoldBatch(this.Batch.ID, reason);
+        if (!res.Success) {
+            return { IsError: true, Message: res.ErrorMessage ?? `Batch ${this.number} was not placed on hold. Try again.` };
+        }
+        const warning = res.PendingRecognitionWarning ? ` ${res.PendingRecognitionWarning}` : '';
+        return { IsError: false, Message: `Placed batch ${this.number} on hold.${warning}` };
+    }
+
+    private async releaseHold(): Promise<BatchFormActionOutcome> {
+        const res = await this.client.ReleaseBatchHold(this.Batch.ID);
+        return res.Success
+            ? { IsError: false, Message: `Released batch ${this.number} from hold back to Pending.` }
+            : { IsError: true, Message: res.ErrorMessage ?? `Batch ${this.number} hold was not released. Try again.` };
+    }
+
+    private async unarchive(reason: string): Promise<BatchFormActionOutcome> {
+        const res = await this.client.UnarchiveBatch(this.Batch.ID, reason);
+        return res.Success
+            ? { IsError: false, Message: `Unarchived batch ${this.number}. It is now Pending.` }
+            : { IsError: true, Message: res.ErrorMessage ?? `Batch ${this.number} was not unarchived. Try again.` };
     }
 
     /**

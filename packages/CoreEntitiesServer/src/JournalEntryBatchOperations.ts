@@ -52,6 +52,7 @@ import {
   ErpPostingUnconfirmedError,
   resumeJournalEntryBatchPosting,
   findStrandedJournalEntries,
+  findPendingRecognitionEntriesForBatch,
   cancelJournalEntryBatch,
   pendingCompanies,
   EmptyJournalEntryBatchError,
@@ -425,15 +426,21 @@ export class GetStrandedJournalEntriesOperation extends BaseRemotableOperation<R
  */
 export type JournalEntryBatchDecisionOutcome = TaskDecisionOutcomeCode;
 
-export interface RecordJournalEntryBatchDecisionInput { JournalEntryBatchID: string; Decision: JournalEntryBatchDecisionOutcome; Notes?: string | null }
+export interface RecordJournalEntryBatchDecisionInput {
+  JournalEntryBatchID: string;
+  Decision: JournalEntryBatchDecisionOutcome;
+  Notes?: string | null;
+  /** Optional YYYY-MM-DD posting date confirmed or updated when approving an On Hold batch (golive #567). */
+  PostingDate?: string | null;
+}
 export interface RecordJournalEntryBatchDecisionOutput { Recorded: true }
 
 /**
  * Record an in-app CFO approve/reject decision against the batch's approval Task. An approval also
- * flips the batch Pending→Approved (content freeze + dispatchable); a rejection cancels the batch
+ * flips the batch Pending|On Hold→Approved (content freeze + dispatchable); a rejection cancels the batch
  * and returns its journal entries to the candidate pool (a reject has a visible financial effect,
  * not a dead no-op). The rejection's notes become the batch's CancelReason. The gate refuses a
- * decision on a batch that is no longer Pending, or rejection notes longer than CancelReason holds,
+ * decision on a batch that is no longer Pending/On Hold, or rejection notes longer than CancelReason holds,
  * before writing it to the Task, so the Task cannot record an outcome the batch then refuses (#306, #307).
  */
 @RegisterClass(BaseRemotableOperation, 'Accounting.RecordJournalEntryBatchDecision')
@@ -451,7 +458,15 @@ export class RecordJournalEntryBatchDecisionOperation extends BaseRemotableOpera
     const personId = await this.resolveCurrentPersonId(user, provider);
     // Records the decision, then approves or cancels the batch, under the batch's decision lock: closing
     // the Task also runs the task type's hook, which finds the batch decided and does nothing (#468).
-    await recordJournalEntryBatchDecision(input.JournalEntryBatchID, input.Decision, personId, input.Notes ?? undefined, user, provider);
+    await recordJournalEntryBatchDecision(
+      input.JournalEntryBatchID,
+      input.Decision,
+      personId,
+      input.Notes ?? undefined,
+      user,
+      provider,
+      input.PostingDate ?? null,
+    );
     return { Recorded: true };
   }
 
@@ -579,6 +594,89 @@ export class CancelJournalEntryBatchOperation extends BaseRemotableOperation<Can
       if (e instanceof ErpPostingUnconfirmedError) return { Status: 'Failed', CancelledAt: null, ConfirmationRequired: e.Reason, ConfirmationKind: e.Kind };
       throw e;
     }
+  }
+}
+
+// ─── Accounting.HoldJournalEntryBatch (golive #567) ─────────────────────────────────────
+
+export interface HoldJournalEntryBatchInput { JournalEntryBatchID: string; Reason: string }
+export interface HoldJournalEntryBatchOutput {
+  Status: string;
+  HeldAt: string | null;
+  PendingRecognitionCount: number;
+  PendingRecognitionWarning: string | null;
+}
+
+/**
+ * Place a Pending or Approved batch On Hold with a required reason (golive #567).
+ * Entries stay locked in the batch; dispatch and automated approval skip it. Also checks for
+ * pending RevenueRecognition entries tied to orders in this batch and returns a warning if any exist.
+ */
+@RegisterClass(BaseRemotableOperation, 'Accounting.HoldJournalEntryBatch')
+export class HoldJournalEntryBatchOperation extends BaseRemotableOperation<HoldJournalEntryBatchInput, HoldJournalEntryBatchOutput> {
+  public readonly OperationKey = 'Accounting.HoldJournalEntryBatch';
+  public readonly RequiredScope = 'accounting:write';
+
+  protected async InternalExecute(input: HoldJournalEntryBatchInput, provider: IMetadataProvider, user: UserInfo): Promise<HoldJournalEntryBatchOutput> {
+    if (!input?.JournalEntryBatchID) throw new Error('The batch was not placed on hold: no batch was given.');
+    requireSqlGuid(input.JournalEntryBatchID, 'HoldJournalEntryBatch');
+    if (!input?.Reason?.trim()) throw new Error('The batch was not placed on hold: a reason is required.');
+
+    const batch = await provider.GetEntityObject<JournalEntryBatchEntityServer>(BATCH_ENTITY, user);
+    if (!(await batch.Load(input.JournalEntryBatchID))) throw new Error(`The batch was not placed on hold: batch ${input.JournalEntryBatchID} was not found.`);
+    await batch.Hold(input.Reason, user);
+    const pendingRec = await findPendingRecognitionEntriesForBatch(batch.ID, user, provider);
+    return {
+      Status: batch.Status,
+      HeldAt: batch.HeldAt?.toISOString() ?? null,
+      PendingRecognitionCount: pendingRec.count,
+      PendingRecognitionWarning: pendingRec.warning,
+    };
+  }
+}
+
+// ─── Accounting.ReleaseJournalEntryBatchHold (golive #567) ───────────────────────────────
+
+export interface ReleaseJournalEntryBatchHoldInput { JournalEntryBatchID: string; Reason?: string | null }
+export interface ReleaseJournalEntryBatchHoldOutput { Status: string }
+
+/** Release an On Hold batch back to Pending (golive #567). Allowed for the company approver or builder. */
+@RegisterClass(BaseRemotableOperation, 'Accounting.ReleaseJournalEntryBatchHold')
+export class ReleaseJournalEntryBatchHoldOperation extends BaseRemotableOperation<ReleaseJournalEntryBatchHoldInput, ReleaseJournalEntryBatchHoldOutput> {
+  public readonly OperationKey = 'Accounting.ReleaseJournalEntryBatchHold';
+  public readonly RequiredScope = 'accounting:write';
+
+  protected async InternalExecute(input: ReleaseJournalEntryBatchHoldInput, provider: IMetadataProvider, user: UserInfo): Promise<ReleaseJournalEntryBatchHoldOutput> {
+    if (!input?.JournalEntryBatchID) throw new Error('The batch hold was not released: no batch was given.');
+    requireSqlGuid(input.JournalEntryBatchID, 'ReleaseJournalEntryBatchHold');
+
+    const batch = await provider.GetEntityObject<JournalEntryBatchEntityServer>(BATCH_ENTITY, user);
+    if (!(await batch.Load(input.JournalEntryBatchID))) throw new Error(`The batch hold was not released: batch ${input.JournalEntryBatchID} was not found.`);
+    await batch.ReleaseHold(input.Reason ?? null, user);
+    return { Status: batch.Status };
+  }
+}
+
+// ─── Accounting.UnarchiveJournalEntryBatch (golive #567) ─────────────────────────────────
+
+export interface UnarchiveJournalEntryBatchInput { JournalEntryBatchID: string; Reason: string }
+export interface UnarchiveJournalEntryBatchOutput { Status: string }
+
+/** Return an Archived batch back to Pending with a required reason (golive #567 decision #5). */
+@RegisterClass(BaseRemotableOperation, 'Accounting.UnarchiveJournalEntryBatch')
+export class UnarchiveJournalEntryBatchOperation extends BaseRemotableOperation<UnarchiveJournalEntryBatchInput, UnarchiveJournalEntryBatchOutput> {
+  public readonly OperationKey = 'Accounting.UnarchiveJournalEntryBatch';
+  public readonly RequiredScope = 'accounting:write';
+
+  protected async InternalExecute(input: UnarchiveJournalEntryBatchInput, provider: IMetadataProvider, user: UserInfo): Promise<UnarchiveJournalEntryBatchOutput> {
+    if (!input?.JournalEntryBatchID) throw new Error('The batch was not unarchived: no batch was given.');
+    requireSqlGuid(input.JournalEntryBatchID, 'UnarchiveJournalEntryBatch');
+    if (!input?.Reason?.trim()) throw new Error('The batch was not unarchived: a reason is required.');
+
+    const batch = await provider.GetEntityObject<JournalEntryBatchEntityServer>(BATCH_ENTITY, user);
+    if (!(await batch.Load(input.JournalEntryBatchID))) throw new Error(`The batch was not unarchived: batch ${input.JournalEntryBatchID} was not found.`);
+    await batch.Unarchive(input.Reason, user);
+    return { Status: batch.Status };
   }
 }
 

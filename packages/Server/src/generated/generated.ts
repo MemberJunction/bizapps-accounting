@@ -3269,6 +3269,20 @@ export class mjBizAppsAccountingJournalEntryBatch_ {
     @MaxLength(100)
     SentByUser?: string;
         
+    @Field({nullable: true, description: "Why this batch was placed On Hold. Required when Status = On Hold (CK_JournalEntryBatch_HoldAudit)."}) 
+    @MaxLength(1000)
+    HoldReason?: string;
+        
+    @Field({nullable: true, description: "UTC timestamp when this batch was placed On Hold. Required when Status = On Hold (CK_JournalEntryBatch_HoldAudit)."}) 
+    HeldAt?: Date;
+        
+    @Field({nullable: true, description: "User who placed this batch On Hold. Required when Status = On Hold (CK_JournalEntryBatch_HoldAudit)."}) 
+    HeldByUserID?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(100)
+    HeldByUser?: string;
+        
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
         
@@ -3378,6 +3392,15 @@ export class CreatemjBizAppsAccountingJournalEntryBatchInput {
     @Field({ nullable: true })
     SealMismatchDetectedAt: Date | null;
 
+    @Field({ nullable: true })
+    HoldReason?: string | null;
+
+    @Field({ nullable: true })
+    HeldAt?: Date | null;
+
+    @Field({ nullable: true })
+    HeldByUserID?: string | null;
+
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
@@ -3486,6 +3509,15 @@ export class UpdatemjBizAppsAccountingJournalEntryBatchInput {
 
     @Field({ nullable: true })
     SealMismatchDetectedAt?: Date | null;
+
+    @Field({ nullable: true })
+    HoldReason?: string | null;
+
+    @Field({ nullable: true })
+    HeldAt?: Date | null;
+
+    @Field({ nullable: true })
+    HeldByUserID?: string | null;
 
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];

@@ -76,7 +76,15 @@ import type {
   mjBizAppsAccountingJournalEntryBatchEntity,
   mjBizAppsAccountingAccountingCompanyProfileEntity,
 } from '@mj-biz-apps/accounting-entities';
-import type { JournalEntryBatchApprovalGate, JournalEntryBatchCancelGate, RecordedArchive, RecordedCancellation } from './JournalEntryBatchEngine.js';
+import type {
+  JournalEntryBatchApprovalGate,
+  JournalEntryBatchCancelGate,
+  RecordedArchive,
+  RecordedCancellation,
+  RecordedHold,
+  RecordedReleaseHold,
+  RecordedUnarchive,
+} from './JournalEntryBatchEngine.js';
 import { ResolveAllPersonIDsForUser, ResolvePersonIDForUser, ResolvePersonIDsForUsers } from './person-user-link.js';
 import { requireSqlGuid } from './SqlGuards.js';
 
@@ -90,8 +98,8 @@ const TASK_COMMENT_ENTITY = 'MJ_BizApps_Tasks: Task Comments';
 const TASK_ACTIVITY_ENTITY = 'MJ_BizApps_Tasks: Task Activities';
 const PERSON_ENTITY = 'MJ_BizApps_Common: People';
 
-/** What closed a batch, for the approval Task's comment and errors. */
-type BatchCloseAction = 'cancel' | 'archive';
+/** What closed or changed a batch, for the approval Task's comment and errors. */
+type BatchCloseAction = 'cancel' | 'archive' | 'hold' | 'release' | 'unarchive';
 
 /**
  * The approval TaskType this app seeds for batch approvals (metadata/task-types, #468). Unlike the
@@ -520,8 +528,11 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
    */
   private assertDecidable(batch: mjBizAppsAccountingJournalEntryBatchEntity, outcome: TaskDecisionOutcomeCode, notes: string | undefined): void {
     const label = batch.JournalEntryBatchNumber ?? batch.ID;
-    if (batch.Status !== 'Pending') {
-      throw new Error(`Batch ${label} is ${batch.Status}; a decision can be recorded only on a Pending batch.`);
+    const allowedStatus = IsApprovalOutcome(outcome)
+      ? batch.Status === 'Pending' || batch.Status === 'On Hold'
+      : batch.Status === 'Pending' || batch.Status === 'On Hold';
+    if (!allowedStatus) {
+      throw new Error(`Batch ${label} is ${batch.Status}; a decision can be recorded only on a Pending or On Hold batch.`);
     }
     if (IsApprovalOutcome(outcome)) return;
     const max = this.cancelReasonMaxLength();
@@ -575,7 +586,7 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
    */
   async assertMayArchive(batchId: string, contextUser: UserInfo): Promise<void> {
     const batch = await this.loadBatch(batchId, contextUser);
-    if (batch.Status !== 'Pending') {
+    if (batch.Status !== 'Pending' && batch.Status !== 'On Hold') {
       await this.assertMayCloseApproved(batch, 'archive', contextUser);
       return;
     }
@@ -586,6 +597,31 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
       throw new Error(
         `You don't have permission to archive batch ${batch.JournalEntryBatchNumber ?? batchId} before it is approved. ` +
         `Only the company's CFO approver or the Finance role can. If you built this batch, you can cancel it instead.`,
+      );
+    }
+  }
+
+  /**
+   * Who may place a batch On Hold or release it from On Hold (golive #567 decision #3):
+   * both the company's configured approver (Approval CFO) and the user who built the batch.
+   */
+  async assertMayHold(batchId: string, contextUser: UserInfo): Promise<void> {
+    await this.assertMayClosePending(await this.loadBatch(batchId, contextUser), 'hold', contextUser);
+  }
+
+  /**
+   * Who may unarchive an Archived batch back to Pending (golive #567 decision #5):
+   * the company's configured approver or a holder of the batch-operator authorization (Finance role).
+   */
+  async assertMayUnarchive(batchId: string, contextUser: UserInfo): Promise<void> {
+    const batch = await this.loadBatch(batchId, contextUser);
+    const cfoUserId = await this.readCFOUserIdForCompany(batch.CompanyID, contextUser);
+    const isCfo = !!cfoUserId && UUIDsEqual(cfoUserId, contextUser.ID);
+    const isBatchOperator = UserCanOperateJournalEntryBatches(contextUser, this.provider.Authorizations);
+    if (!isCfo && !isBatchOperator) {
+      throw new Error(
+        `You don't have permission to unarchive batch ${batch.JournalEntryBatchNumber ?? batchId}. ` +
+        `Only the company's CFO approver or the Finance role can.`,
       );
     }
   }
@@ -634,10 +670,31 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
    * stamped Task does not load.
    */
   async recordCancellation(batchId: string, cancellation: RecordedCancellation, contextUser: UserInfo): Promise<void> {
-    const beforeApproval = cancellation.fromStatus === 'Pending';
+    // Unified Cancel (#567 §2): when the company's configured approver cancels a Pending batch,
+    // record it as a 'Rejected' decision on the approval Task just as Reject used to do, so nothing
+    // is lost from the audit trail.
+    if (cancellation.fromStatus === 'Pending') {
+      const batch = await this.loadBatch(batchId, contextUser);
+      const cfoUserId = await this.readCFOUserIdForCompany(batch.CompanyID, contextUser);
+      if (cfoUserId && UUIDsEqual(cfoUserId, contextUser.ID) && batch.ApprovalTaskID) {
+        const personId = await this.resolvePersonIdForUser(contextUser);
+        await this.orchestration.RecordDecision(
+          {
+            TaskID: batch.ApprovalTaskID,
+            OutcomeCode: 'Rejected',
+            DecidedByPersonID: personId ?? undefined,
+            Notes: cancellation.reason.trim(),
+          },
+          contextUser,
+        );
+        return;
+      }
+    }
+    const beforeApproval = cancellation.fromStatus === 'Pending' || cancellation.fromStatus === 'On Hold';
+    const beforeNote = cancellation.fromStatus === 'On Hold' ? ' (it was On Hold)' : '';
     await this.recordOnApprovalTask(batchId, 'cancel', beforeApproval, (batch) =>
       (beforeApproval
-        ? `Journal entry batch ${batch.JournalEntryBatchNumber} was cancelled before approval, so this approval request is closed. `
+        ? `Journal entry batch ${batch.JournalEntryBatchNumber} was cancelled before approval${beforeNote}, so this approval request is closed. `
         : `Journal entry batch ${batch.JournalEntryBatchNumber} was cancelled after approval (it was ${cancellation.fromStatus}). `) +
       `Its journal entries return to the next build. Reason: ${cancellation.reason.trim()}` +
       (cancellation.erpCheck ? ` ERP check: ${cancellation.erpCheck}` : ''),
@@ -652,13 +709,84 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
    * rolls the archive back.
    */
   async recordArchive(batchId: string, archive: RecordedArchive, contextUser: UserInfo): Promise<void> {
-    const beforeApproval = archive.fromStatus === 'Pending';
+    const beforeApproval = archive.fromStatus === 'Pending' || archive.fromStatus === 'On Hold';
+    const beforeNote = archive.fromStatus === 'On Hold' ? ' (it was On Hold)' : '';
     await this.recordOnApprovalTask(batchId, 'archive', beforeApproval, (batch) =>
       (beforeApproval
-        ? `Journal entry batch ${batch.JournalEntryBatchNumber} was archived before approval, so this approval request is closed. `
+        ? `Journal entry batch ${batch.JournalEntryBatchNumber} was archived before approval${beforeNote}, so this approval request is closed. `
         : `Journal entry batch ${batch.JournalEntryBatchNumber} was archived after approval (it was ${archive.fromStatus}). `) +
       `It will never post to the ERP, and its journal entries stay locked to it. Reason: ${archive.reason.trim()}`,
     contextUser);
+  }
+
+  /** Record placing a batch On Hold on its approval Task; reopens the Task when held from Approved. */
+  async recordHold(batchId: string, hold: RecordedHold, contextUser: UserInfo): Promise<void> {
+    await this.recordTaskCommentAndOptionalReopen(
+      batchId,
+      'hold',
+      hold.fromStatus === 'Approved',
+      (batch) =>
+        `Journal entry batch ${batch.JournalEntryBatchNumber} was placed On Hold (from ${hold.fromStatus}). ` +
+        `Reason: ${hold.reason.trim()}`,
+      contextUser,
+    );
+  }
+
+  /** Record releasing an On Hold batch back to Pending on its approval Task. */
+  async recordReleaseHold(batchId: string, release: RecordedReleaseHold, contextUser: UserInfo): Promise<void> {
+    await this.recordTaskCommentAndOptionalReopen(
+      batchId,
+      'release',
+      true,
+      (batch) =>
+        `Journal entry batch ${batch.JournalEntryBatchNumber} was released from On Hold back to Pending.` +
+        (release.reason ? ` Note: ${release.reason}` : ''),
+      contextUser,
+    );
+  }
+
+  /** Record unarchiving an Archived batch back to Pending and reopen its approval Task. */
+  async recordUnarchive(batchId: string, unarchive: RecordedUnarchive, contextUser: UserInfo): Promise<void> {
+    await this.recordTaskCommentAndOptionalReopen(
+      batchId,
+      'unarchive',
+      true,
+      (batch) =>
+        `Journal entry batch ${batch.JournalEntryBatchNumber} was unarchived and returned to Pending. ` +
+        `Reason: ${unarchive.reason.trim()}`,
+      contextUser,
+    );
+  }
+
+  /** Comment on the batch's stamped approval Task and optionally reopen it to Open. */
+  private async recordTaskCommentAndOptionalReopen(
+    batchId: string,
+    action: BatchCloseAction,
+    reopenIfClosed: boolean,
+    content: (batch: mjBizAppsAccountingJournalEntryBatchEntity) => string,
+    contextUser: UserInfo,
+  ): Promise<void> {
+    const batch = await this.loadBatch(batchId, contextUser);
+    if (!batch.ApprovalTaskID) return;
+    const task = await this.provider.GetEntityObject<mjBizAppsTasksTaskEntity>('MJ_BizApps_Tasks: Tasks', contextUser);
+    if (!(await task.Load(batch.ApprovalTaskID))) return;
+    const personId = await this.resolvePersonIdForUser(contextUser);
+    if (personId) {
+      const comment = await this.provider.GetEntityObject<mjBizAppsTasksTaskCommentEntity>(TASK_COMMENT_ENTITY, contextUser);
+      comment.NewRecord();
+      comment.TaskID = task.ID;
+      comment.PersonID = personId;
+      comment.Content = content(batch);
+      if (!(await comment.Save())) {
+        throw new Error(`Batch ${batch.JournalEntryBatchNumber ?? batchId}: recording the ${action} comment on approval Task ${task.ID} failed: ${comment.LatestResult?.CompleteMessage ?? 'unknown error'}`);
+      }
+    }
+    if (reopenIfClosed && task.Status !== 'Open') {
+      task.Status = 'Open';
+      if (!(await task.Save())) {
+        throw new Error(`Batch ${batch.JournalEntryBatchNumber ?? batchId}: reopening approval Task ${task.ID} failed: ${task.LatestResult?.CompleteMessage ?? 'unknown error'}`);
+      }
+    }
   }
 
   /**
