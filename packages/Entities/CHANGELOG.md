@@ -1,5 +1,17 @@
 # @mj-biz-apps/accounting-entities
 
+## 7.2.0
+
+### Minor Changes
+
+- 2e906eb: Ship five Layer 2 built-in Data Explorer `MJ: User Views` for BizApps Accounting (`GL Accounts — Chart of Accounts Hierarchy`, `Journal Entry Batches — ERP Dispatch Console`, `Journal Entries — Monthly Posting Volume`, `Finance Exceptions — Close Readiness Triage`, and `Tax Jurisdictions — Hierarchy & Nexus Console`) with paired `UI`-role `MJ: Resource Permissions`, updated `metadata/.mj-sync.json` sync ordering, and `docs/BUILT_IN_VIEWS.md`.
+- 47ed3ae: Add PostgreSQL stored query variants, fix pg-migrations.yml dependency bootstrap, and add CI query/filter parity guard.
+- ecfc1f1: Add consolidated v7.2.x Metadata_Sync migration (SQL Server + PostgreSQL) shipping new Accounting compiled widgets and PostgreSQL QuerySQL stored query variants.
+
+### Patch Changes
+
+- 6118a2d: Add exact `Decimal.js` money/rate/calendar primitives, ASC 606 revenue recognition engine, ASC 842 lease PV and amortization engine, and FX revaluation engine. Harden `checkDraftBalance` and `JournalEntryEntity.Validate()` against IEEE-754 floating-point drift while preserving SQL Server `ROUND_HALF_UP` cent rounding. Default ASC 842 and FX draft builders to seeded `JournalEntryType` codes (`Adjustment`, `PeriodEndAccrual`, `FXRevaluation`), with optional overrides for consumer-seeded codes (BA-D29). Emit `DECIMAL(18,2)`-storable FX drafts for 3-decimal functional currencies (e.g., KWD/BHD/OMR) and guard ASC 606/842 draft builders against `scale > 2`.
+
 ## 7.1.0
 
 ### Minor Changes
