@@ -15,6 +15,11 @@ Prerequisites, commands and exit codes are in
 [the tier 2 section of `test-harnesses/README.md`](../README.md#tier-2-server-live-db). Every
 test harness cleans up the rows it creates, so runs are idempotent.
 
+From a plain clone (outside an mjdev instance), `vitest.config.ts` resolves the workspace
+dependencies automatically (`npx vitest run --config test-harnesses/server/vitest.config.ts`),
+and the standalone `tsx` scripts resolve them with
+`npx tsx --import ./test-harnesses/server/plain-clone-loader.mjs test-harnesses/server/<script>.ts` (#512).
+
 ## Scripts
 
 Each harness asserts **real, correct results** (not just "no error") against a live DB, and the
