@@ -178,18 +178,23 @@ jobs:
       # the summary used to print "## Released vX.Y.Z" anyway. The fix would sit on `main`, never
       # reach a consumer, and nothing would be red.
       #
-      # So capture what actually happened. `changeset publish` prints a "New tag:" line per
-      # published package; zero of them means zero packages shipped.
+      # So capture what actually happened. Changesets v3 writes one JSON event per line to
+      # CHANGESETS_OUTPUT (including a `{"type":"git-tag",...}` event for each newly published
+      # package); zero of them means zero packages shipped.
       # `--tag` always, even for `latest`: without it npm moves `latest` to whatever was published
       # last, so an older line's patch would become what every new install gets.
       - name: Publish to npm
         id: publish
         env:
           DIST_TAG: ${{ needs.resolve.outputs.dist_tag }}
+          CHANGESETS_OUTPUT: /tmp/publish.jsonl
         run: |
-          set -o pipefail
-          pnpm exec changeset publish --tag "$DIST_TAG" 2>&1 | tee /tmp/publish.log
-          PUBLISHED=$(grep -c '^ *🦋 *New tag:' /tmp/publish.log || true)
+          rm -f "$CHANGESETS_OUTPUT"
+          pnpm exec changeset publish --tag "$DIST_TAG"
+          PUBLISHED=0
+          if [ -s "$CHANGESETS_OUTPUT" ]; then
+            PUBLISHED=$(jq -s '[.[] | select(.type == "git-tag")] | length' "$CHANGESETS_OUTPUT")
+          fi
           echo "count=$PUBLISHED" >> "$GITHUB_OUTPUT"
           echo "Packages published: $PUBLISHED"
 
