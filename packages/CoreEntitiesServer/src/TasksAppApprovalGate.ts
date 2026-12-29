@@ -63,6 +63,7 @@ import {
   IsTaskDecisionOutcomeCode,
   TaskOrchestrationService,
   type TaskDecisionOutcomeCode,
+  type TaskOrchestrationProvider,
 } from '@mj-biz-apps/tasks-core';
 import type {
   mjBizAppsTasksTaskCommentEntity,
@@ -528,9 +529,7 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
    */
   private assertDecidable(batch: mjBizAppsAccountingJournalEntryBatchEntity, outcome: TaskDecisionOutcomeCode, notes: string | undefined): void {
     const label = batch.JournalEntryBatchNumber ?? batch.ID;
-    const allowedStatus = IsApprovalOutcome(outcome)
-      ? batch.Status === 'Pending' || batch.Status === 'On Hold'
-      : batch.Status === 'Pending' || batch.Status === 'On Hold';
+    const allowedStatus = batch.Status === 'Pending' || batch.Status === 'On Hold';
     if (!allowedStatus) {
       throw new Error(`Batch ${label} is ${batch.Status}; a decision can be recorded only on a Pending or On Hold batch.`);
     }
@@ -686,6 +685,7 @@ export class TasksAppApprovalGate implements JournalEntryBatchApprovalGate, Jour
             Notes: cancellation.reason.trim(),
           },
           contextUser,
+          this.provider as unknown as TaskOrchestrationProvider,
         );
         return;
       }

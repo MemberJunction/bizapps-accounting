@@ -583,8 +583,12 @@ describe('Accounting.ResolveFinanceExceptions (golive #356)', () => {
   const resolve = (
     s: ReturnType<typeof stubProvider>,
     resolutions: Array<{ TypeCode: string; DedupeKey: string; Note: string }>,
-    caller: UserInfo = OUTSIDER,
+    caller: UserInfo = SYSTEM_USER,
   ) => new ResolveFinanceExceptionsOperation().ExecuteServer({ Resolutions: resolutions }, context(s.provider, caller));
+
+  it('declares RequiresSystemUser = true on the registered operation class', () => {
+    expect(new ResolveFinanceExceptionsOperation().RequiresSystemUser).toBe(true);
+  });
 
   it('auto-closes an Open exception as Corrected with the system user as reviewer and the trimmed note', async () => {
     const s = stubProvider({

@@ -321,4 +321,67 @@ describe('JournalEntryBatch On Hold, Unarchive, and PostingDate approval (golive
     await expect(realGate.assertMayHold(BATCH_ID, BUILDER_USER)).resolves.toBeUndefined();
     await expect(realGate.assertMayHold(BATCH_ID, OUTSIDER_USER)).rejects.toThrow(/configured approver/);
   });
+
+  it('refuses Unarchive when the Archived batch was previously sent to the ERP', async () => {
+    const { provider, tx } = makeStubProvider();
+    const batch = makeBatch({
+      Status: 'Archived',
+      ArchiveReason: 'Archived after ERP failure',
+      ArchivedAt: new Date('2026-12-10T10:00:00Z'),
+      ArchivedByUserID: CFO_USER.ID,
+      SentAt: new Date('2026-12-09T10:00:00Z'),
+      SendAttemptCount: 1,
+    }, provider, CFO_USER);
+    const saveSpy = vi.spyOn(batch, 'Save').mockResolvedValue(true);
+
+    await expect(batch.Unarchive('Trying to reopen sent batch', CFO_USER)).rejects.toThrow(/previously sent to the ERP/);
+    expect(saveSpy).not.toHaveBeenCalled();
+    expect(tx.begin).not.toHaveBeenCalled();
+  });
+
+  it('enforces authorization gates on Hold, ReleaseHold, and Unarchive before opening a transaction or saving', async () => {
+    gate.assertMayHold = vi.fn(async () => { throw new Error('Not authorized to hold'); });
+    gate.assertMayUnarchive = vi.fn(async () => { throw new Error('Not authorized to unarchive'); });
+
+    const { provider, tx } = makeStubProvider();
+
+    const pendingBatch = makeBatch({ Status: 'Pending' }, provider, OUTSIDER_USER);
+    const holdSave = vi.spyOn(pendingBatch, 'Save').mockResolvedValue(true);
+    await expect(pendingBatch.Hold('Wait', OUTSIDER_USER)).rejects.toThrow(/Not authorized to hold/);
+    expect(holdSave).not.toHaveBeenCalled();
+    expect(tx.begin).not.toHaveBeenCalled();
+
+    const heldBatch = makeBatch({ Status: 'On Hold', HoldReason: 'Wait', HeldAt: new Date(), HeldByUserID: CFO_USER.ID }, provider, OUTSIDER_USER);
+    const releaseSave = vi.spyOn(heldBatch, 'Save').mockResolvedValue(true);
+    await expect(heldBatch.ReleaseHold('Go', OUTSIDER_USER)).rejects.toThrow(/Not authorized to hold/);
+    expect(releaseSave).not.toHaveBeenCalled();
+    expect(tx.begin).not.toHaveBeenCalled();
+
+    const archivedBatch = makeBatch({ Status: 'Archived', ArchiveReason: 'Oops', ArchivedAt: new Date(), ArchivedByUserID: CFO_USER.ID }, provider, OUTSIDER_USER);
+    const unarchiveSave = vi.spyOn(archivedBatch, 'Save').mockResolvedValue(true);
+    await expect(archivedBatch.Unarchive('Reopen', OUTSIDER_USER)).rejects.toThrow(/Not authorized to unarchive/);
+    expect(unarchiveSave).not.toHaveBeenCalled();
+    expect(tx.begin).not.toHaveBeenCalled();
+  });
+
+  it('rolls back the transaction if approving from On Hold with a new PostingDate fails on batch save', async () => {
+    const { provider, tx, summarySaveDates } = makeStubProvider({ booksClosedThrough: '2026-12-31', memberEffectiveDate: '2026-12-01' });
+    const batch = makeBatch({
+      Status: 'On Hold',
+      PostingDate: FromCalendarDay('2026-12-01'),
+      HoldReason: 'Defer to January',
+      HeldAt: new Date('2026-12-15T10:00:00Z'),
+      HeldByUserID: CFO_USER.ID,
+    }, provider, CFO_USER);
+    vi.spyOn(batch, 'Save').mockResolvedValue(false);
+    vi.spyOn(batch, 'Load').mockResolvedValue(true);
+
+    const saved = await batch.Approve(CFO_USER, { postingDate: '2027-01-05' });
+
+    expect(saved).toBe(false);
+    expect(summarySaveDates).toEqual(['2027-01-05']);
+    expect(tx.begin).toHaveBeenCalledTimes(1);
+    expect(tx.rollback).toHaveBeenCalledTimes(1);
+    expect(tx.commit).not.toHaveBeenCalled();
+  });
 });

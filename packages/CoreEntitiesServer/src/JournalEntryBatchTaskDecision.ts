@@ -91,8 +91,9 @@ export async function recordJournalEntryBatchDecision(
 
 /**
  * A decision recorded on an approval Task, applied to the batch whose stamped ApprovalTaskID names the
- * Task, as `contextUser` (the user who decided). Acts only on a Pending batch with a terminal decision.
- * A decision `contextUser` may not make is refused: the batch is left Pending and the Task reopened.
+ * Task, as `contextUser` (the user who decided). Acts only on a Pending or On Hold batch with a
+ * terminal decision. A decision `contextUser` may not make is refused: the batch is left untouched
+ * and the Task reopened.
  */
 export async function applyApprovalTaskDecision(
   taskId: string, contextUser: UserInfo, provider: IMetadataProvider,
@@ -109,7 +110,7 @@ async function applyTaskDecisionToBatch(
 ): Promise<ApprovalTaskDecisionResult> {
   const gate = new TasksAppApprovalGate(provider);
   const batch = await loadBatch(batchId, contextUser, provider);
-  if (batch.Status !== 'Pending') return { Kind: 'NotPending', JournalEntryBatchID: batchId };
+  if (batch.Status !== 'Pending' && batch.Status !== 'On Hold') return { Kind: 'NotPending', JournalEntryBatchID: batchId };
   // Act only when the Task is closed in a terminal decision state: Completed (approval) or Cancelled
   // (rejection). Blocked fires OnReject in bizapps-tasks, and a second concurrent hook after a refusal
   // sees the Task already back to Open — neither should apply a decision or reopen again.

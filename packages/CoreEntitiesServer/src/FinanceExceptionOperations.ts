@@ -87,6 +87,7 @@ export class ResolveFinanceExceptionsOperation extends BaseRemotableOperation<
 > {
   public readonly OperationKey = 'Accounting.ResolveFinanceExceptions';
   public readonly RequiredScope = 'accounting:write';
+  public readonly RequiresSystemUser = true;
 
   protected async InternalExecute(
     input: AccountingResolveFinanceExceptionsInput,

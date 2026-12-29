@@ -937,40 +937,63 @@ export class JournalEntryBatchEntityServer extends mjBizAppsAccountingJournalEnt
     if (requestedPostingDay && !fromOnHold) {
       throw new Error(`JournalEntryBatchEntityServer.Approve: posting date can only be changed when approving a batch from On Hold.`);
     }
+    const changingPostingDate = Boolean(requestedPostingDay && fromOnHold && requestedPostingDay !== ToCalendarDay(this.PostingDate));
     if (requestedPostingDay && fromOnHold) {
-      await this.applyOnHoldPostingDateChange(requestedPostingDay, user);
+      if (!IsCalendarDay(requestedPostingDay)) {
+        throw new Error(`The batch was not approved: posting date '${requestedPostingDay}' is not a valid YYYY-MM-DD date.`);
+      }
+      if (changingPostingDate) {
+        await this.assertPostingDateNotClosed(requestedPostingDay, user);
+        await this.assertPostingDateNotBeforeMembers(requestedPostingDay, user);
+      }
     }
 
-    if (fromOnHold) {
-      this.HoldReason = null;
-      this.HeldAt = null;
-      this.HeldByUserID = null;
-    }
-    this.Status = 'Approved';
-    this.ApprovedAt = new Date();
-    this.ApprovedByUserID = user.ID;
-    this._approving = true;
+    const dbProvider = this.ProviderToUse as unknown as Partial<DatabaseProviderBase>;
+    const useTx = changingPostingDate && typeof dbProvider?.BeginTransaction === 'function';
+    if (useTx) await dbProvider.BeginTransaction!();
     try {
-      return await this.Save();
-    } finally {
-      this._approving = false;
+      if (changingPostingDate && requestedPostingDay) {
+        await this.applyOnHoldPostingDateChange(requestedPostingDay, user);
+      }
+
+      if (fromOnHold) {
+        this.HoldReason = null;
+        this.HeldAt = null;
+        this.HeldByUserID = null;
+      }
+      this.Status = 'Approved';
+      this.ApprovedAt = new Date();
+      this.ApprovedByUserID = user.ID;
+      this._approving = true;
+      let saved: boolean;
+      try {
+        saved = await this.Save();
+      } finally {
+        this._approving = false;
+      }
+      if (useTx) {
+        if (saved) {
+          await dbProvider.CommitTransaction!();
+        } else {
+          try { await dbProvider.RollbackTransaction!(); } catch { /* rollback best-effort */ }
+          await this.reloadAfterRollback();
+        }
+      }
+      return saved;
+    } catch (e) {
+      if (useTx) {
+        try { await dbProvider.RollbackTransaction!(); } catch { /* rollback best-effort */ }
+        await this.reloadAfterRollback();
+      }
+      throw e;
     }
   }
 
   /**
-   * Validate and apply a posting date change when approving a batch from On Hold (golive #567).
-   * Validates YYYY-MM-DD shape, BooksClosedThroughDate, and member entry EffectiveDates, then
-   * updates the summary JE's EffectiveDate so the approved-content seal and summary header agree.
+   * Apply a validated posting date change when approving a batch from On Hold (golive #567).
+   * Updates the summary JE's EffectiveDate so the approved-content seal and summary header agree.
    */
   private async applyOnHoldPostingDateChange(postingDay: string, user: UserInfo): Promise<void> {
-    if (!IsCalendarDay(postingDay)) {
-      throw new Error(`The batch was not approved: posting date '${postingDay}' is not a valid YYYY-MM-DD date.`);
-    }
-    if (postingDay === ToCalendarDay(this.PostingDate)) return;
-
-    await this.assertPostingDateNotClosed(postingDay, user);
-    await this.assertPostingDateNotBeforeMembers(postingDay, user);
-
     const summary = await this.LoadSummaryJournalEntry(true, user);
     if (!summary) {
       throw new Error(`The batch was not approved: batch ${this.JournalEntryBatchNumber ?? this.ID} has no summary journal entry.`);
@@ -1142,6 +1165,11 @@ export class JournalEntryBatchEntityServer extends mjBizAppsAccountingJournalEnt
     const label = this.JournalEntryBatchNumber ?? this.ID;
     if (this.Status !== 'Archived') {
       throw new Error(`The batch was not unarchived: batch ${label} is ${this.Status}, and only an Archived batch can be unarchived.`);
+    }
+    if (this.SentAt || (this.SendAttemptCount ?? 0) > 0) {
+      throw new Error(
+        `The batch was not unarchived: batch ${label} was previously sent to the ERP and cannot be returned to Pending (re-approving it would bypass Failed-retry duplicate-posting checks).`,
+      );
     }
     if (!reason?.trim()) {
       throw new Error(`The batch was not unarchived: a reason is required.`);

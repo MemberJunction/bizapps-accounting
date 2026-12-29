@@ -85,14 +85,16 @@ original's `ReversedByJournalEntryID` (the one field the immutability trigger le
 The reversal's `EffectiveDate` is the later of today's business day (`BusinessTimeZoneEngine`) and the
 original's `EffectiveDate`, so a reversal never lands in a period before the entry it reverses (#266).
 
-### W10 — Re-dating a Pending entry *(✅ `JournalEntryEntityServer.SaveRedatedEffectiveDate(day)`, golive #448)*
-**Fires:** only from `Accounting.RedatePendingJournalEntries`, after it has checked the caller (the
-batch-operator Authorization), the company's `BooksClosedThroughDate` and `PostingStartDate`, and that
-the move stays in the entry's fiscal year.
-**Does:** moves a saved, Pending, unbatched entry's `EffectiveDate` and saves it. During that save
+### W10 — Re-dating a Pending entry or On-Hold summary *(✅ `JournalEntryEntityServer.SaveRedatedEffectiveDate(day)`, golive #448; `SaveSummaryPostingDate(day)`, golive #567)*
+**Fires:** `SaveRedatedEffectiveDate` fires from `Accounting.RedatePendingJournalEntries` (after checking the caller, `BooksClosedThroughDate`, `PostingStartDate`, and fiscal year); `SaveSummaryPostingDate` fires from `JournalEntryBatchEntityServer.Approve` when approving an `On Hold` batch with a new `PostingDate` (inside the same transaction as the batch approval save).
+**Does:** moves a saved, Pending, unbatched entry's `EffectiveDate` (or the `Batched` summary JE's `EffectiveDate` while its owning batch is `On Hold`) and saves it. During that save
 `EffectiveDateChangeAllowed` is true; it is false on every other save, so a rule that makes `EffectiveDate`
 immutable on saved entries (#391) consults it to let this one change through. A manual entry's approval
 re-routes as for any date change.
+
+### W11 — Batch Hold / ReleaseHold / Unarchive *(✅ `JournalEntryBatchEntityServer.ts`, golive #567)*
+**Fires:** explicitly from `Accounting.HoldJournalEntryBatch`, `Accounting.ReleaseJournalEntryBatchHold`, and `Accounting.UnarchiveJournalEntryBatch`.
+**Does:** enforces caller authorization via `TasksAppApprovalGate` (`assertMayHold` / `assertMayUnarchive`) before opening a transaction; transitions `Pending|Approved → On Hold` (clearing approval stamps when held from `Approved`), `On Hold → Pending`, or `Archived → Pending` (refusing any batch that was previously sent to the ERP); updates the linked approval Task inside the same transaction.
 
 ### W9 — JE attachment validation *(✅ `JournalEntryEntityServer.ts`)*
 **Fires:** whenever a JE is saved with a non-null `FileID`.

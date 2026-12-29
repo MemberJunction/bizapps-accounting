@@ -40,7 +40,7 @@
  *   ENGINE: ./JournalEntryBatchEngine (buildJournalEntryBatch · regenerateJournalEntryBatch · sendJournalEntryBatch · approveJournalEntryBatch · cancelJournalEntryBatch)
  *   GATE:   ./TasksAppApprovalGate (the bizapps-tasks-backed CFO gate; provider-injected)
  */
-import { BaseRemotableOperation, IMetadataProvider, UserInfo } from '@memberjunction/core';
+import { BaseRemotableOperation, IMetadataProvider, LogError, UserInfo } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
 import {
   buildJournalEntryBatch,
@@ -625,7 +625,14 @@ export class HoldJournalEntryBatchOperation extends BaseRemotableOperation<HoldJ
     const batch = await provider.GetEntityObject<JournalEntryBatchEntityServer>(BATCH_ENTITY, user);
     if (!(await batch.Load(input.JournalEntryBatchID))) throw new Error(`The batch was not placed on hold: batch ${input.JournalEntryBatchID} was not found.`);
     await batch.Hold(input.Reason, user);
-    const pendingRec = await findPendingRecognitionEntriesForBatch(batch.ID, user, provider);
+    let pendingRec: { count: number; warning: string | null } = { count: 0, warning: null };
+    try {
+      pendingRec = await findPendingRecognitionEntriesForBatch(batch.ID, user, provider);
+    } catch (e) {
+      LogError(
+        `Accounting.HoldJournalEntryBatch: batch ${batch.ID} is On Hold, but checking pending recognition entries failed: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
     return {
       Status: batch.Status,
       HeldAt: batch.HeldAt?.toISOString() ?? null,

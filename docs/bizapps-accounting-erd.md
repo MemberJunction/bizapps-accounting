@@ -859,7 +859,7 @@ erDiagram
     Company ||--o{ JournalEntryBatch : "CompanyID NOT NULL - single-company (D7)"
     JournalEntryBatch ||--o{ JournalEntry : "JournalEntryBatchID - members AND the summary (discriminated by the type IsJournalEntryBatchSummary flag)"
     JournalEntryBatch |o--o| JournalEntry : "SummaryJournalEntryID - coherence trigger 50023"
-    User ||--o{ JournalEntryBatch : "BatchedBy / ApprovedBy / ArchivedBy / CancelledBy / ERPNotPostedConfirmedBy / SentBy"
+    User ||--o{ JournalEntryBatch : "BatchedBy / ApprovedBy / ArchivedBy / CancelledBy / ERPNotPostedConfirmedBy / SentBy / HeldBy"
 
     JournalEntryBatch {
         uuid ID PK
@@ -868,7 +868,7 @@ erDiagram
         date PostingDate "singular, accountant-set - must match the GL (D8)"
         uuid SummaryJournalEntryID FK "type IsJournalEntryBatchSummary, EffectiveDate=PostingDate, same JournalEntryBatchID"
         string TargetSystem "BusinessCentral | QuickBooks | NetSuite | Sage | Xero | Other"
-        string Status "Pending | Approved | Sent | Posted | Failed | Cancelled | Archived"
+        string Status "Pending | On Hold | Approved | Sent | Posted | Failed | Cancelled | Archived"
         datetimeoffset BatchedAt
         uuid BatchedByUserID FK
         datetimeoffset ApprovedAt "nullable"
@@ -877,6 +877,9 @@ erDiagram
         string ArchiveReason "nullable - required when Archived (CK_JournalEntryBatch_ArchiveAudit)"
         datetimeoffset ArchivedAt "nullable"
         uuid ArchivedByUserID FK "nullable"
+        string HoldReason "nullable - required when On Hold (CK_JournalEntryBatch_HoldAudit, golive #567)"
+        datetimeoffset HeldAt "nullable"
+        uuid HeldByUserID FK "nullable"
         string CancelReason "nullable - required when cancelled after approval (CK_JournalEntryBatch_CancelAudit)"
         datetimeoffset CancelledAt "nullable"
         uuid CancelledByUserID FK "nullable"
@@ -904,8 +907,12 @@ the batch stays approved, `GLPosted` at post. Batch content is frozen (trg_Journ
 from `Approved` on, `Failed` included. `Cancelled` — from `Pending`, `Approved` or `Failed` —
 releases the members: the unlock is sanctioned while the owning batch is `Pending` or `Cancelled`,
 and a batch becomes `Cancelled` only with its summary pointer cleared — in the same update, or by
-regenerate's teardown before it (#183, #213). `Posted`, `Cancelled` and `Archived` are terminal, no batch returns to `Pending`,
-only a `Pending` batch is approved, only a `Sent` batch becomes `Posted` or `Failed` (#221), a `Sent` batch is not archived, and a `Cancelled` batch's content, approval pair and
+regenerate's teardown before it (#183, #213). `Posted` and `Cancelled` are terminal; `Pending` and `Approved`
+batches may be placed `On Hold` (`HoldReason`, `HeldAt`, `HeldByUserID` — clearing any approval stamp on
+`Approved` → `On Hold` and allowing `PostingDate` + summary `EffectiveDate` adjustment on `On Hold` → `Approved`,
+golive #567); `On Hold` transitions to `Pending`, `Approved`, `Archived` or `Cancelled`; an `Archived` batch that
+was never sent (`SentAt IS NULL`) may be unarchived back to `Pending` (`Unarchive`, clearing the archive audit).
+Only a `Pending` or `On Hold` batch is approved, only a `Sent` batch becomes `Posted` or `Failed` (#221), a `Sent` batch is not archived, and a `Cancelled` batch's content, approval pair and
 cancel audit are frozen (50031 / 50009). The cancel audit and the ERP check are written only by the
 update that cancels the batch, the archive audit (`ArchiveReason`, `ArchivedAt`, `ArchivedByUserID`) only by the
 update that archives it, and `SentAt` is never cleared once set (50032; `trg_JournalEntryBatch_SendOnce`
