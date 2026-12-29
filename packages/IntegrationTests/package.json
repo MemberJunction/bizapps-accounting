@@ -14,7 +14,8 @@
     "@memberjunction/core": ">=6.3.0-edge.4 <6.4.0",
     "@memberjunction/global": ">=6.3.0-edge.4 <6.4.0",
     "@memberjunction/testing-integration": ">=6.3.0-edge.4 <6.4.0",
-    "@mj-biz-apps/accounting-entities": "^7.2.0"
+    "@mj-biz-apps/accounting-entities": "^7.2.0",
+    "dotenv": "^16.4.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

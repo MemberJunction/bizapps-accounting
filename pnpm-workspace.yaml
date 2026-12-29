@@ -38,6 +38,7 @@ onlyBuiltDependencies:
 
 packages:
   - 'packages/*'
+  - 'test-harnesses/server'
 
 # Dependency overrides. They live here, not under package.json `pnpm.overrides`: pnpm 10.33
 # warns that it no longer reads the `pnpm` field there (it still applies overrides from it today,

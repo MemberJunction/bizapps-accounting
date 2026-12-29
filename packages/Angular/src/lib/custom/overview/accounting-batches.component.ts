@@ -1,11 +1,12 @@
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { CompositeKey, Metadata, RunView, type IMetadataProvider, type RunViewParams } from '@memberjunction/core';
+import { CompositeKey, LogError, Metadata, RunView, type IMetadataProvider, type RunViewParams } from '@memberjunction/core';
 import { NormalizeUUID } from '@memberjunction/global';
 import { AccountingEngineBase, UserCanOperateJournalEntryBatches } from '@mj-biz-apps/accounting-engine-base';
 import { GraphQLDataProvider } from '@memberjunction/graphql-dataprovider';
 import { NavigationService } from '@memberjunction/ng-shared';
+import { MJFormPresenterService } from '@memberjunction/ng-base-forms';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import { MJButtonDirective, MJDialogComponent, MJDialogActionsComponent, MJDropdownComponent } from '@memberjunction/ng-ui-components';
 import { mjBizAppsAccountingJournalEntryBatchEntity } from '@mj-biz-apps/accounting-entities';
@@ -45,6 +46,8 @@ import {
 import { BuildBatchCandidatesComponent } from './build-batch-candidates.component';
 import { EntryTypePickerComponent } from './entry-type-picker.component';
 import { ClosedBooksProblem, PostingDateMonthWarning, PostingMonthLabel } from '../shared/posting-date-warning';
+import { openBizDetail } from '../shared/biz-detail-form';
+import { LoadJournalEntrySources, SourceLabel, type JournalEntrySource } from '../shared/je-source';
 import {
     ALL_ENTRIES,
     NO_ENTRIES,
@@ -1309,6 +1312,13 @@ function countOf(count: number, one: string, many: string): string {
 export class AccountingBatchesPageComponent implements OnInit {
     private cdr = inject(ChangeDetectorRef);
     private navService = inject(NavigationService, { optional: true });
+    private forms = inject(MJFormPresenterService, { optional: true });
+
+    /**
+     * Source record per candidate entry ID (bc-aidp-next-golive#452). An entry's source never
+     * changes, so a name read once stays good. Filled after each preview, off its path.
+     */
+    private sources = new Map<string, JournalEntrySource>();
 
     public IsLoading = false;
     public Batches: BatchItem[] = [];
@@ -2206,6 +2216,7 @@ export class AccountingBatchesPageComponent implements OnInit {
                 this.PreviewAfterPostingDateCount = previewRes.AfterPostingDateCount;
                 this.PreviewAfterPostingDateEntries = previewRes.AfterPostingDateEntries;
                 this.setCoveredDateRange(this.PreviewEntries);
+                void this.loadSources(this.PreviewEntries);
             } else {
                 this.ModalErrorMessage = previewRes.ErrorMessage ?? 'The pending entries could not be loaded. Try again.';
                 this.clearPreview();
@@ -2219,6 +2230,38 @@ export class AccountingBatchesPageComponent implements OnInit {
                 this.cdr.markForCheck();
             }
         }
+    }
+
+    public SourceOf(entryId: string): JournalEntrySource | undefined {
+        return this.sources.get(entryId);
+    }
+
+    public SourceText(source: JournalEntrySource): string {
+        return SourceLabel(source);
+    }
+
+    /** Open a candidate's source record (the payment line, order line, …) in a slide-in. */
+    public OpenSource(source: JournalEntrySource): void {
+        if (!this.forms) return;
+        openBizDetail(this.forms, {
+            entityName: source.EntityName,
+            primaryKey: CompositeKey.FromID(source.RecordID),
+            title: SourceLabel(source),
+            mode: 'slide-in',
+        });
+    }
+
+    /** Resolve the sources of candidates not seen before; a failed read leaves those cells empty. */
+    private async loadSources(entries: PreviewEntryWire[]): Promise<void> {
+        const unseen = entries.filter(e => !this.sources.has(e.ID));
+        if (unseen.length === 0 || !Metadata.Provider) return;
+        try {
+            const found = await LoadJournalEntrySources(Metadata.Provider, unseen);
+            for (const [id, source] of found) this.sources.set(id, source);
+        } catch (e) {
+            LogError(`Batches: could not load the source records: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        this.cdr.markForCheck();
     }
 
     /** The effective-date span the ticked entries cover — the modal's fourth fact. */
