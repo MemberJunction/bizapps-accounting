@@ -41,10 +41,20 @@ jobs:
           node ./.github/scripts/check-dependency-model.mjs --self-test
           node ./.github/scripts/check-dependency-model.mjs
 
+      - name: mj-app.json client/shared packages do not depend on server-only packages
+        run: |
+          node ./.github/scripts/check-mj-app-tiers.mjs --self-test
+          node ./.github/scripts/check-mj-app-tiers.mjs
+
       - name: Generated forms put no field in the Details panel
         run: |
           node ./.github/scripts/check-form-details-panel.mjs --self-test
           node ./.github/scripts/check-form-details-panel.mjs
+
+      - name: PostgreSQL stored query and filter parity
+        run: |
+          node ./.github/scripts/check-pg-query-parity.mjs --self-test
+          node ./.github/scripts/check-pg-query-parity.mjs
 
       # The release-line model relies on `mj migrate` refusing an out-of-order migration. Through
       # `mj app install` / `upgrade` that check is always on, but the CLI path passes

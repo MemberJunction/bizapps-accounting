@@ -1,0 +1,150 @@
+<div class="jeaq-widget" [class.jeaq-widget--compact]="IsCompactSurface">
+  <mj-card class="jeaq-shell" Level="base" Padding="md" Gap="sm" AriaLabel="Journal Entry Approvals Queue">
+    <header class="jeaq-header" mjCardHeader>
+      <div class="jeaq-header-title-group">
+        <span class="jeaq-header-icon" aria-hidden="true">
+          <i class="fa-solid fa-user-check"></i>
+        </span>
+        <div class="jeaq-header-titles">
+          <h3 class="jeaq-title">Journal Entry Approvals</h3>
+          @if (!IsCompactSurface) {
+            <span class="jeaq-subtitle">
+              {{ EffectiveManualOnly ? 'Pending manual entries awaiting review' : 'All pending entries awaiting review' }}
+            </span>
+          }
+        </div>
+      </div>
+      <div class="jeaq-header-actions">
+        <mj-badge [Tone]="Summary.HealthTone" Variant="subtle" Size="xs" [Pill]="true">
+          {{ Summary.BadgeLabel }}
+        </mj-badge>
+        <button
+          type="button"
+          class="jeaq-refresh-btn"
+          [disabled]="IsLoading"
+          (click)="loadContent()"
+          aria-label="Refresh journal entry approvals queue"
+          title="Refresh journal entry approvals queue">
+          <i class="fa-solid fa-rotate" [class.fa-spin]="IsLoading" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="jeaq-body" mjCardBody>
+      <mj-surface class="jeaq-kpi-strip" Level="sunken" Padding="sm" Radius="surface" aria-label="Approval queue summary">
+        <div class="jeaq-kpi-grid">
+          <mj-stat-tile
+            class="jeaq-kpi-tile"
+            Label="Manual Queue"
+            [Value]="Summary.ManualPendingCount"
+            IconName="check"
+            [IconTone]="Summary.ManualPendingCount > 0 ? 'warning' : 'success'"
+            [Tone]="Summary.ManualPendingCount > 0 ? 'warning' : 'success'"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.TotalPendingCount + ' pending'"
+            [BadgeTone]="Summary.TotalPendingCount > 0 ? 'info' : 'neutral'"
+            BadgeVariant="subtle" />
+          <mj-stat-tile
+            class="jeaq-kpi-tile"
+            Label="Queue Amount"
+            [Value]="FormattedQueueAmount"
+            IconName="activity"
+            IconTone="info"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.Items.length + ' shown'"
+            BadgeTone="neutral"
+            BadgeVariant="subtle" />
+          <mj-stat-tile
+            class="jeaq-kpi-tile"
+            Label="High Risk"
+            [Value]="Summary.HighRiskCount"
+            [IconName]="Summary.HighRiskCount > 0 ? 'alert-triangle' : 'check'"
+            [IconTone]="Summary.HighRiskCount > 0 ? 'error' : 'success'"
+            [Tone]="Summary.HighRiskCount > 0 ? 'error' : 'success'"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.HighRiskCount > 0 ? 'Flagged' : 'Clear'"
+            [BadgeTone]="Summary.HighRiskCount > 0 ? 'error' : 'success'"
+            BadgeVariant="subtle" />
+        </div>
+      </mj-surface>
+
+      @if (IsLoading) {
+        <mj-card class="jeaq-state-card" Level="sunken" Padding="sm" Gap="none">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="info" Size="sm" Tone="info" [Decorative]="true" />
+            </span>
+            <span mjRowContent>Loading approvals queue…</span>
+          </mj-row>
+        </mj-card>
+      } @else if (ErrorMessage) {
+        <mj-card class="jeaq-state-card" Level="sunken" Padding="sm" Gap="none" Tone="error">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+            </span>
+            <span mjRowContent role="alert">{{ ErrorMessage }}</span>
+            <span mjRowTrailing>
+              <mj-badge Tone="error" Variant="subtle" Size="xs" [Pill]="true">Error</mj-badge>
+            </span>
+          </mj-row>
+        </mj-card>
+      } @else if (Summary.Items.length === 0) {
+        <mj-card class="jeaq-state-card" Level="sunken" Padding="md" Gap="none">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="check" Size="sm" Tone="success" [Decorative]="true" />
+            </span>
+            <span mjRowContent>No pending journal entries awaiting review.</span>
+          </mj-row>
+        </mj-card>
+      } @else {
+        <mj-card class="jeaq-list-card" Level="base" Padding="xs" Gap="xs">
+          @for (item of Summary.Items; track item.EntryID) {
+            <mj-row
+              class="jeaq-entry-row"
+              Density="sm"
+              [Interactive]="true"
+              [Tone]="item.Tone"
+              (AfterSelect)="OnOpenEntry(item)">
+              <span mjRowLeading aria-hidden="true">
+                <mj-icon
+                  [Name]="item.Tone === 'error' ? 'alert-triangle' : 'info'"
+                  Size="sm"
+                  [Tone]="item.Tone"
+                  [Decorative]="true" />
+              </span>
+              <span mjRowContent class="jeaq-row-body">
+                <span class="jeaq-row-title">{{ item.EntryNumber }} — {{ item.Description }}</span>
+                <span class="jeaq-row-meta">{{ item.SummaryText }}</span>
+              </span>
+              <span mjRowTrailing class="jeaq-row-trailing">
+                @if (!IsCompactSurface) {
+                  <span class="jeaq-row-amount">{{ FormatItemAmount(item) }}</span>
+                }
+                <mj-badge [Tone]="item.Tone" Variant="subtle" Size="xs" [Pill]="true">
+                  {{ item.StatusLabel }}
+                </mj-badge>
+              </span>
+            </mj-row>
+          }
+        </mj-card>
+      }
+    </div>
+
+    <footer class="jeaq-footer" mjCardFooter>
+      <span class="jeaq-footer-note">
+        {{ Summary.TotalPendingCount }} pending total · {{ Summary.PrimaryCurrencyCode }}
+      </span>
+      <button type="button" class="jeaq-link-btn" (click)="OnOpenOverviewWorkspace()">
+        Accounting Overview <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+      </button>
+    </footer>
+  </mj-card>
+</div>

@@ -1,0 +1,147 @@
+<div class="rjebw-widget" [class.rjebw-widget--compact]="IsCompactSurface">
+  <mj-card class="rjebw-shell" Level="base" Padding="md" Gap="sm" AriaLabel="Recent Journal Entry Batches">
+    <header class="rjebw-header" mjCardHeader>
+      <div class="rjebw-header-title-group">
+        <span class="rjebw-header-icon" aria-hidden="true">
+          <i class="fa-solid fa-layer-group"></i>
+        </span>
+        <div class="rjebw-header-titles">
+          <h3 class="rjebw-title">Recent JE Batches</h3>
+          @if (!IsCompactSurface) {
+            <span class="rjebw-subtitle">Latest batch activity &amp; control totals</span>
+          }
+        </div>
+      </div>
+      <div class="rjebw-header-actions">
+        <mj-badge [Tone]="Summary.HealthTone" Variant="subtle" Size="xs" [Pill]="true">
+          {{ Summary.BadgeLabel }}
+        </mj-badge>
+        <button
+          type="button"
+          class="rjebw-refresh-btn"
+          [disabled]="IsLoading"
+          (click)="loadContent()"
+          aria-label="Refresh recent journal entry batches"
+          title="Refresh recent journal entry batches">
+          <i class="fa-solid fa-rotate" [class.fa-spin]="IsLoading" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="rjebw-body" mjCardBody>
+      <mj-surface class="rjebw-kpi-strip" Level="sunken" Padding="sm" Radius="surface" aria-label="Recent batches summary">
+        <div class="rjebw-kpi-grid">
+          <mj-stat-tile
+            class="rjebw-kpi-tile"
+            Label="Batches"
+            [Value]="Summary.BatchCount"
+            IconName="activity"
+            IconTone="info"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="EffectiveStatusFilter"
+            BadgeTone="neutral"
+            BadgeVariant="subtle" />
+          <mj-stat-tile
+            class="rjebw-kpi-tile"
+            Label="Entries"
+            [Value]="Summary.TotalEntries"
+            IconName="check"
+            IconTone="success"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.BalancedCount + ' balanced'"
+            [BadgeTone]="Summary.OutOfBalanceCount > 0 ? 'warning' : 'success'"
+            BadgeVariant="subtle" />
+          <mj-stat-tile
+            class="rjebw-kpi-tile"
+            Label="Total Debits"
+            [Value]="FormattedTotalDebits"
+            [IconName]="Summary.OutOfBalanceCount > 0 ? 'alert-triangle' : 'check'"
+            [IconTone]="Summary.OutOfBalanceCount > 0 ? 'error' : 'success'"
+            [Tone]="Summary.OutOfBalanceCount > 0 ? 'error' : 'success'"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.OutOfBalanceCount > 0 ? Summary.OutOfBalanceCount + ' off' : 'Balanced'"
+            [BadgeTone]="Summary.OutOfBalanceCount > 0 ? 'error' : 'success'"
+            BadgeVariant="subtle" />
+        </div>
+      </mj-surface>
+
+      @if (IsLoading) {
+        <mj-card class="rjebw-state-card" Level="sunken" Padding="sm" Gap="none">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="info" Size="sm" Tone="info" [Decorative]="true" />
+            </span>
+            <span mjRowContent>Loading recent journal entry batches…</span>
+          </mj-row>
+        </mj-card>
+      } @else if (ErrorMessage) {
+        <mj-card class="rjebw-state-card" Level="sunken" Padding="sm" Gap="none" Tone="error">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+            </span>
+            <span mjRowContent role="alert">{{ ErrorMessage }}</span>
+            <span mjRowTrailing>
+              <mj-badge Tone="error" Variant="subtle" Size="xs" [Pill]="true">Error</mj-badge>
+            </span>
+          </mj-row>
+        </mj-card>
+      } @else if (Summary.Batches.length === 0) {
+        <mj-card class="rjebw-state-card" Level="sunken" Padding="md" Gap="none">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="info" Size="sm" Tone="neutral" [Decorative]="true" />
+            </span>
+            <span mjRowContent>No journal entry batches found.</span>
+          </mj-row>
+        </mj-card>
+      } @else {
+        <mj-card class="rjebw-list-card" Level="base" Padding="xs" Gap="xs">
+          @for (batch of Summary.Batches; track batch.BatchID) {
+            <mj-row
+              class="rjebw-batch-row"
+              Density="sm"
+              [Interactive]="true"
+              [Tone]="batch.Tone"
+              (AfterSelect)="OnOpenBatch(batch)">
+              <span mjRowLeading aria-hidden="true">
+                <mj-icon
+                  [Name]="batch.IsBalanced && batch.Status !== 'Failed' ? 'check' : 'alert-triangle'"
+                  Size="sm"
+                  [Tone]="batch.Tone"
+                  [Decorative]="true" />
+              </span>
+              <span mjRowContent class="rjebw-row-body">
+                <span class="rjebw-row-title">{{ batch.BatchNumber }}</span>
+                <span class="rjebw-row-meta">{{ batch.SummaryText }}</span>
+              </span>
+              <span mjRowTrailing class="rjebw-row-trailing">
+                @if (!IsCompactSurface) {
+                  <span class="rjebw-row-amount">{{ FormatBatchDebits(batch) }}</span>
+                }
+                <mj-badge [Tone]="batch.Tone" Variant="subtle" Size="xs" [Pill]="true">
+                  {{ batch.Status }}
+                </mj-badge>
+              </span>
+            </mj-row>
+          }
+        </mj-card>
+      }
+    </div>
+
+    <footer class="rjebw-footer" mjCardFooter>
+      <span class="rjebw-footer-note">
+        {{ Summary.Batches.length }} of {{ Summary.BatchCount }} shown · {{ Summary.PrimaryCurrencyCode }}
+      </span>
+      <button type="button" class="rjebw-link-btn" (click)="OnOpenBatchesWorkspace()">
+        All Batches <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+      </button>
+    </footer>
+  </mj-card>
+</div>

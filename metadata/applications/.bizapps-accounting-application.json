@@ -68,6 +68,186 @@
         "primaryKey": {
           "ID": "5A73B1F3-F003-412D-931C-130CE50E7C7D"
         }
+      },
+      {
+        "fields": {
+          "ApplicationID": "@parent:ID",
+          "Name": "JournalEntryApprovalsQueueWidget",
+          "Namespace": "Accounting/Widgets",
+          "Version": "1.0.0",
+          "Title": "Journal Entry Approvals",
+          "Description": "Pending manual and flagged journal entries awaiting review, ranked by anomaly risk and effective date.",
+          "Type": "Widget",
+          "Status": "Published",
+          "ApprovalStatus": "Approved",
+          "ExecutionMode": "Compiled",
+          "DriverClass": "JournalEntryApprovalsQueueWidget",
+          "Icon": "fa-solid fa-user-check",
+          "Category": "Financials",
+          "SupportedSurfaces": "home,dashboard,desktop-widget",
+          "Specification": {
+            "name": "JournalEntryApprovalsQueueWidget",
+            "namespace": "Accounting/Widgets",
+            "version": "1.0.0",
+            "title": "Journal Entry Approvals",
+            "description": "Pending manual and flagged journal entries awaiting review, ranked by anomaly risk and effective date.",
+            "type": "widget",
+            "driverClass": "JournalEntryApprovalsQueueWidget",
+            "defaultColSpan": 6,
+            "supportedSurfaces": [
+              "home",
+              "dashboard",
+              "desktop-widget"
+            ]
+          }
+        },
+        "primaryKey": {
+          "ID": "279BCC9A-65C9-4AC9-BC62-47BBD0FEFBB7"
+        }
+      },
+      {
+        "fields": {
+          "ApplicationID": "@parent:ID",
+          "Name": "BatchDispatchStatusWidget",
+          "Namespace": "Accounting/Widgets",
+          "Version": "1.0.0",
+          "Title": "Batch Dispatch Status",
+          "Description": "ERP batch dispatch pipeline counts, approved batches ready to send, and failed dispatch alerts.",
+          "Type": "Widget",
+          "Status": "Published",
+          "ApprovalStatus": "Approved",
+          "ExecutionMode": "Compiled",
+          "DriverClass": "BatchDispatchStatusWidget",
+          "Icon": "fa-solid fa-paper-plane",
+          "Category": "Financials",
+          "SupportedSurfaces": "home,dashboard,desktop-widget",
+          "Specification": {
+            "name": "BatchDispatchStatusWidget",
+            "namespace": "Accounting/Widgets",
+            "version": "1.0.0",
+            "title": "Batch Dispatch Status",
+            "description": "ERP batch dispatch pipeline counts, approved batches ready to send, and failed dispatch alerts.",
+            "type": "widget",
+            "driverClass": "BatchDispatchStatusWidget",
+            "defaultColSpan": 6,
+            "supportedSurfaces": [
+              "home",
+              "dashboard",
+              "desktop-widget"
+            ]
+          }
+        },
+        "primaryKey": {
+          "ID": "BF6ECC02-482F-4D04-B882-B8408BF8FF69"
+        }
+      },
+      {
+        "fields": {
+          "ApplicationID": "@parent:ID",
+          "Name": "ChartOfAccountsSummaryWidget",
+          "Namespace": "Accounting/Widgets",
+          "Version": "1.0.0",
+          "Title": "Chart of Accounts Summary",
+          "Description": "Active GL account counts, control accounts, and distribution across Asset, Liability, Equity, Revenue, and Expense.",
+          "Type": "Widget",
+          "Status": "Published",
+          "ApprovalStatus": "Approved",
+          "ExecutionMode": "Compiled",
+          "DriverClass": "ChartOfAccountsSummaryWidget",
+          "Icon": "fa-solid fa-sitemap",
+          "Category": "Financials",
+          "SupportedSurfaces": "home,dashboard,desktop-widget",
+          "Specification": {
+            "name": "ChartOfAccountsSummaryWidget",
+            "namespace": "Accounting/Widgets",
+            "version": "1.0.0",
+            "title": "Chart of Accounts Summary",
+            "description": "Active GL account counts, control accounts, and distribution across Asset, Liability, Equity, Revenue, and Expense.",
+            "type": "widget",
+            "driverClass": "ChartOfAccountsSummaryWidget",
+            "defaultColSpan": 6,
+            "supportedSurfaces": [
+              "home",
+              "dashboard",
+              "desktop-widget"
+            ]
+          }
+        },
+        "primaryKey": {
+          "ID": "CDA12BE4-5DB1-4ABD-9DA2-E66D92BA8254"
+        }
+      },
+      {
+        "fields": {
+          "ApplicationID": "@parent:ID",
+          "Name": "RecentJournalEntryBatchesWidget",
+          "Namespace": "Accounting/Widgets",
+          "Version": "1.0.0",
+          "Title": "Recent Journal Entry Batches",
+          "Description": "Latest journal entry batches with posting dates, entry counts, ERP targets, and debit/credit balance checks.",
+          "Type": "Widget",
+          "Status": "Published",
+          "ApprovalStatus": "Approved",
+          "ExecutionMode": "Compiled",
+          "DriverClass": "RecentJournalEntryBatchesWidget",
+          "Icon": "fa-solid fa-layer-group",
+          "Category": "Financials",
+          "SupportedSurfaces": "home,dashboard,desktop-widget",
+          "Specification": {
+            "name": "RecentJournalEntryBatchesWidget",
+            "namespace": "Accounting/Widgets",
+            "version": "1.0.0",
+            "title": "Recent Journal Entry Batches",
+            "description": "Latest journal entry batches with posting dates, entry counts, ERP targets, and debit/credit balance checks.",
+            "type": "widget",
+            "driverClass": "RecentJournalEntryBatchesWidget",
+            "defaultColSpan": 6,
+            "supportedSurfaces": [
+              "home",
+              "dashboard",
+              "desktop-widget"
+            ]
+          }
+        },
+        "primaryKey": {
+          "ID": "21032C68-9609-44C8-A3C0-3681B315A814"
+        }
+      },
+      {
+        "fields": {
+          "ApplicationID": "@parent:ID",
+          "Name": "FinanceExceptionsQueueWidget",
+          "Namespace": "Accounting/Widgets",
+          "Version": "1.0.0",
+          "Title": "Finance Exceptions",
+          "Description": "Open and reviewed finance exceptions with monetary exposure and click-through to resolve.",
+          "Type": "Widget",
+          "Status": "Published",
+          "ApprovalStatus": "Approved",
+          "ExecutionMode": "Compiled",
+          "DriverClass": "FinanceExceptionsQueueWidget",
+          "Icon": "fa-solid fa-triangle-exclamation",
+          "Category": "Financials",
+          "SupportedSurfaces": "home,dashboard,desktop-widget",
+          "Specification": {
+            "name": "FinanceExceptionsQueueWidget",
+            "namespace": "Accounting/Widgets",
+            "version": "1.0.0",
+            "title": "Finance Exceptions",
+            "description": "Open and reviewed finance exceptions with monetary exposure and click-through to resolve.",
+            "type": "widget",
+            "driverClass": "FinanceExceptionsQueueWidget",
+            "defaultColSpan": 6,
+            "supportedSurfaces": [
+              "home",
+              "dashboard",
+              "desktop-widget"
+            ]
+          }
+        },
+        "primaryKey": {
+          "ID": "72DEBF11-E4E6-4160-A10E-9ED4B1733E3D"
+        }
       }
     ]
   },

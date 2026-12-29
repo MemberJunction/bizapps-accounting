@@ -29,6 +29,8 @@
     "roles",
     "entity-permissions",
     "authorization-roles",
+    "user-views",
+    "resource-permissions",
     "chief-of-staff-skills"
   ],
   "sqlLogging": {

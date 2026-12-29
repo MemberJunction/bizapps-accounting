@@ -28,6 +28,10 @@
       "MJ: Query Parameters": {
         "entity": "MJ: Query Parameters",
         "foreignKey": "QueryID"
+      },
+      "MJ: Query SQLs": {
+        "entity": "MJ: Query SQLs",
+        "foreignKey": "QueryID"
       }
     }
   }
