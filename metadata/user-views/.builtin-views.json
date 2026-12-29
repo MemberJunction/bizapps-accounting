@@ -1,0 +1,581 @@
+[
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: GL Accounts",
+      "Name": "GL Accounts — Chart of Accounts Hierarchy",
+      "Description": "Interactive left-to-right Chart of Accounts hierarchy tree color-coded by AccountType, paired with a recursive ParentGLAccountID Master-Detail Grid exposing child accounts, Journal Entry Lines, and role links.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": [
+          { "field": "IsActive", "operator": "eq", "value": true }
+        ]
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"Company\",\"direction\":\"asc\"},{\"field\":\"Code\",\"direction\":\"asc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Hierarchy",
+      "GridState": {
+        "sortSettings": [
+          { "field": "Company", "dir": "asc" },
+          { "field": "Code", "dir": "asc" }
+        ],
+        "columnSettings": [
+          { "Name": "Code", "DisplayName": "Account Code", "orderIndex": 0, "width": 130, "pinned": "left" },
+          { "Name": "Name", "DisplayName": "Account Name", "orderIndex": 1, "width": 230 },
+          { "Name": "AccountType", "DisplayName": "Type", "orderIndex": 2, "width": 115 },
+          { "Name": "Company", "DisplayName": "Company", "orderIndex": 3, "width": 150 },
+          { "Name": "ParentGLAccount", "DisplayName": "Parent Account", "orderIndex": 4, "width": 190 },
+          { "Name": "CurrencyCode", "DisplayName": "Currency", "orderIndex": 5, "width": 95 },
+          { "Name": "IsControlAccount", "DisplayName": "Control", "orderIndex": 6, "width": 90, "format": { "type": "boolean", "booleanDisplay": "icon" } },
+          { "Name": "ParentGLAccountIDChildCount", "DisplayName": "Children", "orderIndex": 7, "width": 90, "format": { "type": "number", "decimals": 0, "align": "right" } },
+          { "Name": "ExternalSystem", "DisplayName": "ERP System", "orderIndex": 8, "width": 135 },
+          { "Name": "ExternalAccountID", "DisplayName": "ERP Account ID", "orderIndex": 9, "width": 140 }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Hierarchy",
+            "config": {
+              "parentField": "ParentGLAccountID",
+              "nameField": "Name",
+              "subtitleField": "Code",
+              "colorField": "AccountType",
+              "orientation": "left-to-right",
+              "nodeStyle": "card",
+              "initialExpandDepth": 3,
+              "allowDragDropReparent": false,
+              "showSearch": true
+            }
+          },
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "Code": "count"
+              },
+              "conditionalFormatRules": [
+                { "id": "gl-asset", "field": "AccountType", "style": "badge", "op": "eq", "value": "Asset", "tone": "info" },
+                { "id": "gl-liability", "field": "AccountType", "style": "badge", "op": "eq", "value": "Liability", "tone": "warning" },
+                { "id": "gl-equity", "field": "AccountType", "style": "badge", "op": "eq", "value": "Equity", "tone": "brand" },
+                { "id": "gl-revenue", "field": "AccountType", "style": "badge", "op": "eq", "value": "Revenue", "tone": "success" },
+                { "id": "gl-expense", "field": "AccountType", "style": "badge", "op": "eq", "value": "Expense", "tone": "error" }
+              ],
+              "masterDetail": {
+                "enabled": true,
+                "layout": "tabbed",
+                "maxDepth": 4,
+                "allowMultipleExpanded": true,
+                "panels": [
+                  {
+                    "id": "gl-children",
+                    "type": "self-hierarchy",
+                    "title": "Child GL Accounts",
+                    "parentKeyField": "ParentGLAccountID",
+                    "showEmptyChildrenState": true,
+                    "maxRows": 100
+                  },
+                  {
+                    "id": "gl-je-lines",
+                    "type": "related-view",
+                    "title": "Journal Entry Lines",
+                    "relatedEntityName": "MJ_BizApps_Accounting: Journal Entry Lines",
+                    "foreignKeyField": "GLAccountID",
+                    "viewType": "Grid",
+                    "maxRows": 100
+                  },
+                  {
+                    "id": "gl-role-links",
+                    "type": "related-view",
+                    "title": "Role Links",
+                    "relatedEntityName": "MJ_BizApps_Accounting: GL Account Links",
+                    "foreignKeyField": "GLAccountID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "3B525983-712A-40A1-BC5F-055C2A5732DA"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entry Batches",
+      "Name": "Journal Entry Batches — ERP Dispatch Console",
+      "Description": "Multi-ERP posting batch control console with sticky Debit/Credit totals, stage badges, live Batch Journal form panel, and 3-tier Master-Detail drill-down from Batches to Member Journal Entries and Journal Entry Lines.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": []
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"PostingDate\",\"direction\":\"desc\"},{\"field\":\"JournalEntryBatchNumber\",\"direction\":\"desc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Grid",
+      "GridState": {
+        "sortSettings": [
+          { "field": "PostingDate", "dir": "desc" },
+          { "field": "JournalEntryBatchNumber", "dir": "desc" }
+        ],
+        "columnSettings": [
+          { "Name": "JournalEntryBatchNumber", "DisplayName": "Batch #", "orderIndex": 0, "width": 150, "pinned": "left" },
+          { "Name": "Company", "DisplayName": "Company", "orderIndex": 1, "width": 150 },
+          { "Name": "TargetSystem", "DisplayName": "Target ERP", "orderIndex": 2, "width": 140 },
+          { "Name": "Status", "DisplayName": "Status", "orderIndex": 3, "width": 110 },
+          { "Name": "PostingDate", "DisplayName": "Posting Date", "orderIndex": 4, "width": 125, "format": { "type": "date", "dateFormat": "medium" } },
+          { "Name": "TotalEntries", "DisplayName": "Entries", "orderIndex": 5, "width": 90, "format": { "type": "number", "decimals": 0, "thousandsSeparator": true, "align": "right" } },
+          { "Name": "TotalDebits", "DisplayName": "Total Debits", "orderIndex": 6, "width": 130, "format": { "type": "currency", "currencyCode": "USD", "decimals": 2, "align": "right" } },
+          { "Name": "TotalCredits", "DisplayName": "Total Credits", "orderIndex": 7, "width": 130, "format": { "type": "currency", "currencyCode": "USD", "decimals": 2, "align": "right" } },
+          { "Name": "BatchedByUser", "DisplayName": "Batched By", "orderIndex": 8, "width": 150 },
+          { "Name": "ApprovedByUser", "DisplayName": "Approved By", "orderIndex": 9, "width": 150 },
+          { "Name": "PostedAt", "DisplayName": "Posted At", "orderIndex": 10, "width": 160, "format": { "type": "datetime", "dateFormat": "medium" } },
+          { "Name": "ExternalJournalEntryBatchRef", "DisplayName": "ERP Ref", "orderIndex": 11, "width": 150 },
+          { "Name": "ErrorMessage", "DisplayName": "Error", "orderIndex": 12, "width": 240 }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "JournalEntryBatchNumber": "count",
+                "TotalEntries": "sum",
+                "TotalDebits": "sum",
+                "TotalCredits": "sum"
+              },
+              "conditionalFormatRules": [
+                { "id": "batch-posted", "field": "Status", "style": "badge", "op": "eq", "value": "Posted", "tone": "success" },
+                { "id": "batch-approved", "field": "Status", "style": "badge", "op": "eq", "value": "Approved", "tone": "info" },
+                { "id": "batch-sent", "field": "Status", "style": "badge", "op": "eq", "value": "Sent", "tone": "brand" },
+                { "id": "batch-pending", "field": "Status", "style": "badge", "op": "eq", "value": "Pending", "tone": "warning" },
+                { "id": "batch-failed", "field": "Status", "style": "badge", "op": "eq", "value": "Failed", "tone": "error" },
+                { "id": "batch-cancelled", "field": "Status", "style": "badge", "op": "eq", "value": "Cancelled", "tone": "neutral" },
+                { "id": "batch-archived", "field": "Status", "style": "badge", "op": "eq", "value": "Archived", "tone": "neutral" }
+              ],
+              "masterDetail": {
+                "enabled": true,
+                "layout": "tabbed",
+                "maxDepth": 3,
+                "allowMultipleExpanded": true,
+                "panels": [
+                  {
+                    "id": "batch-journal-panel",
+                    "type": "form-contribution",
+                    "title": "Batch Journal",
+                    "contributionKey": "journal",
+                    "registrationKey": "form-panel:JournalEntryBatches:journal",
+                    "source": "class",
+                    "showChrome": false
+                  },
+                  {
+                    "id": "batch-overview",
+                    "type": "record-overview",
+                    "title": "Dispatch Summary",
+                    "fields": ["JournalEntryBatchNumber", "Company", "TargetSystem", "Status", "PostingDate", "TotalEntries", "TotalDebits", "TotalCredits", "BatchedByUser", "ApprovedByUser", "SentAt", "PostedAt", "ExternalJournalEntryBatchRef", "ErrorMessage"],
+                    "columns": 3,
+                    "showOpenRecordButton": true,
+                    "mode": "summary"
+                  },
+                  {
+                    "id": "batch-entries",
+                    "type": "related-view",
+                    "title": "Member Journal Entries",
+                    "relatedEntityName": "MJ_BizApps_Accounting: Journal Entries",
+                    "foreignKeyField": "JournalEntryBatchID",
+                    "viewType": "Grid",
+                    "maxRows": 100,
+                    "masterDetail": {
+                      "enabled": true,
+                      "layout": "stacked",
+                      "maxDepth": 2,
+                      "panels": [
+                        {
+                          "id": "batch-entry-lines",
+                          "type": "related-view",
+                          "title": "Journal Entry Lines",
+                          "relatedEntityName": "MJ_BizApps_Accounting: Journal Entry Lines",
+                          "foreignKeyField": "JournalEntryID",
+                          "viewType": "Grid",
+                          "maxRows": 100
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "D7D5074D-FAFD-4519-8BE8-C14A8D7E38A5"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entries",
+      "Name": "Journal Entries — Monthly Posting Volume",
+      "Description": "Multi-level Company → EntryType × Month Pivot heatmap analyzing subledger posting volume, entry counts, and line counts, paired with Master-Detail Grid inspection of anomaly risk and Journal Entry Lines.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": []
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"EffectiveDate\",\"direction\":\"desc\"},{\"field\":\"EntryNumber\",\"direction\":\"desc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Pivot",
+      "GridState": {
+        "sortSettings": [
+          { "field": "EffectiveDate", "dir": "desc" },
+          { "field": "EntryNumber", "dir": "desc" }
+        ],
+        "columnSettings": [
+          { "Name": "EntryNumber", "DisplayName": "Entry #", "orderIndex": 0, "width": 145, "pinned": "left" },
+          { "Name": "Company", "DisplayName": "Company", "orderIndex": 1, "width": 145 },
+          { "Name": "EffectiveDate", "DisplayName": "Effective Date", "orderIndex": 2, "width": 125, "format": { "type": "date", "dateFormat": "medium" } },
+          { "Name": "EntryType", "DisplayName": "Entry Type", "orderIndex": 3, "width": 150 },
+          { "Name": "Status", "DisplayName": "Status", "orderIndex": 4, "width": 105 },
+          { "Name": "TotalDebitAmount", "DisplayName": "Total Debits", "orderIndex": 5, "width": 130, "format": { "type": "currency", "currencyCode": "USD", "decimals": 2, "align": "right" } },
+          { "Name": "LineCount", "DisplayName": "Lines", "orderIndex": 6, "width": 80, "format": { "type": "number", "decimals": 0, "align": "right" } },
+          { "Name": "PredictedAnomalyRiskBand", "DisplayName": "Anomaly Risk", "orderIndex": 7, "width": 120 },
+          { "Name": "JournalEntryBatch", "DisplayName": "Batch", "orderIndex": 8, "width": 145 },
+          { "Name": "LinkedEntity", "DisplayName": "Origin Entity", "orderIndex": 9, "width": 180 },
+          { "Name": "Description", "DisplayName": "Description", "orderIndex": 10, "width": 260 }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Pivot",
+            "config": {
+              "rowFields": ["Company", "EntryType"],
+              "columnFields": ["EffectiveDate"],
+              "dateBuckets": {
+                "EffectiveDate": "month"
+              },
+              "values": [
+                { "field": "TotalDebitAmount", "op": "sum", "label": "Total Debits", "format": "currency", "currencyCode": "USD", "decimals": 2 },
+                { "field": "ID", "op": "count", "label": "Entries", "format": "integer" },
+                { "field": "LineCount", "op": "sum", "label": "Lines", "format": "integer" }
+              ],
+              "showGrandTotals": true,
+              "showSubtotals": true,
+              "cellVisualization": "heatmap",
+              "colorScale": "warm-heat",
+              "iconSet": "dots"
+            }
+          },
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "EntryNumber": "count",
+                "TotalDebitAmount": "sum",
+                "LineCount": "sum"
+              },
+              "conditionalFormatRules": [
+                { "id": "je-posted", "field": "Status", "style": "badge", "op": "eq", "value": "GLPosted", "tone": "success" },
+                { "id": "je-batched", "field": "Status", "style": "badge", "op": "eq", "value": "Batched", "tone": "info" },
+                { "id": "je-pending", "field": "Status", "style": "badge", "op": "eq", "value": "Pending", "tone": "warning" },
+                { "id": "je-risk-crit", "field": "PredictedAnomalyRiskBand", "style": "badge", "op": "eq", "value": "Critical", "tone": "error" },
+                { "id": "je-risk-high", "field": "PredictedAnomalyRiskBand", "style": "badge", "op": "eq", "value": "High", "tone": "warning" },
+                { "id": "je-risk-med", "field": "PredictedAnomalyRiskBand", "style": "badge", "op": "eq", "value": "Medium", "tone": "info" },
+                { "id": "je-risk-low", "field": "PredictedAnomalyRiskBand", "style": "badge", "op": "eq", "value": "Low", "tone": "success" }
+              ],
+              "masterDetail": {
+                "enabled": true,
+                "layout": "tabbed",
+                "maxDepth": 2,
+                "allowMultipleExpanded": true,
+                "panels": [
+                  {
+                    "id": "je-overview-panel",
+                    "type": "form-contribution",
+                    "title": "Lifecycle & Posting",
+                    "contributionKey": "overview",
+                    "registrationKey": "form-panel:JournalEntries:overview",
+                    "source": "class",
+                    "showChrome": false
+                  },
+                  {
+                    "id": "je-lines-panel",
+                    "type": "form-contribution",
+                    "title": "Lines (Formatted)",
+                    "contributionKey": "lines",
+                    "registrationKey": "form-panel:JournalEntries:lines",
+                    "source": "class",
+                    "showChrome": false
+                  },
+                  {
+                    "id": "je-lines-grid",
+                    "type": "related-view",
+                    "title": "Journal Entry Lines",
+                    "relatedEntityName": "MJ_BizApps_Accounting: Journal Entry Lines",
+                    "foreignKeyField": "JournalEntryID",
+                    "viewType": "Grid",
+                    "maxRows": 100
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "D9A71F01-F993-4F6C-AE40-0D881A1E5AB9"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Finance Exceptions",
+      "Name": "Finance Exceptions — Close Readiness Triage",
+      "Description": "Month-end close triage board grouping Finance Exceptions across Open, Reviewed, and Corrected lanes by Company swimlane with summed dollar exposure chips and curated audit grid.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": []
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"ExceptionDate\",\"direction\":\"desc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Kanban",
+      "GridState": {
+        "sortSettings": [
+          { "field": "ExceptionDate", "dir": "desc" }
+        ],
+        "columnSettings": [
+          { "Name": "Summary", "DisplayName": "Exception Summary", "orderIndex": 0, "width": 270, "pinned": "left" },
+          { "Name": "FinanceExceptionType", "DisplayName": "Exception Type", "orderIndex": 1, "width": 175 },
+          { "Name": "Company", "DisplayName": "Company", "orderIndex": 2, "width": 145 },
+          { "Name": "Status", "DisplayName": "Status", "orderIndex": 3, "width": 110 },
+          { "Name": "Amount", "DisplayName": "Amount", "orderIndex": 4, "width": 125, "format": { "type": "currency", "currencyCode": "USD", "decimals": 2, "align": "right" } },
+          { "Name": "ExceptionDate", "DisplayName": "Exception Date", "orderIndex": 5, "width": 125, "format": { "type": "date", "dateFormat": "medium" } },
+          { "Name": "SourceEntity", "DisplayName": "Source Entity", "orderIndex": 6, "width": 180 },
+          { "Name": "SourceCreatedByUser", "DisplayName": "Origin Creator", "orderIndex": 7, "width": 150 },
+          { "Name": "ReviewedByUser", "DisplayName": "Reviewed By", "orderIndex": 8, "width": 150 },
+          { "Name": "ReviewedAt", "DisplayName": "Reviewed At", "orderIndex": 9, "width": 155, "format": { "type": "datetime", "dateFormat": "medium" } }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Kanban",
+            "config": {
+              "groupByField": "Status",
+              "swimlaneField": "Company",
+              "columnOrder": ["Open", "Reviewed", "Corrected"],
+              "summaryField": "Amount",
+              "summaryOp": "sum",
+              "summaryFormat": "currency",
+              "titleField": "Summary",
+              "subtitleField": "SourceEntity",
+              "badgeField": "FinanceExceptionType",
+              "dueDateField": "ExceptionDate",
+              "sortByField": "ExceptionDate",
+              "sortDirection": "desc",
+              "includeUnassignedColumn": false,
+              "allowCardDrag": false,
+              "enableQuickAdd": false
+            }
+          },
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "Summary": "count",
+                "Amount": "sum"
+              },
+              "conditionalFormatRules": [
+                { "id": "fex-open", "field": "Status", "style": "badge", "op": "eq", "value": "Open", "tone": "error" },
+                { "id": "fex-reviewed", "field": "Status", "style": "badge", "op": "eq", "value": "Reviewed", "tone": "info" },
+                { "id": "fex-corrected", "field": "Status", "style": "badge", "op": "eq", "value": "Corrected", "tone": "success" }
+              ]
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "B8CF5448-7085-407F-8B93-2D66C3BC0EF0"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Tax Jurisdictions",
+      "Name": "Tax Jurisdictions — Hierarchy & Nexus Console",
+      "Description": "Tax compliance console over active jurisdictions with recursive ParentTaxJurisdictionID sub-jurisdiction expansion, Tax Rates, Company Tax Nexus, and accrued Tax Liabilities, plus instant Hierarchy Tree switch.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": [
+          { "field": "IsActive", "operator": "eq", "value": true }
+        ]
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"CountryCode\",\"direction\":\"asc\"},{\"field\":\"ParentTaxJurisdictionIDDepth\",\"direction\":\"asc\"},{\"field\":\"Code\",\"direction\":\"asc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Grid",
+      "GridState": {
+        "sortSettings": [
+          { "field": "CountryCode", "dir": "asc" },
+          { "field": "ParentTaxJurisdictionIDDepth", "dir": "asc" },
+          { "field": "Code", "dir": "asc" }
+        ],
+        "columnSettings": [
+          { "Name": "Code", "DisplayName": "Code", "orderIndex": 0, "width": 130, "pinned": "left" },
+          { "Name": "Name", "DisplayName": "Jurisdiction", "orderIndex": 1, "width": 220 },
+          { "Name": "TaxAuthority", "DisplayName": "Tax Authority", "orderIndex": 2, "width": 190 },
+          { "Name": "CountryCode", "DisplayName": "Country", "orderIndex": 3, "width": 95 },
+          { "Name": "RegionCode", "DisplayName": "Region", "orderIndex": 4, "width": 95 },
+          { "Name": "CityName", "DisplayName": "City", "orderIndex": 5, "width": 130 },
+          { "Name": "ParentTaxJurisdiction", "DisplayName": "Parent Jurisdiction", "orderIndex": 6, "width": 190 },
+          { "Name": "ParentTaxJurisdictionIDDepth", "DisplayName": "Depth", "orderIndex": 7, "width": 80, "format": { "type": "number", "decimals": 0, "align": "right" } },
+          { "Name": "ParentTaxJurisdictionIDChildCount", "DisplayName": "Children", "orderIndex": 8, "width": 90, "format": { "type": "number", "decimals": 0, "align": "right" } },
+          { "Name": "IsActive", "DisplayName": "Active", "orderIndex": 9, "width": 85, "format": { "type": "boolean", "booleanDisplay": "icon" } }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "Code": "count"
+              },
+              "masterDetail": {
+                "enabled": true,
+                "layout": "tabbed",
+                "maxDepth": 4,
+                "allowMultipleExpanded": true,
+                "panels": [
+                  {
+                    "id": "tj-overview",
+                    "type": "record-overview",
+                    "title": "Jurisdiction Summary",
+                    "fields": ["Code", "Name", "TaxAuthority", "CountryCode", "RegionCode", "CityName", "PostalCode", "ParentTaxJurisdiction", "IsActive"],
+                    "columns": 3,
+                    "showOpenRecordButton": true,
+                    "mode": "summary"
+                  },
+                  {
+                    "id": "tj-children",
+                    "type": "self-hierarchy",
+                    "title": "Sub-Jurisdictions",
+                    "parentKeyField": "ParentTaxJurisdictionID",
+                    "showEmptyChildrenState": true,
+                    "maxRows": 100
+                  },
+                  {
+                    "id": "tj-rates",
+                    "type": "related-view",
+                    "title": "Tax Rates",
+                    "relatedEntityName": "MJ_BizApps_Accounting: Tax Rates",
+                    "foreignKeyField": "TaxJurisdictionID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  },
+                  {
+                    "id": "tj-nexus",
+                    "type": "related-view",
+                    "title": "Company Tax Nexus",
+                    "relatedEntityName": "MJ_BizApps_Accounting: Company Tax Nexus",
+                    "foreignKeyField": "TaxJurisdictionID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  },
+                  {
+                    "id": "tj-liabilities",
+                    "type": "related-view",
+                    "title": "Tax Liabilities",
+                    "relatedEntityName": "MJ_BizApps_Accounting: Tax Liabilities",
+                    "foreignKeyField": "TaxJurisdictionID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Hierarchy",
+            "config": {
+              "parentField": "ParentTaxJurisdictionID",
+              "nameField": "Name",
+              "subtitleField": "Code",
+              "colorField": "CountryCode",
+              "orientation": "left-to-right",
+              "nodeStyle": "card",
+              "initialExpandDepth": 3,
+              "allowDragDropReparent": false,
+              "showSearch": true
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "552BE932-8EBA-49AA-887F-2648AC1DBF70"
+    }
+  }
+]
