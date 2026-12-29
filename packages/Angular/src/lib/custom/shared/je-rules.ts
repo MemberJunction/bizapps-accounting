@@ -16,6 +16,7 @@ export type JEType = mjBizAppsAccountingJournalEntryEntity['EntryType'];
 
 /** The fields any reversal decision depends on. Structural, so any row shape can be passed. */
 export interface ReversalCandidate {
+  Status: JEStatus;
   ReversedByJournalEntryID: string | null;
   ReversesJournalEntryID: string | null;
   EntryType: JEType;
@@ -24,16 +25,19 @@ export interface ReversalCandidate {
 /**
  * Can this entry be reversed?
  *
- * Mirrors `JournalEntryEntityServer.generateReversal`'s guard:
+ * Mirrors `JournalEntryEntityServer.GenerateReversal`'s guard:
+ *  - never reverse a Voided entry (it never left the subledger and was never posted; a reversal
+ *    would post an unbacked offset to the ERP),
  *  - never reverse twice (already has a reversal pointing back at it),
  *  - never reverse a reversal — by EITHER signal: the back-pointer (`ReversesJournalEntryID`) or
  *    the type. Both are checked because they are set independently, and a reversal chain is how
  *    you get an infinite Dr/Cr loop.
  *
- * Note it is deliberately status-INDEPENDENT: a Batched/GLPosted entry is still reversible (that
- * is the whole point of a reversal — you cannot delete posted history, you offset it).
+ * Pending, Batched, and GLPosted entries are all reversible (the point of a reversal is that
+ * posted history cannot be deleted, only offset).
  */
 export function canReverse(entry: ReversalCandidate): boolean {
+  if (entry.Status === 'Voided') return false;
   if (entry.ReversedByJournalEntryID) return false;
   if (entry.ReversesJournalEntryID) return false;
   if (entry.EntryType === 'Reversal') return false;
@@ -42,6 +46,7 @@ export function canReverse(entry: ReversalCandidate): boolean {
 
 /** Why the reverse verb is unavailable — shown as the disabled button's tooltip. */
 export function reversalBlockedReason(entry: ReversalCandidate): string | null {
+  if (entry.Status === 'Voided') return 'A voided entry was never posted; there is nothing to reverse.';
   if (entry.ReversedByJournalEntryID) return 'This entry has already been reversed.';
   if (entry.ReversesJournalEntryID || entry.EntryType === 'Reversal') return 'A reversal entry cannot itself be reversed.';
   return null;
@@ -51,7 +56,7 @@ export function reversalBlockedReason(entry: ReversalCandidate): string | null {
  * The set of entries C.8 is DESIGNED to hold behind the CFO gate: a Manual entry still Pending.
  *
  * ⚠ The gate is NOT ENFORCED TODAY — do not let the UI claim otherwise. `JournalEntry.Status` has
- * only three values (`Pending | Batched | GLPosted`); there is no `Approved` state, and the server's
+ * four values (`Pending | Batched | GLPosted | Voided`); there is no `Approved` state, and the server's
  * candidate filter (`pendingCandidateFilter`, JournalEntryBatchEngine.ts) selects on `Status='Pending'` with
  * no entry-type exclusion. So a Manual Pending entry IS batchable right now, and any copy saying
  * "cannot be batched until approved" is false.

@@ -1339,7 +1339,7 @@ export const mjBizAppsAccountingJournalEntrySchema = z.object({
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: MJ_BizApps_Accounting: Journal Entry Types (vwJournalEntryTypes.ID)
         * * Description: The JournalEntryType classifying this entry (issue #24, BA-D29). Accounting seeds its own ledger-mechanics types; consuming apps seed their domain types as rows.`),
-    Status: z.union([z.literal('Batched'), z.literal('GLPosted'), z.literal('Pending')]).describe(`
+    Status: z.union([z.literal('Batched'), z.literal('GLPosted'), z.literal('Pending'), z.literal('Voided')]).describe(`
         * * Field Name: Status
         * * Display Name: Status
         * * SQL Data Type: nvarchar(20)
@@ -1349,7 +1349,8 @@ export const mjBizAppsAccountingJournalEntrySchema = z.object({
     *   * Batched
     *   * GLPosted
     *   * Pending
-        * * Description: Lifecycle state: Pending | Batched | GLPosted (BA-D6). Locked after Batched; only GLPosted transition and GL-roundtrip fields may change.`),
+    *   * Voided
+        * * Description: Lifecycle state: Pending | Batched | GLPosted | Voided (BA-D6). Locked after Batched; only GLPosted transition and GL-roundtrip fields may change. Voided is terminal and reached only from Pending in no batch: the entry never reaches a batch, the ERP or a balance, and it and its lines are frozen.`),
     Description: z.string().nullable().describe(`
         * * Field Name: Description
         * * Display Name: Description
@@ -1468,6 +1469,22 @@ export const mjBizAppsAccountingJournalEntrySchema = z.object({
         * * Display Name: Linked Record UUID
         * * SQL Data Type: uniqueidentifier
         * * Description: The UUID inside LinkedRecordID (a bare UUID or the 'ID|<uuid>' composite-key form), computed and stored so lookups by (LinkedEntityID, LinkedRecordUUID) can use an index. NULL when LinkedRecordID holds no UUID. Read-only.`),
+    VoidReason: z.string().nullable().describe(`
+        * * Field Name: VoidReason
+        * * Display Name: Void Reason
+        * * SQL Data Type: nvarchar(1000)
+        * * Description: Why this entry was voided instead of posted. Required when Status = Voided and empty otherwise (CK_JournalEntry_VoidAudit).`),
+    VoidedAt: z.date().nullable().describe(`
+        * * Field Name: VoidedAt
+        * * Display Name: Voided At
+        * * SQL Data Type: datetimeoffset
+        * * Description: When the entry was voided. Required when Status = Voided and empty otherwise.`),
+    VoidedByUserID: z.string().nullable().describe(`
+        * * Field Name: VoidedByUserID
+        * * Display Name: Voided By User ID
+        * * SQL Data Type: uniqueidentifier
+        * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
+        * * Description: User who voided the entry. Required when Status = Voided and empty otherwise.`),
     Company: z.string().nullable().describe(`
         * * Field Name: Company
         * * Display Name: Company Name
@@ -1507,6 +1524,10 @@ export const mjBizAppsAccountingJournalEntrySchema = z.object({
     ApprovedByUser: z.string().nullable().describe(`
         * * Field Name: ApprovedByUser
         * * Display Name: Approved By User
+        * * SQL Data Type: nvarchar(100)`),
+    VoidedByUser: z.string().nullable().describe(`
+        * * Field Name: VoidedByUser
+        * * Display Name: Voided By User
         * * SQL Data Type: nvarchar(100)`),
     AnomalyOutcome: z.string().describe(`
         * * Field Name: AnomalyOutcome
@@ -6269,7 +6290,6 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     * * Table-Level: Approval level and the user who requested approval must either both be provided or both be left blank
     * * Table-Level: A journal entry assigned to a batch cannot have an approval level unless it has been approved
     * * Table-Level: If a record's status is set to 'GLPosted', a GL Posted Date must be provided to record when the transaction was posted.
-    * * Table-Level: A journal entry must either be in 'Pending' status or be associated with a journal entry batch. Journal entries with any other status are required to have a batch assigned.
     * * Table-Level: Both the Linked Entity and Linked Record must be provided together, or both must be left empty, to ensure a complete link reference.
     * * Table-Level: A journal entry cannot be reversed by itself. The reversing journal entry must be a different record to prevent self-referential errors.
     * * Table-Level: A journal entry cannot reverse itself. The reversed journal entry reference must be different from the journal entry's own ID.
@@ -6283,7 +6303,6 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
         this.ValidateApprovalLevelAndRequestedByUser(result);
         this.ValidateApprovalLevelWithJournalEntryBatchID(result);
         this.ValidateGLPostedAtWhenStatusIsGLPosted(result);
-        this.ValidateJournalEntryBatchIDRequiredWhenNotPending(result);
         this.ValidateLinkedEntityAndRecordBothOrNeither(result);
         this.ValidateReversedByJournalEntryIDNotEqualToID(result);
         this.ValidateReversesJournalEntryIDNotEqualToID(result);
@@ -6359,23 +6378,6 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     			"GLPostedAt",
     			"A GL Posted Date must be specified when the status is GLPosted.",
     			this.GLPostedAt,
-    			ValidationErrorType.Failure
-    		));
-    	}
-    }
-
-    /**
-    * A journal entry must either be in 'Pending' status or be associated with a journal entry batch. Journal entries with any other status are required to have a batch assigned.
-    * @param result - the ValidationResult object to add any errors or warnings to
-    * @public
-    * @method
-    */
-    public ValidateJournalEntryBatchIDRequiredWhenNotPending(result: ValidationResult) {
-    	if (this.Status !== "Pending" && this.JournalEntryBatchID == null) {
-    		result.Errors.push(new ValidationErrorInfo(
-    			"JournalEntryBatchID",
-    			"A Journal Entry Batch ID is required for journal entries that are not in 'Pending' status.",
-    			this.JournalEntryBatchID,
     			ValidationErrorType.Failure
     		));
     	}
@@ -6513,12 +6515,13 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     *   * Batched
     *   * GLPosted
     *   * Pending
-    * * Description: Lifecycle state: Pending | Batched | GLPosted (BA-D6). Locked after Batched; only GLPosted transition and GL-roundtrip fields may change.
+    *   * Voided
+    * * Description: Lifecycle state: Pending | Batched | GLPosted | Voided (BA-D6). Locked after Batched; only GLPosted transition and GL-roundtrip fields may change. Voided is terminal and reached only from Pending in no batch: the entry never reaches a batch, the ERP or a balance, and it and its lines are frozen.
     */
-    get Status(): 'Batched' | 'GLPosted' | 'Pending' {
+    get Status(): 'Batched' | 'GLPosted' | 'Pending' | 'Voided' {
         return this.Get('Status');
     }
-    set Status(value: 'Batched' | 'GLPosted' | 'Pending') {
+    set Status(value: 'Batched' | 'GLPosted' | 'Pending' | 'Voided') {
         this.Set('Status', value);
     }
 
@@ -6792,6 +6795,46 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     }
 
     /**
+    * * Field Name: VoidReason
+    * * Display Name: Void Reason
+    * * SQL Data Type: nvarchar(1000)
+    * * Description: Why this entry was voided instead of posted. Required when Status = Voided and empty otherwise (CK_JournalEntry_VoidAudit).
+    */
+    get VoidReason(): string | null {
+        return this.Get('VoidReason');
+    }
+    set VoidReason(value: string | null) {
+        this.Set('VoidReason', value);
+    }
+
+    /**
+    * * Field Name: VoidedAt
+    * * Display Name: Voided At
+    * * SQL Data Type: datetimeoffset
+    * * Description: When the entry was voided. Required when Status = Voided and empty otherwise.
+    */
+    get VoidedAt(): Date | null {
+        return this.Get('VoidedAt');
+    }
+    set VoidedAt(value: Date | null) {
+        this.Set('VoidedAt', value);
+    }
+
+    /**
+    * * Field Name: VoidedByUserID
+    * * Display Name: Voided By User ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
+    * * Description: User who voided the entry. Required when Status = Voided and empty otherwise.
+    */
+    get VoidedByUserID(): string | null {
+        return this.Get('VoidedByUserID');
+    }
+    set VoidedByUserID(value: string | null) {
+        this.Set('VoidedByUserID', value);
+    }
+
+    /**
     * * Field Name: Company
     * * Display Name: Company Name
     * * SQL Data Type: nvarchar(50)
@@ -6879,6 +6922,15 @@ export class mjBizAppsAccountingJournalEntryEntity extends BaseEntity<mjBizAppsA
     */
     get ApprovedByUser(): string | null {
         return this.Get('ApprovedByUser');
+    }
+
+    /**
+    * * Field Name: VoidedByUser
+    * * Display Name: Voided By User
+    * * SQL Data Type: nvarchar(100)
+    */
+    get VoidedByUser(): string | null {
+        return this.Get('VoidedByUser');
     }
 
     /**

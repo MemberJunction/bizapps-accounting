@@ -21,12 +21,12 @@ const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
 type JEStatus = mjBizAppsAccountingJournalEntryEntity['Status'];
 
 /**
- * The ledger status lifecycle. Only three values and they ARE the screen's semantic spine (the
- * filter chips read Pending → Batched → GLPosted in lifecycle order, which no metadata ordering
- * gives us), so the list is stated here — but typed as `JEStatus[]`, so if CodeGen ever widens the
- * CHECK constraint this line fails to compile rather than silently omitting a status.
+ * The ledger status lifecycle. Four values (`Pending → Batched → GLPosted`, plus terminal `Voided`)
+ * and they ARE the screen's semantic spine (the filter chips read in lifecycle order, which no
+ * metadata ordering gives us), so the list is stated here — typed as `JEStatus[]` so every value
+ * stays checked against CodeGen.
  */
-const STATUSES: readonly JEStatus[] = ['Pending', 'Batched', 'GLPosted'] as const;
+const STATUSES: readonly JEStatus[] = ['Pending', 'Batched', 'GLPosted', 'Voided'] as const;
 
 /**
  * The window picker's value: one of the shared presets, or `custom` once the user edits the calendar

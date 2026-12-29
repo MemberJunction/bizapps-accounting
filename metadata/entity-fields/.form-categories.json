@@ -781,5 +781,41 @@
       "lastModified": "2026-10-20T12:29:55.071Z",
       "checksum": "d02dae4375485bc9c7b7ca3753ec15a883ae01c77816fe659668d9dea4280128"
     }
+  },
+  {
+    "fields": {
+      "Category": "Void Information",
+      "GeneratedFormSection": "Category"
+    },
+    "primaryKey": {
+      "ID": "@lookup:MJ: Entity Fields.EntityID=@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entries&Name=VoidReason"
+    }
+  },
+  {
+    "fields": {
+      "Category": "Void Information",
+      "GeneratedFormSection": "Category"
+    },
+    "primaryKey": {
+      "ID": "@lookup:MJ: Entity Fields.EntityID=@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entries&Name=VoidedAt"
+    }
+  },
+  {
+    "fields": {
+      "Category": "Void Information",
+      "GeneratedFormSection": "Category"
+    },
+    "primaryKey": {
+      "ID": "@lookup:MJ: Entity Fields.EntityID=@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entries&Name=VoidedByUserID"
+    }
+  },
+  {
+    "fields": {
+      "Category": "Void Information",
+      "GeneratedFormSection": "Category"
+    },
+    "primaryKey": {
+      "ID": "@lookup:MJ: Entity Fields.EntityID=@lookup:MJ: Entities.Name=MJ_BizApps_Accounting: Journal Entries&Name=VoidedByUser"
+    }
   }
 ]

@@ -225,12 +225,19 @@ const RECORD_UUID_VIEWS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * PostgreSQL only: columns its base views do not return, so they must NOT be registered (MJ's refresh
- * deletes such a field, and these 314-338 character generated expressions overflow
- * EntityField.DefaultValue). See V202612170200__v7.1.x__RecordUUID_EntityFields.pg.sql. The exemption
- * holds only while no later PG migration recreates one of the views, which the test below enforces.
+ * PostgreSQL only: #563 columns whose PG base views have not yet been recreated, so they are not
+ * returned and must NOT be registered (MJ's refresh deletes such a field, and their 314-338 char
+ * generated expressions overflow EntityField.DefaultValue). See
+ * V202612170200__v7.1.x__RecordUUID_EntityFields.pg.sql.
+ *
+ * `JournalEntry.LinkedRecordUUID` left this set in V202612171600 (golive #378), which recreated
+ * `vwJournalEntriesGenerated`, shortened its generated expression to 178 characters, and registered
+ * the field. The remaining exemptions hold only while no later PG migration recreates their views.
  */
-const PG_NOT_IN_BASE_VIEW = new Set(Object.keys(RECORD_UUID_VIEWS));
+const PG_NOT_IN_BASE_VIEW = new Set([
+  'GLAccountLink.RecordUUID',
+  'FinanceException.SourceRecordUUID',
+]);
 
 const key = (c: AddedColumn): string => `${c.table}.${c.column}`;
 
@@ -284,7 +291,7 @@ describe('every column a migration adds is registered and generated (issue #563)
   it('postgresql: no later migration recreates a view that would start returning an unregistered #563 column', () => {
     const migrations = loadMigrations('postgresql');
     const exempt = liveAddedColumns('postgresql').filter((c) => PG_NOT_IN_BASE_VIEW.has(key(c)));
-    expect(exempt).toHaveLength(3);
+    expect(exempt).toHaveLength(2);
     const recreated = exempt.flatMap((c) =>
       RECORD_UUID_VIEWS[key(c)].filter((v) => refreshesOrRecreates(v, sqlAfter(c, migrations))).map((v) => `${v} (for ${key(c)})`),
     );
@@ -327,15 +334,15 @@ describe('the #563 fix stays safe on every platform and host', () => {
     return updates;
   }
 
-  it('postgresql: no migration registers a #563 column (a converted copy of the T-SQL twin would)', () => {
-    // The PG twin is hand-written: converting the T-SQL file emits these three inserts, which MJ's PG
+  it('postgresql: no migration registers an exempt #563 column (a converted copy of the T-SQL twin would)', () => {
+    // The PG twin is hand-written: converting the T-SQL file emits these inserts, which MJ's PG
     // refresh would delete (the views do not return the columns) or which would overflow
     // EntityField.DefaultValue (MJ#6511) once a view does.
     const migrations = loadMigrations('postgresql');
     const blocks = entityFieldInsertBlocks(migrations);
     const entities = entitiesByTable(migrations);
     const exempt = liveAddedColumns('postgresql').filter((c) => PG_NOT_IN_BASE_VIEW.has(key(c)));
-    expect(exempt).toHaveLength(3);
+    expect(exempt).toHaveLength(2);
     const registered = exempt.filter((c) => isRegistered(c, blocks, entities)).map(key);
     expect(registered, 'keep migrations-pg/*RecordUUID_EntityFields.pg.sql hand-written; do not re-convert it').toEqual([]);
   });
