@@ -395,10 +395,10 @@ describe('JournalEntryBatchDispatchDashboardComponent — a Pending batch (goliv
     expect(dashboard.ActionMessageIsError).toBe(false);
   });
 
-  it('sends a rejection with its reason as the decision notes', async () => {
+  it('routes a rejection through unified Cancel with its reason (#567)', async () => {
     const dashboard = await render();
     await giveReason(dashboard, (row) => dashboard.OnRecordDecision(row, 'Rejected'), '  Wrong period  ');
-    expect(decisionCalls).toEqual([{ Decision: 'Rejected', Notes: 'Wrong period' }]);
+    expect(cancelCalls).toEqual([{ Reason: 'Wrong period', Confirm: false }]);
     expect(dashboard.Dialog.Batch, 'the dialog closed').toBeNull();
   });
 
@@ -406,7 +406,7 @@ describe('JournalEntryBatchDispatchDashboardComponent — a Pending batch (goliv
     const dashboard = await render();
     await giveReason(dashboard, (row) => dashboard.OnRecordDecision(row, 'Rejected'), answer);
     expect(dashboard.Dialog.CanConfirm).toBe(false);
-    expect(decisionCalls).toEqual([]);
+    expect(cancelCalls).toEqual([]);
   });
 
   it('does not reject when the dialog is closed', async () => {
@@ -414,29 +414,29 @@ describe('JournalEntryBatchDispatchDashboardComponent — a Pending batch (goliv
     await dashboard.OnRecordDecision(dashboard.Batches[0], 'Rejected');
     dashboard.Dialog.Reason = 'Wrong period';
     dashboard.DismissDialog();
-    expect(decisionCalls).toEqual([]);
+    expect(cancelCalls).toEqual([]);
     expect(dashboard.Dialog.Batch).toBeNull();
   });
 
   // #307: the reason becomes the batch's CancelReason, so a longer one is held back, with the text kept.
-  it('holds back a rejection reason longer than the batch holds, keeping the text, and sends the shortened one', async () => {
+  it('holds back a cancel reason longer than the batch holds, keeping the text, and sends the shortened one', async () => {
     const tooLong = 'Wrong period, see the close notes';
     const dashboard = await render();
     await giveReason(dashboard, (row) => dashboard.OnRecordDecision(row, 'Rejected'), tooLong);
-    expect(decisionCalls).toEqual([]);
+    expect(cancelCalls).toEqual([]);
     expect(dashboard.Dialog.Reason).toBe(tooLong);
     expect(dashboard.Dialog.ReasonProblem).toBe(`This reason is ${tooLong.length} characters; the limit is ${CANCEL_REASON_MAX_LENGTH}.`);
 
     dashboard.Dialog.Reason = 'Wrong period';
     await dashboard.ConfirmDialog();
-    expect(decisionCalls).toEqual([{ Decision: 'Rejected', Notes: 'Wrong period' }]);
+    expect(cancelCalls).toEqual([{ Reason: 'Wrong period', Confirm: false }]);
   });
 
   it('accepts a reason at the limit, measured without surrounding spaces', async () => {
     const atLimit = 'x'.repeat(CANCEL_REASON_MAX_LENGTH);
     const dashboard = await render();
     await giveReason(dashboard, (row) => dashboard.OnRecordDecision(row, 'Rejected'), `  ${atLimit}  `);
-    expect(decisionCalls).toEqual([{ Decision: 'Rejected', Notes: atLimit }]);
+    expect(cancelCalls).toEqual([{ Reason: atLimit, Confirm: false }]);
   });
 
   it('holds back a cancel reason longer than the batch holds', async () => {
@@ -473,7 +473,6 @@ describe('JournalEntryBatchDispatchDashboardComponent — the reason dialog (#40
   });
 
   it.each([
-    ['Reject', 'Reject this batch', 'Reject batch'],
     ['Archive', 'Archive this batch', 'Archive batch'],
     ['Cancel', 'Cancel this batch', 'Cancel batch'],
   ])('%s opens the dialog, confirm left and Keep batch right', async (action, title, confirmLabel) => {
@@ -649,17 +648,18 @@ describe('JournalEntryBatchDispatchDashboardComponent — who sees Approve, Reje
     return buttons.map(b => b.textContent?.trim() ?? '');
   }
 
-  it("shows the company's approver Approve and Reject on a Pending batch", async () => {
+  it("shows the company's approver Approve and unified Cancel (no Reject) on a Pending batch (#567)", async () => {
     const actions = await actionsFor(APPROVER_USER_ID);
     expect(actions).toContain('Approve');
-    expect(actions).toContain('Reject');
+    expect(actions).toContain('Cancel');
+    expect(actions).not.toContain('Reject');
   });
 
-  it('shows the approver Approve and Reject on a batch they built (golive #450)', async () => {
+  it('shows the approver Approve and unified Cancel on a batch they built (golive #450, #567)', async () => {
     listed = { ...batchRow('Pending'), BatchedByUserID: APPROVER_USER_ID };
     const actions = await actionsFor(APPROVER_USER_ID);
     expect(actions).toContain('Approve');
-    expect(actions).toContain('Reject');
+    expect(actions).not.toContain('Reject');
     expect(actions, 'the builder may still cancel it').toContain('Cancel');
   });
 

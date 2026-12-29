@@ -18,6 +18,7 @@ import {
   ClearFinanceExceptionOperation,
   GetFinanceExceptionTypesOperation,
   RaiseFinanceExceptionsOperation,
+  ResolveFinanceExceptionsOperation,
 } from '../FinanceExceptionOperations.js';
 import {
   FINANCE_EXCEPTIONS_CLEAR_AUTH,
@@ -575,5 +576,122 @@ describe('Accounting.GetFinanceExceptionTypes', () => {
       Success: true,
       Types: [{ Code: 'PROGRESS_UNATTESTED', IsActive: false, Configuration: { MaxDaysWithoutAttestation: 35 } }],
     });
+  });
+});
+
+describe('Accounting.ResolveFinanceExceptions (golive #356)', () => {
+  const resolve = (
+    s: ReturnType<typeof stubProvider>,
+    resolutions: Array<{ TypeCode: string; DedupeKey: string; Note: string }>,
+    caller: UserInfo = SYSTEM_USER,
+  ) => new ResolveFinanceExceptionsOperation().ExecuteServer({ Resolutions: resolutions }, context(s.provider, caller));
+
+  it('declares RequiresSystemUser = true on the registered operation class', () => {
+    expect(new ResolveFinanceExceptionsOperation().RequiresSystemUser).toBe(true);
+  });
+
+  it('auto-closes an Open exception as Corrected with the system user as reviewer and the trimmed note', async () => {
+    const s = stubProvider({
+      existing: [{ ID: EXCEPTION_ID, FinanceExceptionTypeID: TYPES[0].ID, DedupeKey: 'ORD-100', Status: 'Open' }],
+      stored: { ID: EXCEPTION_ID, Status: 'Open', FinanceExceptionTypeID: TYPES[0].ID, DedupeKey: 'ORD-100' },
+    });
+    const result = await resolve(s, [
+      { TypeCode: TYPES[0].Code, DedupeKey: 'ORD-100', Note: '  Order confirmed on 2026-12-28.  ' },
+    ]);
+    expect(result.Output).toEqual({
+      Success: true,
+      Results: [{ Index: 0, FinanceExceptionID: EXCEPTION_ID, Closed: true, Status: 'Corrected' }],
+    });
+    expect(s.saved).toHaveLength(1);
+    expect(s.saved[0]).toMatchObject({
+      ID: EXCEPTION_ID,
+      Status: 'Corrected',
+      ReviewedByUserID: SYSTEM_USER.ID,
+      ReviewNote: 'Order confirmed on 2026-12-28.',
+    });
+    expect(s.saved[0].ReviewedAt).toBeInstanceOf(Date);
+    expect(s.tx.begin).toHaveBeenCalledTimes(1);
+    expect(s.tx.commit).toHaveBeenCalledTimes(1);
+  });
+
+  it('is an idempotent no-op when no matching row exists or when the row is already Reviewed or Corrected', async () => {
+    const reviewedId = '55555555-5555-4555-8555-555555555501';
+    const correctedId = '55555555-5555-4555-8555-555555555502';
+    const s = stubProvider({
+      existing: [
+        { ID: reviewedId, FinanceExceptionTypeID: TYPES[0].ID, DedupeKey: 'ORD-200', Status: 'Reviewed' },
+        { ID: correctedId, FinanceExceptionTypeID: TYPES[0].ID, DedupeKey: 'ORD-300', Status: 'Corrected' },
+      ],
+    });
+    const result = await resolve(s, [
+      { TypeCode: TYPES[0].Code, DedupeKey: 'ORD-MISSING', Note: 'Fixed.' },
+      { TypeCode: TYPES[0].Code, DedupeKey: 'ORD-200', Note: 'Fixed.' },
+      { TypeCode: TYPES[0].Code, DedupeKey: 'ORD-300', Note: 'Fixed.' },
+    ]);
+    expect(result.Output).toEqual({
+      Success: true,
+      Results: [
+        { Index: 0, Closed: false, Status: 'NotFound' },
+        { Index: 1, FinanceExceptionID: reviewedId, Closed: false, Status: 'Reviewed' },
+        { Index: 2, FinanceExceptionID: correctedId, Closed: false, Status: 'Corrected' },
+      ],
+    });
+    expect(s.saved).toHaveLength(0);
+  });
+
+  it('handles duplicate keys in the same call without saving twice', async () => {
+    const s = stubProvider({
+      existing: [{ ID: EXCEPTION_ID, FinanceExceptionTypeID: TYPES[0].ID, DedupeKey: 'ORD-100', Status: 'Open' }],
+      stored: { ID: EXCEPTION_ID, Status: 'Open', FinanceExceptionTypeID: TYPES[0].ID, DedupeKey: 'ORD-100' },
+    });
+    const result = await resolve(s, [
+      { TypeCode: TYPES[0].Code, DedupeKey: 'ORD-100', Note: 'Fixed first.' },
+      { TypeCode: TYPES[0].Code, DedupeKey: 'ord-100', Note: 'Fixed second.' },
+    ]);
+    expect(result.Output).toEqual({
+      Success: true,
+      Results: [
+        { Index: 0, FinanceExceptionID: EXCEPTION_ID, Closed: true, Status: 'Corrected' },
+        { Index: 1, FinanceExceptionID: EXCEPTION_ID, Closed: false, Status: 'Corrected' },
+      ],
+    });
+    expect(s.saved).toHaveLength(1);
+  });
+
+  it('joins an existing transaction without opening or committing its own', async () => {
+    const s = stubProvider({
+      transactionDepth: 1,
+      existing: [{ ID: EXCEPTION_ID, FinanceExceptionTypeID: TYPES[0].ID, DedupeKey: 'ORD-100', Status: 'Open' }],
+      stored: { ID: EXCEPTION_ID, Status: 'Open', FinanceExceptionTypeID: TYPES[0].ID, DedupeKey: 'ORD-100' },
+    });
+    const result = await resolve(s, [{ TypeCode: TYPES[0].Code, DedupeKey: 'ORD-100', Note: 'Confirmed.' }]);
+    expect(result.Output?.Success).toBe(true);
+    expect(s.tx.begin).not.toHaveBeenCalled();
+    expect(s.tx.commit).not.toHaveBeenCalled();
+  });
+
+  it('uses advisory locks and FOR UPDATE on PostgreSQL', async () => {
+    const s = stubProvider({
+      platform: 'postgresql',
+      existing: [{ ID: EXCEPTION_ID, FinanceExceptionTypeID: TYPES[0].ID, DedupeKey: 'ORD-100', Status: 'Open' }],
+      stored: { ID: EXCEPTION_ID, Status: 'Open', FinanceExceptionTypeID: TYPES[0].ID, DedupeKey: 'ORD-100' },
+    });
+    const result = await resolve(s, [{ TypeCode: TYPES[0].Code, DedupeKey: 'ORD-100', Note: 'Confirmed.' }]);
+    expect(result.Output?.Success).toBe(true);
+    const sqls = s.executeSQL.mock.calls.map(c => c[0] as string);
+    expect(sqls[0]).toContain('pg_advisory_xact_lock');
+    expect(sqls[1]).toContain('FOR UPDATE');
+  });
+
+  it('fails atomically and writes nothing on malformed input or unknown type', async () => {
+    const s = stubProvider();
+    const result = await resolve(s, [
+      { TypeCode: TYPES[0].Code, DedupeKey: 'ORD-100', Note: '   ' },
+      { TypeCode: 'NO_SUCH_TYPE', DedupeKey: 'ORD-200', Note: 'Fixed.' },
+    ]);
+    expect(result.Output?.Success).toBe(false);
+    expect(result.Output?.Errors?.map(e => e.Code)).toEqual(['NOTE_REQUIRED', 'TYPE_UNKNOWN']);
+    expect(s.saved).toHaveLength(0);
+    expect(s.tx.begin).not.toHaveBeenCalled();
   });
 });

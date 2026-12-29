@@ -91,7 +91,7 @@ import { JournalEntryEntityServer } from './JournalEntryEntityServer.js';
 import { BusinessCentralAccountNumberError } from './GLAccountEntityServer.js';
 import { JournalEntryBatchEntityServer, type ERPNotPostedBasis, type JournalEntryBatchCancelOptions } from './JournalEntryBatchEntityServer.js';
 import { JournalEntryBatchDispatchServices } from './JournalEntryBatchDispatchServices.js';
-import { GetJournalEntryBatchSummaryEntryType } from './JournalEntryTypes.js';
+import { GetJournalEntryBatchSummaryEntryType, LookupJournalEntryTypeByCode } from './JournalEntryTypes.js';
 import { sqlGuidLiteral } from './SqlGuards.js';
 import { AddDays, FromCalendarDay, IsBeforeDay, ToCalendarDay, type CalendarDay } from '@mj-biz-apps/common-entities';
 import { loadBoundDay, loadPostingDay, type DateBound } from './BusinessDay.js';
@@ -1186,6 +1186,32 @@ export interface JournalEntryBatchCancelGate {
   recordCancellation(batchId: string, cancellation: RecordedCancellation, contextUser: UserInfo): Promise<void>;
   /** Record an archive on the approval Task, closing it when the batch was never approved (golive #325). */
   recordArchive(batchId: string, archive: RecordedArchive, contextUser: UserInfo): Promise<void>;
+  /** Throw unless the user may place or release a hold on the batch (golive #567): company approver or builder. */
+  assertMayHold?(batchId: string, contextUser: UserInfo): Promise<void>;
+  /** Throw unless the user may unarchive an Archived batch (golive #567): company approver or Finance role. */
+  assertMayUnarchive?(batchId: string, contextUser: UserInfo): Promise<void>;
+  /** Record placing a batch On Hold on its approval Task (reopening the Task if held from Approved). */
+  recordHold?(batchId: string, hold: RecordedHold, contextUser: UserInfo): Promise<void>;
+  /** Record releasing an On Hold batch back to Pending on its approval Task. */
+  recordReleaseHold?(batchId: string, release: RecordedReleaseHold, contextUser: UserInfo): Promise<void>;
+  /** Record unarchiving an Archived batch back to Pending on its approval Task and reopen it. */
+  recordUnarchive?(batchId: string, unarchive: RecordedUnarchive, contextUser: UserInfo): Promise<void>;
+}
+
+/** What placing a batch On Hold records on the approval Task (golive #567). */
+export interface RecordedHold {
+  reason: string;
+  fromStatus: string;
+}
+
+/** What releasing an On Hold batch records on the approval Task (golive #567). */
+export interface RecordedReleaseHold {
+  reason: string | null;
+}
+
+/** What unarchiving an Archived batch records on the approval Task (golive #567). */
+export interface RecordedUnarchive {
+  reason: string;
 }
 
 /** What an archive records on the approval Task (golive #325). */
@@ -1443,9 +1469,73 @@ export async function regenerateJournalEntryBatch(
 
 // ─── approveJournalEntryBatch ────────────────────────────────────────────────────────────
 
-/** The human sign-off: Pending → Approved (+audit). Content freezes here (trg_JournalEntryBatch_Immutability). */
+/** Pending recognition entries tied to the same source records as a batch's members (golive #567 decision #2). */
+export interface PendingRecognitionWarningInfo {
+  count: number;
+  entryNumbers: string[];
+  warning: string | null;
+}
+
+/**
+ * Find pending RevenueRecognition journal entries whose LinkedRecordID matches any member entry in
+ * `batchId` (golive #567 decision #2). Placing a booking batch On Hold does NOT hold those
+ * recognition entries, so the caller warns the user about them.
+ */
+export async function findPendingRecognitionEntriesForBatch(
+  batchId: string,
+  contextUser: UserInfo,
+  provider: IMetadataProvider,
+): Promise<PendingRecognitionWarningInfo> {
+  const p = resolveProviders(provider);
+  const batch = await p.md.GetEntityObject<JournalEntryBatchEntityServer>(BATCH_ENTITY, contextUser);
+  if (!(await batch.Load(batchId))) return { count: 0, entryNumbers: [], warning: null };
+  const members = await batch.LoadMembers(true, contextUser);
+  const summaryId = batch.SummaryJournalEntryID?.toLowerCase() ?? '';
+  const linkedRecordIds = [
+    ...new Set(
+      members
+        .filter(m => m.ID.toLowerCase() !== summaryId && !!m.LinkedRecordID?.trim())
+        .map(m => m.LinkedRecordID!.trim()),
+    ),
+  ];
+  if (linkedRecordIds.length === 0) return { count: 0, entryNumbers: [], warning: null };
+
+  const revRecType = await LookupJournalEntryTypeByCode('RevenueRecognition', contextUser, provider);
+  if (!revRecType) return { count: 0, entryNumbers: [], warning: null };
+
+  const entryNumbers: string[] = [];
+  for (const chunk of chunkArray(linkedRecordIds, 200)) {
+    const escaped = chunk.map(id => `'${id.replace(/'/g, "''")}'`).join(',');
+    const res = await p.rv.RunView<{ EntryNumber: string }>(
+      {
+        EntityName: JE_ENTITY,
+        ExtraFilter: `CompanyID=${sqlGuidLiteral(batch.CompanyID, 'CompanyID')} AND Status='Pending' AND EntryTypeID=${sqlGuidLiteral(revRecType.ID, 'RevenueRecognition')} AND LinkedRecordID IN (${escaped})`,
+        Fields: ['EntryNumber'],
+        ResultType: 'simple',
+        BypassCache: true,
+        IgnoreMaxRows: true,
+      },
+      contextUser,
+    );
+    if (res.Success && res.Results?.length) {
+      entryNumbers.push(...res.Results.map(r => r.EntryNumber));
+    }
+  }
+  if (entryNumbers.length === 0) return { count: 0, entryNumbers: [], warning: null };
+  const preview = entryNumbers.slice(0, 5).join(', ') + (entryNumbers.length > 5 ? ` (+${entryNumbers.length - 5} more)` : '');
+  const warning =
+    `Note: ${entryNumbers.length} pending revenue recognition ${entryNumbers.length === 1 ? 'entry' : 'entries'} ` +
+    `(${preview}) belong to orders in this batch and remain Pending — placing this batch On Hold does not hold them.`;
+  return { count: entryNumbers.length, entryNumbers, warning };
+}
+
+/** The human sign-off: Pending|On Hold → Approved (+audit). Content freezes here (trg_JournalEntryBatch_Immutability). */
 export async function approveJournalEntryBatch(
-  batchId: string, approvedByUserId: string, contextUser: UserInfo, provider: IMetadataProvider,
+  batchId: string,
+  approvedByUserId: string,
+  contextUser: UserInfo,
+  provider: IMetadataProvider,
+  options?: { postingDate?: string | null },
 ): Promise<mjBizAppsAccountingJournalEntryBatchEntity> {
   // The batch records its approver from the context user (#447); a different ID here would be a
   // caller choosing whose approval is recorded.
@@ -1455,8 +1545,12 @@ export async function approveJournalEntryBatch(
   const p = resolveProviders(provider);
   const batch = await p.md.GetEntityObject<JournalEntryBatchEntityServer>(BATCH_ENTITY, contextUser);
   if (!(await batch.Load(batchId))) throw new Error(`The batch was not approved: batch ${batchId} was not found.`);
-  if (batch.Status !== 'Pending') throw new Error(`The batch was not approved: it is ${batch.Status}, and only a Pending batch can be approved.`);
-  if (!(await batch.Approve(contextUser))) throw new Error(`The batch was not approved: saving the approval failed: ${batch.LatestResult?.CompleteMessage ?? 'unknown error'}`);
+  if (batch.Status !== 'Pending' && batch.Status !== 'On Hold') {
+    throw new Error(`The batch was not approved: it is ${batch.Status}, and only a Pending or On Hold batch can be approved.`);
+  }
+  if (!(await batch.Approve(contextUser, options))) {
+    throw new Error(`The batch was not approved: saving the approval failed: ${batch.LatestResult?.CompleteMessage ?? 'unknown error'}`);
+  }
   return batch;
 }
 

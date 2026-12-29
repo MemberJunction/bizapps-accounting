@@ -1629,7 +1629,7 @@ export const mjBizAppsAccountingJournalEntryBatchSchema = z.object({
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
         * * Description: User (or system identity for scheduled runs) that performed the batch.`),
-    Status: z.union([z.literal('Approved'), z.literal('Archived'), z.literal('Cancelled'), z.literal('Failed'), z.literal('Pending'), z.literal('Posted'), z.literal('Sent')]).describe(`
+    Status: z.union([z.literal('Approved'), z.literal('Archived'), z.literal('Cancelled'), z.literal('Failed'), z.literal('On Hold'), z.literal('Pending'), z.literal('Posted'), z.literal('Sent')]).describe(`
         * * Field Name: Status
         * * Display Name: Status
         * * SQL Data Type: nvarchar(20)
@@ -1640,10 +1640,11 @@ export const mjBizAppsAccountingJournalEntryBatchSchema = z.object({
     *   * Archived
     *   * Cancelled
     *   * Failed
+    *   * On Hold
     *   * Pending
     *   * Posted
     *   * Sent
-        * * Description: Lifecycle: Pending | Approved | Sent | Posted | Failed | Cancelled | Archived. Pending is mutable/deletable; Approved locks content (human sign-off); Posted = the ERP confirmed posting; Failed is retried under the original approval and stays content-locked; Cancelled is terminal from Pending, Approved or Failed and RELEASES the member entries back to the candidate pool; Archived is terminal from Pending, Approved or Failed, makes no ERP call and KEEPS the member entries locked (trg_JournalEntryBatch_Immutability).`),
+        * * Description: Lifecycle: Pending | On Hold | Approved | Sent | Posted | Failed | Cancelled | Archived. On Hold keeps entries locked and skips dispatch/automated approval until released or approved (with posting date confirmation). Archived can be unarchived back to Pending with a reason.`),
     TotalEntries: z.number().describe(`
         * * Field Name: TotalEntries
         * * Display Name: Total Entries
@@ -1788,6 +1789,22 @@ export const mjBizAppsAccountingJournalEntryBatchSchema = z.object({
         * * Display Name: Seal Mismatch Detected At
         * * SQL Data Type: datetimeoffset
         * * Description: When a retry of this Failed batch found its journal already in the ERP and recorded it Posted, with no second post, although the batch no longer matched its approved-content seal (a summary line's dimension tags changed after approval). The local tags then differ from what the ERP holds; review them. NULL when the seal matched or the batch was never adopted this way.`),
+    HoldReason: z.string().nullable().describe(`
+        * * Field Name: HoldReason
+        * * Display Name: Hold Reason
+        * * SQL Data Type: nvarchar(1000)
+        * * Description: Why this batch was placed On Hold. Required when Status = On Hold (CK_JournalEntryBatch_HoldAudit).`),
+    HeldAt: z.date().nullable().describe(`
+        * * Field Name: HeldAt
+        * * Display Name: Held At
+        * * SQL Data Type: datetimeoffset
+        * * Description: UTC timestamp when this batch was placed On Hold. Required when Status = On Hold (CK_JournalEntryBatch_HoldAudit).`),
+    HeldByUserID: z.string().nullable().describe(`
+        * * Field Name: HeldByUserID
+        * * Display Name: Held By User
+        * * SQL Data Type: uniqueidentifier
+        * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
+        * * Description: User who placed this batch On Hold. Required when Status = On Hold (CK_JournalEntryBatch_HoldAudit).`),
     Company: z.string().nullable().describe(`
         * * Field Name: Company
         * * Display Name: Company
@@ -1823,6 +1840,10 @@ export const mjBizAppsAccountingJournalEntryBatchSchema = z.object({
     SentByUser: z.string().nullable().describe(`
         * * Field Name: SentByUser
         * * Display Name: Sent By User
+        * * SQL Data Type: nvarchar(100)`),
+    HeldByUser: z.string().nullable().describe(`
+        * * Field Name: HeldByUser
+        * * Display Name: Held By User
         * * SQL Data Type: nvarchar(100)`),
 });
 
@@ -7435,15 +7456,16 @@ export class mjBizAppsAccountingJournalEntryBatchEntity extends BaseEntity<mjBiz
     *   * Archived
     *   * Cancelled
     *   * Failed
+    *   * On Hold
     *   * Pending
     *   * Posted
     *   * Sent
-    * * Description: Lifecycle: Pending | Approved | Sent | Posted | Failed | Cancelled | Archived. Pending is mutable/deletable; Approved locks content (human sign-off); Posted = the ERP confirmed posting; Failed is retried under the original approval and stays content-locked; Cancelled is terminal from Pending, Approved or Failed and RELEASES the member entries back to the candidate pool; Archived is terminal from Pending, Approved or Failed, makes no ERP call and KEEPS the member entries locked (trg_JournalEntryBatch_Immutability).
+    * * Description: Lifecycle: Pending | On Hold | Approved | Sent | Posted | Failed | Cancelled | Archived. On Hold keeps entries locked and skips dispatch/automated approval until released or approved (with posting date confirmation). Archived can be unarchived back to Pending with a reason.
     */
-    get Status(): 'Approved' | 'Archived' | 'Cancelled' | 'Failed' | 'Pending' | 'Posted' | 'Sent' {
+    get Status(): 'Approved' | 'Archived' | 'Cancelled' | 'Failed' | 'On Hold' | 'Pending' | 'Posted' | 'Sent' {
         return this.Get('Status');
     }
-    set Status(value: 'Approved' | 'Archived' | 'Cancelled' | 'Failed' | 'Pending' | 'Posted' | 'Sent') {
+    set Status(value: 'Approved' | 'Archived' | 'Cancelled' | 'Failed' | 'On Hold' | 'Pending' | 'Posted' | 'Sent') {
         this.Set('Status', value);
     }
 
@@ -7872,6 +7894,55 @@ export class mjBizAppsAccountingJournalEntryBatchEntity extends BaseEntity<mjBiz
     */
     get SentByUser(): string | null {
         return this.Get('SentByUser');
+    }
+
+    /**
+    * * Field Name: HoldReason
+    * * Display Name: Hold Reason
+    * * SQL Data Type: nvarchar(1000)
+    * * Description: Why this batch was placed On Hold. Required when Status = On Hold (CK_JournalEntryBatch_HoldAudit).
+    */
+    get HoldReason(): string | null {
+        return this.Get('HoldReason');
+    }
+    set HoldReason(value: string | null) {
+        this.Set('HoldReason', value);
+    }
+
+    /**
+    * * Field Name: HeldAt
+    * * Display Name: Held At
+    * * SQL Data Type: datetimeoffset
+    * * Description: UTC timestamp when this batch was placed On Hold. Required when Status = On Hold (CK_JournalEntryBatch_HoldAudit).
+    */
+    get HeldAt(): Date | null {
+        return this.Get('HeldAt');
+    }
+    set HeldAt(value: Date | null) {
+        this.Set('HeldAt', value);
+    }
+
+    /**
+    * * Field Name: HeldByUserID
+    * * Display Name: Held By User
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
+    * * Description: User who placed this batch On Hold. Required when Status = On Hold (CK_JournalEntryBatch_HoldAudit).
+    */
+    get HeldByUserID(): string | null {
+        return this.Get('HeldByUserID');
+    }
+    set HeldByUserID(value: string | null) {
+        this.Set('HeldByUserID', value);
+    }
+
+    /**
+    * * Field Name: HeldByUser
+    * * Display Name: Held By User
+    * * SQL Data Type: nvarchar(100)
+    */
+    get HeldByUser(): string | null {
+        return this.Get('HeldByUser');
     }
 }
 

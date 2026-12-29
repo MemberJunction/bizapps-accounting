@@ -197,12 +197,20 @@ describe('JournalEntryBatchEntityServer — lifecycle invariants', () => {
     expect(transitionErrors(batch.Validate())).toEqual([]);
   });
 
-  it.each(['Pending', 'Sent', 'Posted', 'Cancelled'])('Archived → %s is rejected — Archived is terminal', (to) => {
+  it.each(['Sent', 'Posted', 'Cancelled'])('Archived → %s is rejected', (to) => {
     asSaved('Archived', archiveAudit);
     batch.Status = to as typeof batch.Status;
     const result = batch.Validate();
     expect(result.Success).toBe(false);
     expect(transitionErrors(result).length).toBe(1);
+  });
+
+  it('Archived → Pending is rejected on a plain save (must go through Unarchive, golive #567)', () => {
+    asSaved('Archived', archiveAudit);
+    batch.Status = 'Pending';
+    const result = batch.Validate();
+    expect(result.Success).toBe(false);
+    expect(result.Errors.some(e => /Unarchive/.test(e.Message))).toBe(true);
   });
 
   it('Sent → Archived is rejected — a sent batch may still be posting in the ERP', () => {
@@ -708,7 +716,7 @@ describe('JournalEntryBatchEntityServer — lifecycle invariants', () => {
 
     it.each(['Approved', 'Failed', 'Cancelled'])('refuses a %s batch', async (from) => {
       asSaved(from);
-      await expect(batch.Approve(approver)).rejects.toThrow(/only a Pending batch can be approved/);
+      await expect(batch.Approve(approver)).rejects.toThrow(/only a Pending or On Hold batch can be approved/);
       expect(save).not.toHaveBeenCalled();
     });
 

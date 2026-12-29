@@ -33,6 +33,7 @@ export type BatchListRow = Pick<
     mjBizAppsAccountingJournalEntryBatchEntity,
     | 'JournalEntryBatchNumber' | 'Status' | 'TargetSystem' | 'PostingDate' | 'TotalEntries' | 'TotalDebits'
     | 'Company' | 'CompanyID' | 'ExternalJournalEntryBatchRef' | 'ArchiveReason' | 'CancelReason'
+    | 'HoldReason' | 'HeldAt' | 'HeldByUserID' | 'HeldByUser'
 >;
 
 /** A posting-date range, each end a calendar day (`YYYY-MM-DD`) or blank for no limit on that side. */
@@ -45,7 +46,7 @@ export interface BatchDateRange {
 export const DEFAULT_BATCH_RANGE_DAYS = 90;
 
 /** Batches in these statuses still need someone to act, so they are listed whatever their date. */
-export const ALWAYS_LISTED_STATUSES: readonly string[] = ['Pending', 'Approved', 'Failed'];
+export const ALWAYS_LISTED_STATUSES: readonly string[] = ['Pending', 'On Hold', 'Approved', 'Failed'];
 
 /** The range the list opens with: the last 90 days by posting date, with no end. */
 export function DefaultBatchRange(today: string): BatchDateRange {
@@ -126,8 +127,9 @@ export function TargetSystemName(targetSystem: string | null | undefined): strin
     return label === 'the ERP' ? (targetSystem || 'Other') : label;
 }
 
-/** The reason a stopped batch carries, if it has one. */
+/** The reason a held or stopped batch carries, if it has one. */
 function stopReason(row: BatchListRow): string {
+    if (row.Status === 'On Hold') return row.HoldReason ?? '';
     if (row.Status === 'Archived') return row.ArchiveReason ?? '';
     return row.Status === 'Cancelled' ? (row.CancelReason ?? '') : '';
 }

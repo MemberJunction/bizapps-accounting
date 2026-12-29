@@ -127,14 +127,18 @@ export class JournalEntryBatchDispatchDashboardComponent extends BaseDashboard {
   public async OnRecordDecision(row: BatchRow, decision: JournalEntryBatchDecision): Promise<void> {
     if (row.Busy) return;
     if (decision === 'Rejected') {
-      this.openDialog(row, 'Reject');
+      this.openDialog(row, 'Cancel');
+      return;
+    }
+    if (row.Status === 'On Hold') {
+      this.openDialog(row, 'ApproveOnHold');
       return;
     }
     await this.runRowAction(row, () => this.recordDecision(row, decision));
   }
 
-  private async recordDecision(row: BatchRow, decision: JournalEntryBatchDecision, notes?: string): Promise<ReasonActionOutcome> {
-    const res = await this.client().RecordDecision(row.ID, decision, notes);
+  private async recordDecision(row: BatchRow, decision: JournalEntryBatchDecision, notes?: string, postingDate?: string): Promise<ReasonActionOutcome> {
+    const res = await this.client().RecordDecision(row.ID, decision, notes, postingDate);
     if (res.Success) {
       // A rejection reverses the preliminary lock: the batch is Cancelled and its entries return to the pool.
       const msg = decision === 'Rejected'
@@ -312,10 +316,35 @@ export class JournalEntryBatchDispatchDashboardComponent extends BaseDashboard {
 
   private runDialogAction(row: BatchRow, action: BatchAction, reason: string, confirmed: boolean): Promise<ReasonActionOutcome> {
     switch (action) {
-      case 'Reject': return this.recordDecision(row, 'Rejected', reason);
+      case 'ApproveOnHold': return this.recordDecision(row, 'Approved', undefined, this.Dialog.PostingDate.trim());
+      case 'Hold': return this.hold(row, reason);
+      case 'Unarchive': return this.unarchive(row, reason);
       case 'Archive': return this.archive(row, reason);
       default: return this.cancel(row, reason, confirmed);
     }
+  }
+
+  private async hold(row: BatchRow, reason: string): Promise<ReasonActionOutcome> {
+    const res = await this.client().HoldBatch(row.ID, reason);
+    if (res.Success) {
+      const warning = res.PendingRecognitionWarning ? ` ${res.PendingRecognitionWarning}` : '';
+      this.setActionMessage(`Placed batch ${row.JournalEntryBatchNumber} on hold.${warning}`, false);
+      await this.loadBatches();
+    } else {
+      this.setActionMessage(res.ErrorMessage ?? `Batch ${row.JournalEntryBatchNumber} was not placed on hold. Try again.`, true);
+    }
+    return 'Done';
+  }
+
+  private async unarchive(row: BatchRow, reason: string): Promise<ReasonActionOutcome> {
+    const res = await this.client().UnarchiveBatch(row.ID, reason);
+    if (res.Success) {
+      this.setActionMessage(`Unarchived batch ${row.JournalEntryBatchNumber}. It is now Pending.`, false);
+      await this.loadBatches();
+    } else {
+      this.setActionMessage(res.ErrorMessage ?? `Batch ${row.JournalEntryBatchNumber} was not unarchived. Try again.`, true);
+    }
+    return 'Done';
   }
 
   /** Run one row's server call with the row marked busy and the banner cleared. */

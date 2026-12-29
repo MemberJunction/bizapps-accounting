@@ -1,0 +1,33 @@
+[
+  {
+    "fields": {
+      "Name": "CFO Monthly Batch Decisions",
+      "CategoryID": "@lookup:MJ: Query Categories.Name=Accounting",
+      "UserQuestion": "Which journal entry batch decisions were made this month, by whom, in which roles, and with what outcome and notes?",
+      "Description": "Every decision recorded on a journal entry batch approval task, newest first, with the month it was decided in, the batch totals, the decider, the decider's MJ roles, the outcome and the notes. Supports the CFO's monthly review list of Senior Finance (AR) and delegated approval decisions (golive #354).",
+      "SQL": "@file:SQL/cfo-monthly-batch-decisions.sql",
+      "TechnicalDescription": "Reads __mj_BizAppsAccounting.vwJournalEntryBatches joined to __mj_BizAppsTasks.TaskDecision and TaskDecisionOutcome on ApprovalTaskID, linked to __mj_BizAppsCommon.Person, __mj.User and aggregated __mj.Role names. DecidedMonth is the first day of the UTC decision month. Ordered by DecidedAt DESC.",
+      "Status": "Approved",
+      "QualityRank": 8,
+      "ExecutionCostRank": 2,
+      "UsesTemplate": false
+    },
+    "relatedEntities": {
+      "MJ: Query SQLs": [
+        {
+          "fields": {
+            "QueryID": "@parent:ID",
+            "SQLDialectID": "@lookup:MJ: SQL Dialects.PlatformKey=postgresql",
+            "SQL": "@file:SQL/cfo-monthly-batch-decisions.pg.sql"
+          },
+          "primaryKey": {
+            "ID": "4A9C7E12-6F38-4D2B-9E15-8B2F4A6D1C90"
+          }
+        }
+      ]
+    },
+    "primaryKey": {
+      "ID": "B82E5F41-3C19-4A8E-8D24-7F9A1C3E6B05"
+    }
+  }
+]

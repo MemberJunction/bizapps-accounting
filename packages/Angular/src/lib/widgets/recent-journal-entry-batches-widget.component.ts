@@ -129,6 +129,7 @@ function recentBatchTone(status: RecentBatchStatus, isBalanced: boolean): Widget
     case 'Posted':
       return 'success';
     case 'Approved':
+    case 'On Hold':
       return 'warning';
     case 'Pending':
     case 'Sent':
@@ -144,7 +145,7 @@ function matchesStatusFilter(status: RecentBatchStatus, filter: RecentBatchScope
     case 'All':
       return true;
     case 'Active':
-      return status === 'Pending' || status === 'Approved' || status === 'Sent' || status === 'Failed';
+      return status === 'Pending' || status === 'On Hold' || status === 'Approved' || status === 'Sent' || status === 'Failed';
     case 'Posted':
       return status === 'Posted';
     case 'Failed':

@@ -35,21 +35,21 @@ const viewer = (fields: Partial<BatchFormViewer>): BatchFormViewer => ({
 });
 
 describe('BatchFormActionsFor', () => {
-    it('offers the approver the decision, archive and cancel on a pending batch', () => {
-        expect(BatchFormActionsFor(batch({}), viewer({}))).toEqual(['Approve', 'Reject', 'Archive', 'Cancel']);
+    it('offers the approver approve, hold, archive and unified cancel on a pending batch (#567)', () => {
+        expect(BatchFormActionsFor(batch({}), viewer({}))).toEqual(['Approve', 'Hold', 'Archive', 'Cancel']);
     });
 
     it('offers a batch operator who is not the approver archive on a pending batch, and nothing to decide', () => {
         expect(BatchFormActionsFor(batch({}), viewer({ UserID: '66666666-6666-4666-8666-666666666666', MayOperateBatches: true }))).toEqual(['Archive']);
     });
 
-    it('offers the builder cancel on their own pending batch, and no approval', () => {
-        expect(BatchFormActionsFor(batch({}), viewer({ UserID: BUILDER }))).toEqual(['Cancel']);
+    it('offers the builder hold and cancel on their own pending batch, and no approval', () => {
+        expect(BatchFormActionsFor(batch({}), viewer({ UserID: BUILDER }))).toEqual(['Hold', 'Cancel']);
     });
 
-    it('offers dispatch on an approved batch and retry on a failed one to a batch operator', () => {
+    it('offers dispatch and hold on an approved batch and retry on a failed one to a batch operator', () => {
         const operator = viewer({ MayOperateBatches: true });
-        expect(BatchFormActionsFor(batch({ Status: 'Approved', ApprovedByUserID: APPROVER }), operator)).toEqual(['Dispatch', 'Archive', 'Cancel']);
+        expect(BatchFormActionsFor(batch({ Status: 'Approved', ApprovedByUserID: APPROVER }), operator)).toEqual(['Dispatch', 'Hold', 'Archive', 'Cancel']);
         expect(BatchFormActionsFor(batch({ Status: 'Failed', ApprovedByUserID: APPROVER }), operator)).toEqual(['Retry', 'Archive', 'Cancel']);
     });
 
@@ -58,10 +58,11 @@ describe('BatchFormActionsFor', () => {
         expect(BatchFormActionsFor(accepted, viewer({ MayOperateBatches: true }))).toEqual(['Retry']);
     });
 
-    it('offers nothing once a batch is sent, posted, cancelled or archived', () => {
-        for (const Status of ['Sent', 'Posted', 'Cancelled', 'Archived'] as const) {
+    it('offers nothing once a batch is sent, posted or cancelled, and unarchive on archived (#567)', () => {
+        for (const Status of ['Sent', 'Posted', 'Cancelled'] as const) {
             expect(BatchFormActionsFor(batch({ Status, ApprovedByUserID: APPROVER }), viewer({ MayOperateBatches: true }))).toEqual([]);
         }
+        expect(BatchFormActionsFor(batch({ Status: 'Archived', ApprovedByUserID: APPROVER }), viewer({ MayOperateBatches: true }))).toEqual(['Unarchive']);
     });
 });
 
@@ -100,7 +101,7 @@ describe('JournalEntryBatchActionsComponent (DOM)', () => {
 
     it('shows the approver the pending batch\'s buttons, approval first', async () => {
         const { el } = await render({});
-        expect(Array.from(el.querySelectorAll('button.mja-bf-btn')).map((b) => b.textContent?.trim())).toEqual(['Approve', 'Reject', 'Archive', 'Cancel']);
+        expect(Array.from(el.querySelectorAll('button.mja-bf-btn')).map((b) => b.textContent?.trim())).toEqual(['Approve', 'Put on hold', 'Archive', 'Cancel']);
         expect(el.querySelector('button.mja-bf-btn--primary')?.textContent?.trim()).toBe('Approve');
     });
 

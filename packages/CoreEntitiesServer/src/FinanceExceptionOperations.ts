@@ -23,7 +23,14 @@ import {
   type AccountingRaiseFinanceExceptionsInput,
   type AccountingRaiseFinanceExceptionsOutput,
 } from '@mj-biz-apps/accounting-entities';
-import { ClearFinanceException, GetFinanceExceptionTypes, RaiseFinanceExceptions } from './FinanceExceptions.js';
+import {
+  ClearFinanceException,
+  GetFinanceExceptionTypes,
+  RaiseFinanceExceptions,
+  ResolveFinanceExceptions,
+  type AccountingResolveFinanceExceptionsInput,
+  type AccountingResolveFinanceExceptionsOutput,
+} from './FinanceExceptions.js';
 
 @RegisterClass(BaseRemotableOperation, 'Accounting.GetFinanceExceptionTypes')
 export class GetFinanceExceptionTypesOperation extends AccountingGetFinanceExceptionTypesOperation {
@@ -70,6 +77,24 @@ export class ClearFinanceExceptionOperation extends AccountingClearFinanceExcept
     user: UserInfo,
   ): Promise<AccountingClearFinanceExceptionOutput> {
     return ClearFinanceException(input, provider, user);
+  }
+}
+
+@RegisterClass(BaseRemotableOperation, 'Accounting.ResolveFinanceExceptions')
+export class ResolveFinanceExceptionsOperation extends BaseRemotableOperation<
+  AccountingResolveFinanceExceptionsInput,
+  AccountingResolveFinanceExceptionsOutput
+> {
+  public readonly OperationKey = 'Accounting.ResolveFinanceExceptions';
+  public readonly RequiredScope = 'accounting:write';
+  public readonly RequiresSystemUser = true;
+
+  protected async InternalExecute(
+    input: AccountingResolveFinanceExceptionsInput,
+    provider: IMetadataProvider,
+    _user: UserInfo,
+  ): Promise<AccountingResolveFinanceExceptionsOutput> {
+    return ResolveFinanceExceptions(input, provider);
   }
 }
 

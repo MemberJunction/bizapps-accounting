@@ -49,7 +49,8 @@ describe('BatchActionDialogComponent (#405, DOM)', () => {
   });
 
   it.each([
-    ['Reject', 'Reject this batch', 'Reject batch'],
+    ['Hold', 'Put this batch on hold', 'Put on hold'],
+    ['Unarchive', 'Unarchive this batch', 'Unarchive batch'],
     ['Archive', 'Archive this batch', 'Archive batch'],
     ['Cancel', 'Cancel this batch', 'Cancel batch'],
   ] as const)('%s: title, confirm on the left, Keep batch on the right, confirm waits for a reason', (action, title, confirmLabel) => {
@@ -110,7 +111,7 @@ describe('BatchActionDialogComponent (#405, DOM)', () => {
     let dismisses = 0;
     fixture.componentInstance.Confirm.subscribe(() => confirms++);
     fixture.componentInstance.Dismiss.subscribe(() => dismisses++);
-    state.Open(batch('Pending'), 'Reject', PROVIDER);
+    state.Open(batch('Pending'), 'Cancel', PROVIDER);
     state.Reason = 'Wrong period';
     render();
 

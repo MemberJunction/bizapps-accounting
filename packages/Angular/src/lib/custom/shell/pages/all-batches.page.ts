@@ -30,12 +30,13 @@ type BatchStatus = NonNullable<mjBizAppsAccountingJournalEntryBatchEntityType['S
  */
 const JOURNEY_ORDER: Readonly<Record<BatchStatus, number>> = {
   Pending: 0,
-  Approved: 1,
-  Sent: 2,
-  Posted: 3,
-  Failed: 4,
-  Cancelled: 5,
-  Archived: 6,
+  'On Hold': 1,
+  Approved: 2,
+  Sent: 3,
+  Posted: 4,
+  Failed: 5,
+  Cancelled: 6,
+  Archived: 7,
 };
 
 /** The statuses in journey order. */
@@ -235,6 +236,7 @@ export class AllBatchesPageComponent implements OnInit, OnDestroy {
       case 'Failed':
         return 'danger';
       case 'Pending':
+      case 'On Hold':
         return 'warning';
       case 'Approved':
       case 'Sent':

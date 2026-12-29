@@ -75,19 +75,25 @@ export async function withBatchDecisionLock<T>(batchId: string, work: () => Prom
  * Task (TasksAppApprovalGate.recordDecision), then approve or cancel the batch.
  */
 export async function recordJournalEntryBatchDecision(
-  batchId: string, outcome: TaskDecisionOutcomeCode, decidedByPersonId: string | undefined, notes: string | undefined,
-  contextUser: UserInfo, provider: IMetadataProvider,
+  batchId: string,
+  outcome: TaskDecisionOutcomeCode,
+  decidedByPersonId: string | undefined,
+  notes: string | undefined,
+  contextUser: UserInfo,
+  provider: IMetadataProvider,
+  postingDate?: string | null,
 ): Promise<void> {
   await withBatchDecisionLock(batchId, async () => {
     await new TasksAppApprovalGate(provider).recordDecision(batchId, outcome, decidedByPersonId, notes, contextUser);
-    await applyDecision(batchId, { outcome, notes: notes ?? null }, contextUser, provider);
+    await applyDecision(batchId, { outcome, notes: notes ?? null }, contextUser, provider, postingDate);
   });
 }
 
 /**
  * A decision recorded on an approval Task, applied to the batch whose stamped ApprovalTaskID names the
- * Task, as `contextUser` (the user who decided). Acts only on a Pending batch with a terminal decision.
- * A decision `contextUser` may not make is refused: the batch is left Pending and the Task reopened.
+ * Task, as `contextUser` (the user who decided). Acts only on a Pending or On Hold batch with a
+ * terminal decision. A decision `contextUser` may not make is refused: the batch is left untouched
+ * and the Task reopened.
  */
 export async function applyApprovalTaskDecision(
   taskId: string, contextUser: UserInfo, provider: IMetadataProvider,
@@ -104,7 +110,7 @@ async function applyTaskDecisionToBatch(
 ): Promise<ApprovalTaskDecisionResult> {
   const gate = new TasksAppApprovalGate(provider);
   const batch = await loadBatch(batchId, contextUser, provider);
-  if (batch.Status !== 'Pending') return { Kind: 'NotPending', JournalEntryBatchID: batchId };
+  if (batch.Status !== 'Pending' && batch.Status !== 'On Hold') return { Kind: 'NotPending', JournalEntryBatchID: batchId };
   // Act only when the Task is closed in a terminal decision state: Completed (approval) or Cancelled
   // (rejection). Blocked fires OnReject in bizapps-tasks, and a second concurrent hook after a refusal
   // sees the Task already back to Open — neither should apply a decision or reopen again.
@@ -149,10 +155,18 @@ async function decisionRefusal(
 
 /** Approve the batch on an approving decision; otherwise cancel it with the decision's notes as the reason. */
 async function applyDecision(
-  batchId: string, decision: RecordedTaskDecision, contextUser: UserInfo, provider: IMetadataProvider,
+  batchId: string,
+  decision: RecordedTaskDecision,
+  contextUser: UserInfo,
+  provider: IMetadataProvider,
+  postingDate?: string | null,
 ): Promise<void> {
   if (IsApprovalOutcome(decision.outcome)) {
-    await approveJournalEntryBatch(batchId, contextUser.ID, contextUser, provider);
+    if (postingDate) {
+      await approveJournalEntryBatch(batchId, contextUser.ID, contextUser, provider, { postingDate });
+    } else {
+      await approveJournalEntryBatch(batchId, contextUser.ID, contextUser, provider);
+    }
   } else {
     await cancelJournalEntryBatch(batchId, contextUser, provider, { reason: decision.notes });
   }

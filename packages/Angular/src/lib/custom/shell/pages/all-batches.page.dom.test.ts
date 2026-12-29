@@ -38,7 +38,7 @@ describe('AllBatchesPageComponent — status chips (#407)', () => {
 
   it('lists every status in journey order, Archived last', async () => {
     const page = await render();
-    expect(page.Statuses).toEqual(['Pending', 'Approved', 'Sent', 'Posted', 'Failed', 'Cancelled', 'Archived']);
+    expect(page.Statuses).toEqual(['Pending', 'On Hold', 'Approved', 'Sent', 'Posted', 'Failed', 'Cancelled', 'Archived']);
   });
 
   it('counts archived batches and offers them as a filter chip', async () => {
