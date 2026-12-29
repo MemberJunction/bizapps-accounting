@@ -537,6 +537,13 @@
     background: var(--mj-bg-surface);
 }
 
+.mja-je-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
 .mja-je-table {
     width: 100%;
     border-collapse: collapse;
@@ -708,5 +715,22 @@
     .mja-je-ov-card--wide,
     .mja-je-hero__field--span {
         grid-column: auto;
+    }
+}
+
+@media (max-width: 640px) {
+    .mja-je-hero {
+        padding: var(--mj-space-3) var(--mj-space-4);
+    }
+    .mja-je-hero__top {
+        flex-wrap: wrap;
+        gap: var(--mj-space-2);
+    }
+    .mja-je-reversal-form input {
+        min-width: 0;
+        flex: 1 1 100%;
+    }
+    .mja-je-table {
+        min-width: 560px;
     }
 }

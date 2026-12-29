@@ -30,7 +30,7 @@ const ACCOUNT_TYPES: readonly AccountType[] = ['Asset', 'Liability', 'Equity', '
 interface AccountRow {
   ID: string;
   CompanyID: string;
-  Company: string;
+  Company: string | null;
   Code: string;
   Name: string;
   AccountType: AccountType;

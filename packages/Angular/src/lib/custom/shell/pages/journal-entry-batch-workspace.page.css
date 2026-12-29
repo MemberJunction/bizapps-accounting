@@ -47,7 +47,7 @@
    that used to be .bw-body: same padding 0 14px 14px, gap, and flex:1, so .bw-cols fills it as before.) */
 .bw-cols {
   display: grid;
-  grid-template-columns: 320px 1fr;
+  grid-template-columns: 320px minmax(0, 1fr);
   gap: 14px;
   flex: 1;
   min-height: 0;
@@ -55,7 +55,7 @@
 /* Laptop-width tolerance (§0): stack rather than crush the preview grid. */
 @media (max-width: 1100px) {
   .bw-cols {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -69,6 +69,7 @@
   background: var(--mj-bg-surface-card);
   overflow-y: auto;
   min-height: 0;
+  min-width: 0;
 }
 
 .bw-card-title {
@@ -99,6 +100,7 @@
   gap: 4px;
   font-size: 12px;
   color: var(--mj-text-secondary);
+  min-width: 0;
 }
 .bw-hint {
   font-size: 11px;
@@ -139,6 +141,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
   gap: 10px;
 }
 
@@ -152,6 +155,8 @@
   border: 1px solid color-mix(in srgb, var(--mj-status-warning) 40%, transparent);
   font-size: 12.5px;
   color: var(--mj-text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .bw-warn i {
   color: var(--mj-status-warning);
@@ -200,6 +205,9 @@
   border: 1px solid var(--mj-border-default);
   border-radius: 10px;
   background: var(--mj-bg-surface);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
 }
 
 .bw-grid {
@@ -318,4 +326,31 @@
 }
 .bw-source-none {
   color: var(--mj-text-muted);
+}
+
+@media (max-width: 768px) {
+  .bw-cols {
+    flex: none;
+  }
+  .bw-sessionnote {
+    margin-left: 0;
+  }
+  .bw-crit {
+    overflow-y: visible;
+  }
+  .bw-card-title {
+    flex-wrap: wrap;
+  }
+  .bw-card-title .bw-muted {
+    margin-left: 0;
+  }
+  .bw-sumstrip {
+    gap: 8px 14px;
+    padding: 10px 12px;
+  }
+  .bw-tablewrap.mjsh-tablewrap {
+    height: auto;
+    max-height: 55vh;
+    min-height: 200px;
+  }
 }

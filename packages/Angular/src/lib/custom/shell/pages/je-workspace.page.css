@@ -252,3 +252,40 @@ mj-page-body-interior {
 .jew__msg--error {
   color: var(--mj-status-error-text);
 }
+
+@media (max-width: 768px) {
+  .jew__session {
+    margin-left: 0;
+  }
+  .jew__gridwrap.mjsh-tablewrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+  .jew__grid {
+    table-layout: auto;
+    min-width: 680px;
+  }
+  .jew__grid th.num,
+  .jew__grid td.num {
+    width: 120px;
+  }
+}
+
+@media (max-width: 640px) {
+  .jew__form {
+    grid-template-columns: 1fr;
+  }
+  .jew__field--wide {
+    grid-column: auto;
+  }
+  .jew__balance {
+    gap: 10px 14px;
+    padding: 10px 12px;
+  }
+  .jew__balancenote,
+  .jew__footnote {
+    margin-left: 0;
+    max-width: none;
+  }
+}
