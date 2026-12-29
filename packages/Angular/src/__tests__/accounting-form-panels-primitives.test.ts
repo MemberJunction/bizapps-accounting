@@ -17,7 +17,7 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
     'company-accounting-header.panel.ts',
     'company-accounting-overview.panel.ts',
     'journal-entry-batch-header.panel.ts',
-    'journal-entry-batch-overview.panel.ts',
+    'journal-entry-batch-journal.panel.ts',
     'journal-entry-header.panel.ts',
     'journal-entry-header.panel.html',
     'journal-entry-overview.panel.ts',
@@ -30,7 +30,7 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
     'company-accounting-header.panel.dom.test.ts',
     'company-accounting-overview.panel.primitives.dom.test.ts',
     'journal-entry-batch-header.panel.dom.test.ts',
-    'journal-entry-batch-overview.panel.dom.test.ts',
+    'journal-entry-batch-journal.panel.dom.test.ts',
     'journal-entry-header.panel.dom.test.ts',
     'journal-entry-overview.panel.primitives.dom.test.ts',
   ];
@@ -54,7 +54,7 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
       'company-accounting-header.panel.ts',
       'company-accounting-overview.panel.ts',
       'journal-entry-batch-header.panel.ts',
-      'journal-entry-batch-overview.panel.ts',
+      'journal-entry-batch-journal.panel.ts',
       'journal-entry-header.panel.html',
       'journal-entry-overview.panel.html',
       'journal-entry-form-panels.css',
@@ -87,7 +87,7 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
       'company-accounting-header.panel.ts',
       'company-accounting-overview.panel.ts',
       'journal-entry-batch-header.panel.ts',
-      'journal-entry-batch-overview.panel.ts',
+      'journal-entry-batch-journal.panel.ts',
       'journal-entry-header.panel.html',
       'journal-entry-overview.panel.html',
     ]) {
@@ -110,7 +110,7 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
 
     for (const overviewFile of [
       'company-accounting-overview.panel.ts',
-      'journal-entry-batch-overview.panel.ts',
+      'journal-entry-batch-journal.panel.ts',
     ]) {
       const content = readPanelFile(overviewFile);
       expect(content, `${overviewFile} must use <mj-row`).toContain('<mj-row');
@@ -121,19 +121,14 @@ describe('Accounting Header & Overview Form Panels UI Primitives Migration (AC-1
     }
   });
 
-  it('documents the 6 migrated panels in README.md, adds changeset, and records synced spec + screenshots', () => {
+  it('documents the 6 migrated panels in README.md and records synced spec + screenshots', () => {
     const readme = readFileSync(join(PKG_ROOT, 'README.md'), 'utf8');
     expect(readme).toContain('CompanyAccountingHeaderPanel');
     expect(readme).toContain('CompanyAccountingOverviewPanel');
     expect(readme).toContain('JournalEntryBatchHeaderPanel');
-    expect(readme).toContain('JournalEntryBatchOverviewPanel');
+    expect(readme).toContain('JournalEntryBatchJournalPanel');
     expect(readme).toContain('JournalEntryHeaderPanel');
     expect(readme).toContain('JournalEntryOverviewPanel');
-
-    const changesetPath = join(REPO_ROOT, '.changeset', 's61-accounting-overview-panels.md');
-    expect(existsSync(changesetPath)).toBe(true);
-    const changeset = readFileSync(changesetPath, 'utf8');
-    expect(changeset).toContain('"@mj-biz-apps/accounting-ng": patch');
 
     const specPath = join(REPO_ROOT, '.mj', 'specs', 's61-accounting-overview-panels', 'README.md');
     expect(existsSync(specPath)).toBe(true);

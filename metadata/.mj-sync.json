@@ -5,6 +5,8 @@
   },
   "directoryOrder": [
     "entities",
+    "entity-access-policies",
+    "row-level-security-filters",
     "entity-fields",
     "currencies",
     "tax-categories",
@@ -20,6 +22,7 @@
     "action-categories",
     "actions",
     "action-filters",
+    "task-types",
     "entity-actions",
     "entity-relationships",
     "scheduled-jobs",
@@ -29,6 +32,8 @@
     "roles",
     "entity-permissions",
     "authorization-roles",
+    "user-views",
+    "resource-permissions",
     "chief-of-staff-skills"
   ],
   "sqlLogging": {

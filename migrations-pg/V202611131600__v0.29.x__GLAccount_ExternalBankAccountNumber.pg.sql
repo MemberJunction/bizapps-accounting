@@ -1,6 +1,8 @@
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
+-- Hand-finished: restored spCreateGLAccount / spUpdateGLAccount after CASCADE view rebuild,
+-- and normalized schema references to lowercase __mj_bizappsaccounting.
 -- ============================================================================
 
 -- Extensions
@@ -21,8 +23,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- migrations-pg files are unaffected (the only quoted CREATE SCHEMAs there are the four pg_dump
 -- baselines, which this path does not produce), so this is an open-app / downstream concern, not
 -- one for this repo's Flyway history.
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -70,35 +72,35 @@ SET standard_conforming_strings = on;
 -- until finance sets a bank account number.
 -- =============================================================================
 
-ALTER TABLE "__mj_BizAppsAccounting"."GLAccount"
+ALTER TABLE __mj_bizappsaccounting."GLAccount"
  ADD COLUMN IF NOT EXISTS "ExternalBankAccountNumber" VARCHAR(20) NULL;
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccount_CompanyID" ON "__mj_BizAppsAccounting"."GLAccount" ("CompanyID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccount_CompanyID" ON __mj_bizappsaccounting."GLAccount" ("CompanyID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccount_ParentGLAccountID" ON "__mj_BizAppsAccounting"."GLAccount" ("ParentGLAccountID");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccount_ParentGLAccountID" ON __mj_bizappsaccounting."GLAccount" ("ParentGLAccountID");
 
-CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccount_CurrencyCode" ON "__mj_BizAppsAccounting"."GLAccount" ("CurrencyCode");
+CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_GLAccount_CurrencyCode" ON __mj_bizappsaccounting."GLAccount" ("CurrencyCode");
 
 
 -- ===================== Helper Functions (fn*) =====================
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetHierarchyMeta"
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnGLAccountParentGLAccountID_GetHierarchyMeta"
 (
     p_RecordID UUID,
     p_ParentID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Ancestors AS (
+RETURNS TABLE("RootID" UUID, "Depth" INTEGER, "Path" TEXT, "IsLeaf" BOOLEAN, "ChildCount" INTEGER)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Ancestors AS (
         SELECT
             "ID",
             "ParentGLAccountID",
             0 AS "Depth",
             CAST('/' || CAST("ID" AS VARCHAR(36)) || '/' AS TEXT) AS "Path"
         FROM
-            "__mj_BizAppsAccounting"."GLAccount"
+            __mj_bizappsaccounting."GLAccount"
         WHERE
             "ID" = p_RecordID
 
@@ -110,7 +112,7 @@ RETURN
             c."Depth" + 1 AS "Depth",
             CAST('/' || CAST(p."ID" AS VARCHAR(36)) || c."Path" AS TEXT) AS "Path"
         FROM
-            "__mj_BizAppsAccounting"."GLAccount" p
+            __mj_bizappsaccounting."GLAccount" p
         INNER JOIN
             CTE_Ancestors c ON p."ID" = c."ParentGLAccountID"
         WHERE
@@ -120,8 +122,8 @@ RETURN
         (SELECT MAX("Depth") FROM CTE_Ancestors) AS "Depth",
         (SELECT "Path" FROM CTE_Ancestors ORDER BY "Depth" DESC
 LIMIT 1) AS "Path",
-        CAST(CASE WHEN EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = p_RecordID) THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
-        (SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = p_RecordID) AS "ChildCount"
+        CAST(CASE WHEN EXISTS (SELECT 1 FROM __mj_bizappsaccounting."GLAccount" WHERE "ParentGLAccountID" = p_RecordID) THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
+        CAST((SELECT COUNT(1) FROM __mj_bizappsaccounting."GLAccount" WHERE "ParentGLAccountID" = p_RecordID) AS INTEGER) AS "ChildCount"
     FROM
         CTE_Ancestors a
     WHERE
@@ -129,25 +131,26 @@ LIMIT 1) AS "Path",
     ORDER BY
         a."Depth" DESC
 
-LIMIT 1);
+LIMIT 1;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetDescendants"
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnGLAccountParentGLAccountID_GetDescendants"
 (
     p_RootID UUID,
-    p_MaxDepth INTEGER = NULL
+    p_MaxDepth INTEGER DEFAULT NULL
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Descendants AS (
+RETURNS TABLE("ID" UUID, "Depth" INTEGER, "Path" TEXT, "IsLeaf" BOOLEAN, "ChildCount" INTEGER)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Descendants AS (
         SELECT
             "ID",
             "ParentGLAccountID",
             0 AS "RelativeDepth",
             CAST('/' || CAST("ID" AS VARCHAR(36)) || '/' AS TEXT) AS "Path"
         FROM
-            "__mj_BizAppsAccounting"."GLAccount"
+            __mj_bizappsaccounting."GLAccount"
         WHERE
             "ID" = p_RootID
 
@@ -156,10 +159,10 @@ RETURN
         SELECT
             c."ID",
             c."ParentGLAccountID",
-            p."RelativeDepth" || 1 AS "RelativeDepth",
+            p."RelativeDepth" + 1 AS "RelativeDepth",
             CAST(p."Path" || CAST(c."ID" AS VARCHAR(36)) || '/' AS TEXT) AS "Path"
         FROM
-            "__mj_BizAppsAccounting"."GLAccount" c
+            __mj_bizappsaccounting."GLAccount" c
         INNER JOIN
             CTE_Descendants p ON c."ParentGLAccountID" = p."ID"
         WHERE
@@ -170,28 +173,28 @@ RETURN
         d."ID" AS "ID",
         d."RelativeDepth" AS "Depth",
         d."Path",
-        CAST(CASE WHEN EXISTS (SELECT 1 FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = d."ID") THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
-        (SELECT COUNT(1) FROM "__mj_BizAppsAccounting"."GLAccount" WHERE "ParentGLAccountID" = d."ID") AS "ChildCount"
+        CAST(CASE WHEN EXISTS (SELECT 1 FROM __mj_bizappsaccounting."GLAccount" WHERE "ParentGLAccountID" = d."ID") THEN 0 ELSE 1 END AS BOOLEAN) AS "IsLeaf",
+        CAST((SELECT COUNT(1) FROM __mj_bizappsaccounting."GLAccount" WHERE "ParentGLAccountID" = d."ID") AS INTEGER) AS "ChildCount"
     FROM
-        CTE_Descendants d
-);
+        CTE_Descendants d;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetAncestors"
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnGLAccountParentGLAccountID_GetAncestors"
 (
     p_RecordID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_Ancestors AS (
+RETURNS TABLE("ID" UUID, "LevelUp" INTEGER, "Path" TEXT)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_Ancestors AS (
         SELECT
             "ID",
             "ParentGLAccountID",
             0 AS "LevelUp",
             CAST('/' || CAST("ID" AS VARCHAR(36)) || '/' AS TEXT) AS "Path"
         FROM
-            "__mj_BizAppsAccounting"."GLAccount"
+            __mj_bizappsaccounting."GLAccount"
         WHERE
             "ID" = p_RecordID
 
@@ -203,7 +206,7 @@ RETURN
             c."LevelUp" + 1 AS "LevelUp",
             CAST('/' || CAST(p."ID" AS VARCHAR(36)) || c."Path" AS TEXT) AS "Path"
         FROM
-            "__mj_BizAppsAccounting"."GLAccount" p
+            __mj_bizappsaccounting."GLAccount" p
         INNER JOIN
             CTE_Ancestors c ON p."ID" = c."ParentGLAccountID"
         WHERE
@@ -214,26 +217,26 @@ RETURN
         a."LevelUp",
         a."Path"
     FROM
-        CTE_Ancestors a
-);
+        CTE_Ancestors a;
+$$;
 
-CREATE FUNCTION "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetRootID"
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."fnGLAccountParentGLAccountID_GetRootID"
 (
     p_RecordID UUID,
     p_ParentID UUID
 )
-RETURNS TABLE
-AS
-RETURN
-(
-    WITH CTE_RootParent AS (
+RETURNS TABLE("RootID" UUID)
+LANGUAGE sql
+STABLE
+AS $$
+WITH RECURSIVE CTE_RootParent AS (
         SELECT
             "ID",
             "ParentGLAccountID",
             "ID" AS "RootParentID",
             0 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."GLAccount"
+            __mj_bizappsaccounting."GLAccount"
         WHERE
             "ID" = COALESCE(p_ParentID, p_RecordID)
 
@@ -245,13 +248,13 @@ RETURN
             c."ID" AS "RootParentID",
             p."Depth" + 1 AS "Depth"
         FROM
-            "__mj_BizAppsAccounting"."GLAccount" c
+            __mj_bizappsaccounting."GLAccount" c
         INNER JOIN
             CTE_RootParent p ON c."ID" = p."ParentGLAccountID"
         WHERE
             p."Depth" < 100
     )
-    SELECT         "RootParentID" AS RootID
+    SELECT         "RootParentID" AS "RootID"
     FROM
         CTE_RootParent
     WHERE
@@ -259,16 +262,16 @@ RETURN
     ORDER BY
         "RootParentID"
 
-LIMIT 1);
-
+LIMIT 1;
+$$;
 
 -- ===================== Views =====================
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwGLAccounts';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwGLAccounts"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwGLAccounts"
 AS SELECT
     g.*,
     "MJCompany_CompanyID"."Name" AS "Company",
@@ -280,20 +283,20 @@ AS SELECT
     "hier_ParentGLAccountID"."IsLeaf" AS "ParentGLAccountIDIsLeaf",
     "hier_ParentGLAccountID"."ChildCount" AS "ParentGLAccountIDChildCount"
 FROM
-    "__mj_BizAppsAccounting"."GLAccount" AS g
+    __mj_bizappsaccounting."GLAccount" AS g
 INNER JOIN
     ${mjSchema}."Company" AS "MJCompany_CompanyID"
   ON
     g."CompanyID" = "MJCompany_CompanyID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."GLAccount" AS "mjBizAppsAccountingGLAccount_ParentGLAccountID"
+    __mj_bizappsaccounting."GLAccount" AS "mjBizAppsAccountingGLAccount_ParentGLAccountID"
   ON
     g."ParentGLAccountID" = "mjBizAppsAccountingGLAccount_ParentGLAccountID"."ID"
 LEFT OUTER JOIN
-    "__mj_BizAppsAccounting"."Currency" AS "mjBizAppsAccountingCurrency_CurrencyCode"
+    __mj_bizappsaccounting."Currency" AS "mjBizAppsAccountingCurrency_CurrencyCode"
   ON
     g."CurrencyCode" = "mjBizAppsAccountingCurrency_CurrencyCode"."Code"
-LEFT JOIN LATERAL (SELECT * FROM "__mj_BizAppsAccounting"."fnGLAccountParentGLAccountID_GetHierarchyMeta"(g."ID", g."ParentGLAccountID")) AS "hier_ParentGLAccountID"
+LEFT JOIN LATERAL (SELECT * FROM __mj_bizappsaccounting."fnGLAccountParentGLAccountID_GetHierarchyMeta"(g."ID", g."ParentGLAccountID")) AS "hier_ParentGLAccountID"
     ON TRUE$vsql$;
   v_target_oid OID;
   v_dep RECORD;
@@ -386,15 +389,14 @@ $do$;
 
 -- SKIPPED: trigger (auto-conversion not supported)
 -- CREATE TRIGGER [__mj_BizAppsAccounting].trgUpdateGLAccount
-ON "__mj_BizAppsAccounting"."GLAccount"
-AFTER UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    UPDATE
-        "__mj_BizAppsAccounting"."GLAccount"
+-- ON __mj_bizappsaccounting."GLAccount"
+-- AFTER UPDATE
+-- AS
+-- BEGIN
+--     SET NOCOUNT ON;
+--     UPDATE
+--         __mj_bizappsaccounting."GLAccount"
    
-
 
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================
 
@@ -445,20 +447,20 @@ BEGIN
         40,
         0,
         0,
-        1,
+        TRUE,
         NULL,
-        0,
-        1,
-        0,
-        0,
+        FALSE,
+        TRUE,
+        FALSE,
+        FALSE,
         NULL,
         NULL,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
         'Search',
         NOW(),
         NOW()
@@ -476,10 +478,10 @@ WHERE
 
 -- ===================== Grants =====================
 
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwGLAccounts" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwGLAccounts" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwGLAccounts" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwGLAccounts" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Base View Permissions SQL for MJ_BizApps_Accounting: GL Accounts */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -490,10 +492,10 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_UI",
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwGLAccounts" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwGLAccounts" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE SELECT ON __mj_bizappsaccounting."vwGLAccounts" FROM "cdp_UI"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT SELECT ON __mj_bizappsaccounting."vwGLAccounts" TO "cdp_UI", "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate SQL for MJ_BizApps_Accounting: GL Accounts */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -508,14 +510,14 @@ DO $$ BEGIN GRANT SELECT ON "__mj_BizAppsAccounting"."vwGLAccounts" TO "cdp_UI",
 ----- CREATE PROCEDURE FOR GLAccount
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccount" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccount" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spCreate Permissions for MJ_BizApps_Accounting: GL Accounts */
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccount" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccount" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spUpdate SQL for MJ_BizApps_Accounting: GL Accounts */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -530,12 +532,12 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spCreateGLAccoun
 ----- UPDATE PROCEDURE FOR GLAccount
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccount" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccount" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccount" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccount" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete SQL for MJ_BizApps_Accounting: GL Accounts */
 -----------------------------------------------------------------
 -- SQL Code Generation
@@ -550,14 +552,14 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spUpdateGLAccoun
 ----- DELETE PROCEDURE FOR GLAccount
 ------------------------------------------------------------;
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccount" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccount" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccount" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccount" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* spDelete Permissions for MJ_BizApps_Accounting: GL Accounts */
 
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccount" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN REVOKE EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccount" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
-DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccount" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccount" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spDeleteGLAccount" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* Set categories for 1 fields */
 
 -- UPDATE Entity Field Category Info MJ_BizApps_Accounting: GL Accounts.ExternalBankAccountNumber;
@@ -565,7 +567,7 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION "__mj_BizAppsAccounting"."spDeleteGLAccoun
 
 -- ===================== Comments =====================
 
-COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."ExternalBankAccountNumber" IS 'The No. of the Business Central bank account this GL account sits behind. When set, a journal entry batch sends this account''s lines to Business Central as Bank Account lines with this No., so they post through the bank ledger and the bank''s posting group. NULL posts them as G/L Account lines. Business Central only; asset accounts only.';
+COMMENT ON COLUMN __mj_bizappsaccounting."GLAccount"."ExternalBankAccountNumber" IS 'The No. of the Business Central bank account this GL account sits behind. When set, a journal entry batch sends this account''s lines to Business Central as Bank Account lines with this No., so they post through the bank ledger and the bank''s posting group. NULL posts them as G/L Account lines. Business Central only; asset accounts only.';
 
 
 -- ===================== Other =====================
@@ -577,3 +579,142 @@ COMMENT ON COLUMN "__mj_BizAppsAccounting"."GLAccount"."ExternalBankAccountNumbe
 /* SQL text to update existing entities from schema */
 
 /* spUpdate Permissions for MJ_BizApps_Accounting: GL Accounts */
+
+
+-- ============================================================
+-- Restore CRUD functions dropped by CASCADE view rebuild above
+-- ============================================================
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spCreateGLAccount'
+               AND n.nspname = '__mj_bizappsaccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateGLAccount"(
+    p_id uuid DEFAULT NULL,
+    p_companyid uuid DEFAULT NULL,
+    p_code character varying(40) DEFAULT NULL,
+    p_name character varying(200) DEFAULT NULL,
+    p_accounttype character varying(15) DEFAULT NULL,
+    p_parentglaccountid_clear BOOLEAN DEFAULT FALSE,
+    p_parentglaccountid uuid DEFAULT NULL,
+    p_currencycode_clear BOOLEAN DEFAULT FALSE,
+    p_currencycode character(3) DEFAULT NULL,
+    p_externalsystem_clear BOOLEAN DEFAULT FALSE,
+    p_externalsystem character varying(50) DEFAULT NULL,
+    p_externalaccountid_clear BOOLEAN DEFAULT FALSE,
+    p_externalaccountid character varying(100) DEFAULT NULL,
+    p_isactive boolean DEFAULT NULL,
+    p_issystemseeded boolean DEFAULT NULL,
+    p_description_clear BOOLEAN DEFAULT FALSE,
+    p_description text DEFAULT NULL,
+    p_iscontrolaccount boolean DEFAULT NULL,
+    p_externalbankaccountnumber_clear BOOLEAN DEFAULT FALSE,
+    p_externalbankaccountnumber character varying(20) DEFAULT NULL
+) RETURNS SETOF __mj_bizappsaccounting."vwGLAccounts" AS $$
+DECLARE
+    v_new_id UUID := COALESCE(p_id, gen_random_uuid());
+BEGIN
+    INSERT INTO __mj_bizappsaccounting."GLAccount" (
+        "ID", "CompanyID", "Code", "Name", "AccountType", "ParentGLAccountID", "CurrencyCode", "ExternalSystem", "ExternalAccountID", "IsActive", "IsSystemSeeded", "Description", "IsControlAccount", "ExternalBankAccountNumber"
+    ) VALUES (
+        v_new_id,
+        p_companyid,
+        p_code,
+        p_name,
+        p_accounttype,
+        CASE WHEN p_parentglaccountid_clear THEN NULL ELSE p_parentglaccountid END,
+        CASE WHEN p_currencycode_clear THEN NULL ELSE p_currencycode END,
+        CASE WHEN p_externalsystem_clear THEN NULL ELSE p_externalsystem END,
+        CASE WHEN p_externalaccountid_clear THEN NULL ELSE p_externalaccountid END,
+        COALESCE(p_isactive, true),
+        COALESCE(p_issystemseeded, false),
+        CASE WHEN p_description_clear THEN NULL ELSE p_description END,
+        COALESCE(p_iscontrolaccount, false),
+        CASE WHEN p_externalbankaccountnumber_clear THEN NULL ELSE p_externalbankaccountnumber END
+    );
+
+    RETURN QUERY
+    SELECT * FROM __mj_bizappsaccounting."vwGLAccounts"
+    WHERE "ID" = v_new_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateGLAccount" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spUpdateGLAccount'
+               AND n.nspname = '__mj_bizappsaccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateGLAccount"(
+    p_id uuid,
+    p_companyid uuid DEFAULT NULL,
+    p_code character varying(40) DEFAULT NULL,
+    p_name character varying(200) DEFAULT NULL,
+    p_accounttype character varying(15) DEFAULT NULL,
+    p_parentglaccountid_clear BOOLEAN DEFAULT FALSE,
+    p_parentglaccountid uuid DEFAULT NULL,
+    p_currencycode_clear BOOLEAN DEFAULT FALSE,
+    p_currencycode character(3) DEFAULT NULL,
+    p_externalsystem_clear BOOLEAN DEFAULT FALSE,
+    p_externalsystem character varying(50) DEFAULT NULL,
+    p_externalaccountid_clear BOOLEAN DEFAULT FALSE,
+    p_externalaccountid character varying(100) DEFAULT NULL,
+    p_isactive boolean DEFAULT NULL,
+    p_issystemseeded boolean DEFAULT NULL,
+    p_description_clear BOOLEAN DEFAULT FALSE,
+    p_description text DEFAULT NULL,
+    p_iscontrolaccount boolean DEFAULT NULL,
+    p_externalbankaccountnumber_clear BOOLEAN DEFAULT FALSE,
+    p_externalbankaccountnumber character varying(20) DEFAULT NULL
+) RETURNS SETOF __mj_bizappsaccounting."vwGLAccounts" AS $$
+DECLARE
+    v_updated_count INTEGER;
+BEGIN
+    UPDATE __mj_bizappsaccounting."GLAccount"
+    SET
+        "CompanyID" = COALESCE(p_companyid, "CompanyID"),
+        "Code" = COALESCE(p_code, "Code"),
+        "Name" = COALESCE(p_name, "Name"),
+        "AccountType" = COALESCE(p_accounttype, "AccountType"),
+        "ParentGLAccountID" = CASE WHEN p_parentglaccountid_clear THEN NULL ELSE COALESCE(p_parentglaccountid, "ParentGLAccountID") END,
+        "CurrencyCode" = CASE WHEN p_currencycode_clear THEN NULL ELSE COALESCE(p_currencycode, "CurrencyCode") END,
+        "ExternalSystem" = CASE WHEN p_externalsystem_clear THEN NULL ELSE COALESCE(p_externalsystem, "ExternalSystem") END,
+        "ExternalAccountID" = CASE WHEN p_externalaccountid_clear THEN NULL ELSE COALESCE(p_externalaccountid, "ExternalAccountID") END,
+        "IsActive" = COALESCE(p_isactive, "IsActive"),
+        "IsSystemSeeded" = COALESCE(p_issystemseeded, "IsSystemSeeded"),
+        "Description" = CASE WHEN p_description_clear THEN NULL ELSE COALESCE(p_description, "Description") END,
+        "IsControlAccount" = COALESCE(p_iscontrolaccount, "IsControlAccount"),
+        "ExternalBankAccountNumber" = CASE WHEN p_externalbankaccountnumber_clear THEN NULL ELSE COALESCE(p_externalbankaccountnumber, "ExternalBankAccountNumber") END
+    WHERE "ID" = p_id;
+
+    GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+    IF v_updated_count = 0 THEN
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT * FROM __mj_bizappsaccounting."vwGLAccounts"
+    WHERE "ID" = p_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateGLAccount" TO "cdp_Developer", "cdp_Integration";
+

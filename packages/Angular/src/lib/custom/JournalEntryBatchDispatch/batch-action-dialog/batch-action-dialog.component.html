@@ -3,34 +3,34 @@
     @switch (State.Action) {
       @case ('Reject') {
         <p>
-          Rejecting <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span> cancels it and returns its
-          {{ batch.TotalEntries }} journal entries to the candidate pool for the next build.
+          Rejecting <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span> cancels it. Its
+          {{ batch.TotalEntries }} entries become available for a new batch.
         </p>
       }
       @case ('Archive') {
         <p>
-          Archiving <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span> closes it for good: it never posts to
-          {{ batch.TargetSystem }}, and its {{ batch.TotalEntries }} journal entries stay locked to it. This is not a cancellation.
+          Archiving <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span> closes it permanently. It is never sent to
+          {{ ErpName(batch) }}, and its {{ batch.TotalEntries }} entries stay locked to it. This is not a cancellation.
         </p>
       }
       @default {
         <p>
-          Cancelling <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span> deletes its summary entry and returns its
-          {{ batch.TotalEntries }} journal entries to the next build, which needs a new approval.
+          Cancelling <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span> deletes its summary entry. Its
+          {{ batch.TotalEntries }} entries become available for a new batch, which needs a new approval.
           @if (batch.Status === 'Pending') { Its approval request is closed. }
         </p>
         @if (State.ERPCheckReason === null) {
           @if (batch.Status === 'Failed') {
             <p>
-              {{ batch.TargetSystem }} is checked for document number <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span>
-              first. If the failed send posted anyway, the cancel is refused: retry the batch instead, and the retry records it posted.
+              {{ ErpName(batch, true) }} is checked for document number <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span>
+              first. If the failed send posted anyway, the cancel is refused; retry the batch to record it as posted.
             </p>
           }
         } @else if (State.ERPCheckKind === 'Mismatch') {
-          <p><strong>{{ batch.TargetSystem }} already holds a posting under this document number.</strong> {{ State.ERPCheckReason }}</p>
+          <p><strong>{{ ErpName(batch, true) }} already holds a posting under this document number.</strong> {{ State.ERPCheckReason }}</p>
           <p>
             If that posting is this batch, do not cancel: its entries would post a second time. Reconcile it in
-            {{ batch.TargetSystem }} instead. To cancel anyway, type the batch number:
+            {{ ErpName(batch) }} instead. To cancel anyway, type the batch number:
           </p>
           <input
             type="text"
@@ -41,7 +41,7 @@
         } @else {
           <p>{{ State.ERPCheckReason }}</p>
           <p>
-            In {{ batch.TargetSystem }}, search for document number <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span>.
+            In {{ ErpName(batch) }}, search for document number <span class="bad-mono">{{ batch.JournalEntryBatchNumber }}</span>.
             Cancel only if it is not there.
           </p>
         }

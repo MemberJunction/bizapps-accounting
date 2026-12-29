@@ -16,6 +16,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 .gla-field__label {
   font-size: 11px;
@@ -112,4 +113,35 @@
 }
 .gla-body .gla-subheader {
   margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .gla-editor__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .gla-body {
+    padding: var(--mj-space-3);
+  }
+  .gla-editor {
+    padding: 12px;
+  }
+  .gla-editor__head {
+    flex-wrap: wrap;
+  }
+  .gla-editor__grid {
+    grid-template-columns: 1fr;
+  }
+  .gla-field--wide {
+    grid-column: auto;
+  }
+  .gla-field--search {
+    min-width: 0;
+    width: 100%;
+  }
+  .gla-editor__actions {
+    flex-wrap: wrap;
+  }
 }

@@ -12,7 +12,20 @@
       "ExecutionCostRank": 2,
       "UsesTemplate": false
     },
-    "relatedEntities": {},
+    "relatedEntities": {
+      "MJ: Query SQLs": [
+        {
+          "fields": {
+            "QueryID": "@parent:ID",
+            "SQLDialectID": "@lookup:MJ: SQL Dialects.PlatformKey=postgresql",
+            "SQL": "@file:SQL/finance-exceptions-ready-to-close.pg.sql"
+          },
+          "primaryKey": {
+            "ID": "B9D05AAC-DA51-42F9-AB1F-F36F1BE296C7"
+          }
+        }
+      ]
+    },
     "primaryKey": {
       "ID": "D9AC1C70-41B2-4CD4-8E12-35443312B0E3"
     },
