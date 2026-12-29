@@ -1,0 +1,147 @@
+<div class="feqw-widget" [class.feqw-widget--compact]="IsCompactSurface">
+  <mj-card class="feqw-shell" Level="base" Padding="md" Gap="sm" AriaLabel="Finance Exceptions">
+    <header class="feqw-header" mjCardHeader>
+      <div class="feqw-header-title-group">
+        <span class="feqw-header-icon" aria-hidden="true">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </span>
+        <div class="feqw-header-titles">
+          <h3 class="feqw-title">Finance Exceptions</h3>
+          @if (!IsCompactSurface) {
+            <span class="feqw-subtitle">Open exceptions &amp; exposure awaiting resolution</span>
+          }
+        </div>
+      </div>
+      <div class="feqw-header-actions">
+        <mj-badge [Tone]="Summary.HealthTone" Variant="subtle" Size="xs" [Pill]="true">
+          {{ Summary.BadgeLabel }}
+        </mj-badge>
+        <button
+          type="button"
+          class="feqw-refresh-btn"
+          [disabled]="IsLoading"
+          (click)="loadContent()"
+          aria-label="Refresh finance exceptions"
+          title="Refresh finance exceptions">
+          <i class="fa-solid fa-rotate" [class.fa-spin]="IsLoading" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="feqw-body" mjCardBody>
+      <mj-surface class="feqw-kpi-strip" Level="sunken" Padding="sm" Radius="surface" aria-label="Finance exceptions summary">
+        <div class="feqw-kpi-grid">
+          <mj-stat-tile
+            class="feqw-kpi-tile"
+            Label="Open"
+            [Value]="Summary.OpenCount"
+            [IconName]="Summary.OpenCount > 0 ? 'alert-triangle' : 'check'"
+            [IconTone]="Summary.OpenCount > 0 ? 'error' : 'success'"
+            [Tone]="Summary.OpenCount > 0 ? 'error' : 'success'"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.OpenCount > 0 ? 'Action due' : 'Clear'"
+            [BadgeTone]="Summary.OpenCount > 0 ? 'error' : 'success'"
+            BadgeVariant="subtle" />
+          <mj-stat-tile
+            class="feqw-kpi-tile"
+            Label="Open Exposure"
+            [Value]="FormattedOpenExposure"
+            IconName="activity"
+            IconTone="warning"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.PrimaryCurrencyCode"
+            BadgeTone="neutral"
+            BadgeVariant="subtle" />
+          <mj-stat-tile
+            class="feqw-kpi-tile"
+            Label="Reviewed"
+            [Value]="Summary.ReviewedCount"
+            IconName="check"
+            IconTone="info"
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            [BadgeText]="Summary.CorrectedCount + ' corrected'"
+            BadgeTone="success"
+            BadgeVariant="subtle" />
+        </div>
+      </mj-surface>
+
+      @if (IsLoading) {
+        <mj-card class="feqw-state-card" Level="sunken" Padding="sm" Gap="none">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="info" Size="sm" Tone="info" [Decorative]="true" />
+            </span>
+            <span mjRowContent>Loading finance exceptions…</span>
+          </mj-row>
+        </mj-card>
+      } @else if (ErrorMessage) {
+        <mj-card class="feqw-state-card" Level="sunken" Padding="sm" Gap="none" Tone="error">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+            </span>
+            <span mjRowContent role="alert">{{ ErrorMessage }}</span>
+            <span mjRowTrailing>
+              <mj-badge Tone="error" Variant="subtle" Size="xs" [Pill]="true">Error</mj-badge>
+            </span>
+          </mj-row>
+        </mj-card>
+      } @else if (Summary.Items.length === 0) {
+        <mj-card class="feqw-state-card" Level="sunken" Padding="md" Gap="none">
+          <mj-row Density="sm">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="check" Size="sm" Tone="success" [Decorative]="true" />
+            </span>
+            <span mjRowContent>No finance exceptions recorded.</span>
+          </mj-row>
+        </mj-card>
+      } @else {
+        <mj-card class="feqw-list-card" Level="base" Padding="xs" Gap="xs">
+          @for (item of Summary.Items; track item.ExceptionID) {
+            <mj-row
+              class="feqw-exception-row"
+              Density="sm"
+              [Interactive]="true"
+              [Tone]="item.Tone"
+              (AfterSelect)="OnOpenException(item)">
+              <span mjRowLeading aria-hidden="true">
+                <mj-icon
+                  [Name]="item.Status === 'Open' ? 'alert-triangle' : item.Status === 'Corrected' ? 'check' : 'info'"
+                  Size="sm"
+                  [Tone]="item.Tone"
+                  [Decorative]="true" />
+              </span>
+              <span mjRowContent class="feqw-row-body">
+                <span class="feqw-row-title">{{ item.Summary }}</span>
+                <span class="feqw-row-meta">{{ item.MetaText }}</span>
+              </span>
+              <span mjRowTrailing class="feqw-row-trailing">
+                @if (!IsCompactSurface) {
+                  <span class="feqw-row-amount">{{ FormatExceptionAmount(item) }}</span>
+                }
+                <mj-badge [Tone]="item.Tone" Variant="subtle" Size="xs" [Pill]="true">
+                  {{ item.Status }}
+                </mj-badge>
+              </span>
+            </mj-row>
+          }
+        </mj-card>
+      }
+    </div>
+
+    <footer class="feqw-footer" mjCardFooter>
+      <span class="feqw-footer-note">
+        {{ Summary.OpenCount }} open · {{ Summary.CorrectedCount }} corrected
+      </span>
+      <button type="button" class="feqw-link-btn" (click)="OnOpenOverviewWorkspace()">
+        Accounting Overview <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+      </button>
+    </footer>
+  </mj-card>
+</div>

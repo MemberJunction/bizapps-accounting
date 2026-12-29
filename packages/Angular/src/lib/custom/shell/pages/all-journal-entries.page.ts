@@ -12,6 +12,8 @@ import { sqlLiteral, likeContains } from '../../../transfer-pending/list-scaffol
 import { rowKeyToId } from '../../../transfer-pending/list-scaffold/grid-row-key';
 import { MJAPresetChip } from '../../shared/list-toolbar.component';
 import { MJASummaryFigure } from '../../shared/summary-strip.component';
+import type { PrimitiveTone } from '@memberjunction/ui-primitives-core';
+import { SummaryToneToPrimitiveTone } from './accounting-dashboard.base';
 
 const JE_ENTITY = 'MJ_BizApps_Accounting: Journal Entries';
 
@@ -259,11 +261,15 @@ export class AllJournalEntriesPageComponent implements OnInit, OnDestroy {
   private async refreshStats(filter: string): Promise<void> {
     const token = ++this.statsToken;
     try {
-      const rv = new RunView();
-      const results = await rv.RunViews([
-        this.countParams(filter),
-        ...STATUSES.map((s) => this.countParams(andFilters(filter, `Status='${s}'`))),
-      ]);
+      const provider = Metadata.Provider;
+      const rv = RunView.FromMetadataProvider(provider);
+      const results = await rv.RunViews(
+        [
+          this.countParams(filter),
+          ...STATUSES.map((s) => this.countParams(andFilters(filter, `Status='${s}'`))),
+        ],
+        provider?.CurrentUser,
+      );
       // A slower earlier batch must never repaint over a newer one's numbers.
       if (token !== this.statsToken) return;
 
@@ -315,6 +321,10 @@ export class AllJournalEntriesPageComponent implements OnInit, OnDestroy {
       if (n > 0) figures.push({ Label: s, Value: String(n), Tone: this.BadgeVariant(s) });
     }
     return figures;
+  }
+
+  public SummaryTone(tone?: MJASummaryFigure['Tone']): PrimitiveTone {
+    return SummaryToneToPrimitiveTone(tone);
   }
 
   /** The status lifecycle as preset chips, counts included — plus the leading "All". */

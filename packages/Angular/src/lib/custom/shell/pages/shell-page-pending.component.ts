@@ -1,5 +1,11 @@
 import { Component, ChangeDetectionStrategy, Input } from '@angular/core';
 import { MJEmptyStateComponent } from '@memberjunction/ng-ui-components';
+import {
+  MJBadgeComponent,
+  MJCardBodyDirective,
+  MJCardComponent,
+  MJCardHeaderDirective,
+} from '@memberjunction/ui-primitives-core/angular';
 
 /**
  * Honest placeholder for a rail page that the UI wave has not built yet.
@@ -17,14 +23,28 @@ import { MJEmptyStateComponent } from '@memberjunction/ng-ui-components';
 @Component({
   standalone: true,
   selector: 'mj-shell-page-pending',
-  imports: [MJEmptyStateComponent],
+  imports: [
+    MJEmptyStateComponent,
+    MJBadgeComponent,
+    MJCardBodyDirective,
+    MJCardComponent,
+    MJCardHeaderDirective,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <mj-empty-state
-      Icon="fa-solid fa-helmet-safety"
-      [Title]="PageName + ' — not built yet'"
-      Message="This screen is part of the approved design and is being built in the current UI wave. It is listed here so the navigation matches the agreed shape; there is no data behind it yet.">
-    </mj-empty-state>
+    <mj-card Level="elevated" Elevation="sm" Padding="md" Gap="sm">
+      <div mjCardHeader>
+        <span>{{ PageName }}</span>
+        <mj-badge Tone="info" Variant="subtle" Size="xs" Pill>Planned</mj-badge>
+      </div>
+      <div mjCardBody>
+        <mj-empty-state
+          Icon="fa-solid fa-helmet-safety"
+          [Title]="PageName + ' — not built yet'"
+          Message="This screen is part of the approved design and is being built in the current UI wave. It is listed here so the navigation matches the agreed shape; there is no data behind it yet.">
+        </mj-empty-state>
+      </div>
+    </mj-card>
   `,
 })
 export class ShellPagePendingComponent {

@@ -44,10 +44,49 @@
     </mj-shell-rail>
 
     <mj-left-nav-content>
-      <!-- ALL report pages are pending: the vw_* read-model layer was removed 2026-07-22
-           ("overdone — revisit if ever needed"); each report gets rebuilt as-needed on RunQuery
-           (four-surface doctrine) when its turn comes — the item-f ruling decides which/when. -->
-      <mj-shell-page-pending [PageName]="PendingPageName(ActivePageId)"></mj-shell-page-pending>
+      <mj-surface class="shell-content-surface" Level="base" Padding="none" Radius="none">
+        <mj-page-body-interior>
+          <div class="reports-shell-stack">
+            <!-- ALL report pages are pending: the vw_* read-model layer was removed 2026-07-22
+                 ("overdone — revisit if ever needed"); each report gets rebuilt as-needed on RunQuery
+                 (four-surface doctrine) when its turn comes — the item-f ruling decides which/when. -->
+            <mj-shell-page-pending [PageName]="PendingPageName(ActivePageId)"></mj-shell-page-pending>
+
+            <mj-card Level="base" Elevation="none" Padding="md" Gap="sm">
+              <div mjCardHeader>
+                <span class="reports-card-title">
+                  <i class="fa-solid fa-chart-column" aria-hidden="true"></i>
+                  Subledger report catalog
+                </span>
+                <mj-badge Tone="neutral" Variant="subtle" Size="xs" Pill>{{ ReportCatalog.length }} reports</mj-badge>
+              </div>
+              <div mjCardBody>
+                @for (report of ReportCatalog; track report.id) {
+                  <mj-row
+                    [Interactive]="true"
+                    [Selected]="report.id === ActivePageId"
+                    Density="sm"
+                    (AfterSelect)="GoToPage(report.id)">
+                    <div mjRowContent>
+                      <span class="reports-row-title">{{ report.label }}</span>
+                      <span class="reports-row-summary">{{ report.summary }}</span>
+                    </div>
+                    <div mjRowTrailing>
+                      <mj-badge
+                        [Tone]="report.id === ActivePageId ? 'info' : 'neutral'"
+                        Variant="subtle"
+                        Size="xs"
+                        Pill>
+                        {{ report.id === ActivePageId ? 'Selected' : 'Planned' }}
+                      </mj-badge>
+                    </div>
+                  </mj-row>
+                }
+              </div>
+            </mj-card>
+          </div>
+        </mj-page-body-interior>
+      </mj-surface>
     </mj-left-nav-content>
   </mj-page-body>
 </mj-page-layout>

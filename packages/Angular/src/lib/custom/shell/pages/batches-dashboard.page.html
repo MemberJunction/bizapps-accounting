@@ -1,0 +1,123 @@
+<mj-page-body-interior>
+  <mj-accounting-dashboard-filters class="dash-filters"></mj-accounting-dashboard-filters>
+
+  @if (LoadError) {
+    <mj-alert Variant="error" [Message]="LoadError"></mj-alert>
+  }
+
+  <mj-surface class="dash-kpi-surface" Level="sunken" Padding="sm" Radius="surface">
+    <div class="dash-stats dash-stats--primitives" role="region" aria-label="Journal entry batch key metrics">
+      @for (s of Stats; track s.Id) {
+        <mj-stat-tile
+          class="dash-stat-tile"
+          [Label]="s.Label"
+          [Value]="StatValue(s)"
+          [Tone]="s.Warn ? 'warning' : 'neutral'"
+          [IconName]="StatIconName(s)"
+          [BadgeText]="s.Warn ? 'Attention' : null"
+          [BadgeTone]="s.Warn ? 'warning' : null"
+          [attr.title]="s.Tooltip"
+          Size="md" />
+      } @empty {
+        @if (!IsLoading) {
+          <mj-empty-state
+            Icon="fa-solid fa-chart-simple"
+            Title="No stats to show"
+            Message="Nothing could be counted for the current scope.">
+          </mj-empty-state>
+        }
+      }
+    </div>
+  </mj-surface>
+
+  @if (Breakdowns.length) {
+    <div class="dash-breakdowns">
+      @for (b of Breakdowns; track b.Id) {
+        <mj-card class="dash-card" Level="elevated" Elevation="sm" Padding="md" Gap="sm">
+          <header class="dash-card__header" mjCardHeader>
+            <span class="dash-card__head-icon"><i [class]="b.Icon" aria-hidden="true"></i></span>
+            <span class="dash-card__titles">
+              <span class="dash-card__title">{{ b.Title }}</span>
+              <span class="dash-card__caption">{{ b.Caption }}</span>
+            </span>
+            <mj-badge Tone="neutral" Variant="subtle" Size="xs" Pill>{{ BreakdownTotal(b) }}</mj-badge>
+          </header>
+          <div class="dash-card__body" mjCardBody>
+            @if (BreakdownTotal(b) === 0) {
+              @if (!IsLoading) {
+                <p class="dash-card__empty">{{ b.EmptyMessage }}</p>
+              }
+            } @else {
+              <div class="dash-bar" aria-hidden="true">
+                @for (s of b.Segments; track s.Id) {
+                  @if (s.Value > 0) {
+                    <span
+                      [class]="'dash-bar__seg dash-tone--' + s.Tone"
+                      [style.width.%]="BreakdownPercent(b, s)">
+                    </span>
+                  }
+                }
+              </div>
+              <ul class="dash-legend">
+                @for (s of b.Segments; track s.Id) {
+                  <li class="dash-legend__row" [title]="s.Tooltip">
+                    <span [class]="'dash-legend__dot dash-tone--' + s.Tone"></span>
+                    <span class="dash-legend__label">{{ s.Label }}</span>
+                    <span class="dash-legend__value">{{ s.Value }}</span>
+                    <span class="dash-legend__pct">{{ BreakdownPercent(b, s) | number: '1.0-0' }}%</span>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </mj-card>
+      }
+    </div>
+  }
+
+  <div class="dash-lists">
+    @for (l of Lists; track l.Id) {
+      <mj-card class="dash-card" Level="elevated" Elevation="sm" Padding="md" Gap="sm">
+        <header class="dash-card__header" mjCardHeader>
+          <span class="dash-card__head-icon"><i [class]="l.Icon" aria-hidden="true"></i></span>
+          <span class="dash-card__title">{{ l.Title }}</span>
+          <mj-badge
+            [Tone]="l.Items.length > 0 && l.Id !== 'recent' ? 'warning' : 'neutral'"
+            Variant="subtle"
+            Size="xs"
+            Pill>
+            {{ l.Count === null ? '—' : l.Count }}
+          </mj-badge>
+        </header>
+        <div class="dash-card__body" mjCardBody>
+          @for (i of l.Items; track i.Id) {
+            <mj-row class="dash-item" [class.dash-item--warn]="i.Warn" [Tone]="i.Warn ? 'warning' : 'neutral'" Density="sm">
+              <div mjRowContent class="dash-item__info">
+                <div class="dash-item__title">{{ i.Title }}</div>
+                <div class="dash-item__meta">
+                  <mj-badge [Tone]="i.Warn ? 'warning' : 'neutral'" Variant="subtle" Size="xs" Pill>{{ i.Status }}</mj-badge>
+                  <span class="dash-item__detail">{{ i.Detail }}</span>
+                </div>
+              </div>
+              <span mjRowTrailing class="dash-item__when">
+                @if (i.WhenIsDateOnly) {
+                  {{ i.When | date: 'mediumDate' : 'UTC' }}
+                } @else {
+                  {{ i.When | date: 'MMM d, h:mm a' }}
+                }
+              </span>
+            </mj-row>
+          } @empty {
+            @if (!IsLoading) {
+              <p class="dash-card__empty">{{ l.EmptyMessage }}</p>
+            }
+          }
+        </div>
+      </mj-card>
+    }
+  </div>
+
+  @if (IsLoading) {
+    <mj-loading text="Loading…"></mj-loading>
+  }
+</mj-page-body-interior>

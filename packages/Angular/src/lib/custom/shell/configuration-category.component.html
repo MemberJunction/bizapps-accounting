@@ -50,17 +50,19 @@
     </mj-shell-rail>
 
     <mj-left-nav-content>
-      @switch (ActivePageId) {
-        @case ('companies') {
-          <mj-company-setup-dashboard [CreateSignal]="CreateSignalCompanies"></mj-company-setup-dashboard>
+      <mj-surface class="shell-content-surface" Level="base" Padding="none" Radius="none">
+        @switch (ActivePageId) {
+          @case ('companies') {
+            <mj-company-setup-dashboard [CreateSignal]="CreateSignalCompanies"></mj-company-setup-dashboard>
+          }
+          @case ('erp') {
+            <mj-erp-sync-page></mj-erp-sync-page>
+          }
+          @default {
+            <mj-shell-page-pending [PageName]="PendingPageName(ActivePageId)"></mj-shell-page-pending>
+          }
         }
-        @case ('erp') {
-          <mj-erp-sync-page></mj-erp-sync-page>
-        }
-        @default {
-          <mj-shell-page-pending [PageName]="PendingPageName(ActivePageId)"></mj-shell-page-pending>
-        }
-      }
+      </mj-surface>
     </mj-left-nav-content>
   </mj-page-body>
 </mj-page-layout>

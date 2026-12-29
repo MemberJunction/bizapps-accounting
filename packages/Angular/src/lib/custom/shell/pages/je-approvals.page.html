@@ -1,9 +1,9 @@
 <mj-page-header-interior>
   <div meta>
     @if (Count > 0) {
-      <mj-stat-badge [Label]="Count + ' awaiting review'" Icon="fa-solid fa-user-check" Variant="warning"></mj-stat-badge>
+      <mj-badge Tone="warning" Variant="subtle" Size="sm" Pill>{{ Count }} awaiting review</mj-badge>
     } @else {
-      <mj-stat-badge Label="Nothing awaiting review" Icon="fa-solid fa-check" Variant="success"></mj-stat-badge>
+      <mj-badge Tone="success" Variant="subtle" Size="sm" Icon="check" Pill>Nothing awaiting review</mj-badge>
     }
   </div>
 </mj-page-header-interior>
@@ -13,47 +13,59 @@
     <!-- The gap, stated on-screen. The verbs this page was designed around are not built, and the
          entries listed here are NOT actually held back from batching. Saying so is the whole point:
          a silent review queue would read as an enforced gate. -->
-    <div class="jea__notice" role="note">
-      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-      <div>
-        <b>Review queue only — the approval gate is not yet in force.</b>
-        These entries can still be picked up by a batch build. Approve / Reject are not built:
-        a journal entry has no <code>Approved</code> state, and the C.8 policy is still open.
-        Until then, use this queue to review entries and raise anything wrong with its author.
+    <mj-surface class="jea__notice" Level="sunken" Tone="warning" Padding="sm" Radius="surface" role="note">
+      <div class="jea__notice-inner">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+        <div>
+          <b>Review queue only — the approval gate is not yet in force.</b>
+          These entries can still be picked up by a batch build. Approve / Reject are not built:
+          a journal entry has no <code>Approved</code> state, and the C.8 policy is still open.
+          Until then, use this queue to review entries and raise anything wrong with its author.
+        </div>
       </div>
-    </div>
+    </mj-surface>
 
     @if (IsLoading) {
       <mj-loading text="Loading the review queue…"></mj-loading>
     } @else if (LoadError) {
       <p class="jea__error" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> {{ LoadError }}</p>
     } @else if (Rows.length === 0) {
-      <p class="jea__empty">
-        <i class="fa-solid fa-check" aria-hidden="true"></i>
-        No manual entries are awaiting review in the companies you have in scope.
-      </p>
+      <mj-card Level="base" Elevation="none" Padding="md" Gap="xs">
+        <p class="jea__empty">
+          <i class="fa-solid fa-check" aria-hidden="true"></i>
+          No manual entries are awaiting review in the companies you have in scope.
+        </p>
+      </mj-card>
     } @else {
-      <ul class="jea__inbox">
-        @for (r of Rows; track r.ID) {
-          <li class="jea__item">
-            <i class="fa-solid fa-book jea__icon" aria-hidden="true"></i>
-            <span class="jea__text">
-              <span class="jea__title">{{ r.EntryNumber }} · {{ r.Company }} · {{ r.Amount | currency: r.CurrencyCode }}</span>
-              <span class="jea__sub">
-                <!-- EffectiveDate is a DATE (no zone) — render it in UTC or it shifts a day for any
-                     user west of UTC. CreatedAt IS an instant, so local time is correct there. -->
-                {{ r.Description || 'No memo' }} · effective {{ r.EffectiveDate | date: 'mediumDate' : 'UTC' }}
-                · created {{ r.CreatedAt | date: 'mediumDate' }}
+      <mj-card Level="elevated" Elevation="sm" Padding="sm" Gap="xs">
+        <div mjCardHeader>
+          <span>Manual entries awaiting review</span>
+          <mj-badge Tone="warning" Variant="subtle" Size="xs" Pill>{{ Rows.length }}</mj-badge>
+        </div>
+        <div mjCardBody class="jea__inbox">
+          @for (r of Rows; track r.ID) {
+            <mj-row class="jea__item" Density="md">
+              <span mjRowLeading>
+                <i class="fa-solid fa-book jea__icon" aria-hidden="true"></i>
               </span>
-            </span>
-            <span class="jea__action">
-              <button class="mj-btn mj-btn--primary" (click)="Review(r.ID)">
-                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Review
-              </button>
-            </span>
-          </li>
-        }
-      </ul>
+              <span mjRowContent class="jea__text">
+                <span class="jea__title">{{ r.EntryNumber }} · {{ r.Company }} · {{ r.Amount | currency: r.CurrencyCode }}</span>
+                <span class="jea__sub">
+                  <!-- EffectiveDate is a DATE (no zone) — render it in UTC or it shifts a day for any
+                       user west of UTC. CreatedAt IS an instant, so local time is correct there. -->
+                  {{ r.Description || 'No memo' }} · effective {{ r.EffectiveDate | date: 'mediumDate' : 'UTC' }}
+                  · created {{ r.CreatedAt | date: 'mediumDate' }}
+                </span>
+              </span>
+              <span mjRowTrailing class="jea__action">
+                <button class="mj-btn mj-btn--primary" (click)="Review(r.ID)">
+                  <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Review
+                </button>
+              </span>
+            </mj-row>
+          }
+        </div>
+      </mj-card>
     }
   </div>
 </mj-page-body-interior>

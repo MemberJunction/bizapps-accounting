@@ -248,6 +248,26 @@ describe('JournalEntryEntityServer & JournalEntryLineEntityServer (Extended Vali
       expect(result.Errors.some(e => getErrorText(e).includes('The entry does not balance'))).toBe(true);
     });
 
+    it('rounds half-cents with ROUND_HALF_UP matching SQL Server DECIMAL(18,2)', () => {
+      const line1 = new JournalEntryLineEntityServer(jelEntityInfo as any);
+      line1.NewRecord();
+      line1.GLAccountID = 'GL_1';
+      line1.DebitAmount = 10.01;
+
+      const line2 = new JournalEntryLineEntityServer(jelEntityInfo as any);
+      line2.NewRecord();
+      line2.GLAccountID = 'GL_2';
+      line2.CreditAmount = 10.005;
+
+      je.AddLine(line1);
+      je.AddLine(line2);
+
+      const result = je.Validate();
+      expect(
+        result.Errors.some(e => getErrorText(e).includes('The entry does not balance')),
+      ).toBe(false);
+    });
+
     it('fails validation when a line specifies both Debit and Credit amounts', () => {
       const line1 = new JournalEntryLineEntityServer(jelEntityInfo as any);
       line1.NewRecord();

@@ -1,16 +1,18 @@
 <mj-page-header-interior>
   <div meta>
-    <mj-stat-badge [Count]="Rows.length" Label="links" Variant="default"></mj-stat-badge>
+    <mj-badge Tone="neutral" Variant="subtle" Size="sm" Pill>{{ Rows.length }} links</mj-badge>
     @if (UnmappedRoles.length > 0) {
       <!-- A role with no active link IS an order that will fail to Confirm — this is the chip that
            matters on this screen, which is orders' Confirm-failure landing target. -->
-      <mj-stat-badge
-        [Count]="UnmappedRoles.length"
-        Label="unmapped roles"
-        Icon="fa-solid fa-triangle-exclamation"
-        Variant="warning"
+      <mj-badge
+        Tone="warning"
+        Variant="subtle"
+        Size="sm"
+        Icon="alert-triangle"
+        Pill
         [title]="'No active link for: ' + UnmappedRoles.join(', ') + '. An order needing one of these roles cannot resolve an account and will fail to Confirm.'">
-      </mj-stat-badge>
+        {{ UnmappedRoles.length }} unmapped roles
+      </mj-badge>
     }
   </div>
   <!-- Drop-downs together, search to their right — one line (the filter-bar rule). -->
@@ -89,7 +91,7 @@
             <td>{{ r.GLAccount || r.GLAccountID }}</td>
             <td>{{ (r.StartedAt | date: 'yyyy-MM-dd') || '—' }}{{ r.EndedAt ? ' → ' + (r.EndedAt | date: 'yyyy-MM-dd') : ' → open' }}</td>
             <td>
-              <mj-stat-badge [Label]="r.Status" [Variant]="r.Status === 'Active' ? 'success' : 'default'"></mj-stat-badge>
+              <mj-badge [Tone]="r.Status === 'Active' ? 'success' : 'neutral'" Variant="subtle" Size="xs" Pill>{{ r.Status }}</mj-badge>
             </td>
             <td>
               <!-- "Why?" told the reader nothing about what the

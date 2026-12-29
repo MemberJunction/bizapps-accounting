@@ -4,16 +4,24 @@
   } @else if (LoadError) {
     <mj-alert Variant="error" [Message]="LoadError"></mj-alert>
   } @else {
-    <div class="dash-stats">
-      <div class="dash-stat dash-tone--brand">
-        <span class="dash-stat__label">Connections</span>
-        <span class="dash-stat__value">{{ Connections.length }}</span>
+    <mj-surface class="erp-kpi-surface" Level="sunken" Padding="sm" Radius="surface">
+      <div class="dash-stats dash-stats--primitives" role="region" aria-label="ERP sync summary metrics">
+        <mj-stat-tile
+          class="dash-stat-tile"
+          Label="Connections"
+          [Value]="Connections.length"
+          IconName="activity"
+          Tone="info"
+          Size="md" />
+        <mj-stat-tile
+          class="dash-stat-tile"
+          Label="Extensions"
+          [Value]="Extensions.length"
+          IconName="chart-line"
+          Tone="neutral"
+          Size="md" />
       </div>
-      <div class="dash-stat dash-tone--info">
-        <span class="dash-stat__label">Extensions</span>
-        <span class="dash-stat__value">{{ Extensions.length }}</span>
-      </div>
-    </div>
+    </mj-surface>
 
     <mj-erp-sync-panel [Running]="Running" [Results]="Results" (Run)="OnRun($event)"></mj-erp-sync-panel>
 

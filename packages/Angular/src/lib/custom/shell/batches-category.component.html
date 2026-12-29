@@ -31,7 +31,9 @@
       <!-- The category's create verb, promoted from the page headers — the
            same slot orders' primary action occupies, so every app's top-right reads identically. -->
       @if (BuildMessage) {
-        <span role="status">{{ BuildMessage }}</span>
+        <span role="status">
+          <mj-badge [Tone]="BuildIsError ? 'error' : 'info'" Variant="subtle" Size="sm" Pill>{{ BuildMessage }}</mj-badge>
+        </span>
       }
       @if (MayBuild) {
         <button type="button" class="mj-btn mj-btn--primary" [disabled]="Building" (click)="BuildJournalEntryBatch()">
@@ -56,25 +58,27 @@
     </mj-shell-rail>
 
     <mj-left-nav-content>
-      @switch (ActivePageId) {
-        @case ('dashboard') {
-          <mj-batches-dashboard-page></mj-batches-dashboard-page>
+      <mj-surface class="shell-content-surface" Level="base" Padding="none" Radius="none">
+        @switch (ActivePageId) {
+          @case ('dashboard') {
+            <mj-batches-dashboard-page></mj-batches-dashboard-page>
+          }
+          @case ('all-batches') {
+            <mj-all-batches-page
+              (RecordOpened)="OpenJournalEntryBatch($event)">
+            </mj-all-batches-page>
+          }
+          @case ('approvals') {
+            <mj-batch-dispatch-dashboard></mj-batch-dispatch-dashboard>
+          }
+          @case ('dispatch') {
+            <mj-dispatch-status-page></mj-dispatch-status-page>
+          }
+          @default {
+            <mj-shell-page-pending [PageName]="PendingPageName(ActivePageId)"></mj-shell-page-pending>
+          }
         }
-        @case ('all-batches') {
-          <mj-all-batches-page
-            (RecordOpened)="OpenJournalEntryBatch($event)">
-          </mj-all-batches-page>
-        }
-        @case ('approvals') {
-          <mj-batch-dispatch-dashboard></mj-batch-dispatch-dashboard>
-        }
-        @case ('dispatch') {
-          <mj-dispatch-status-page></mj-dispatch-status-page>
-        }
-        @default {
-          <mj-shell-page-pending [PageName]="PendingPageName(ActivePageId)"></mj-shell-page-pending>
-        }
-      }
+      </mj-surface>
     </mj-left-nav-content>
   </mj-page-body>
 </mj-page-layout>

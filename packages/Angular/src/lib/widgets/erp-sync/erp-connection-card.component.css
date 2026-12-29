@@ -30,3 +30,14 @@
 .erp-pill--error { color: var(--mj-status-error); border-color: var(--mj-status-error); }
 .erp-pill--warning { color: var(--mj-status-warning); border-color: var(--mj-status-warning); }
 .erp-pill--info { color: var(--mj-status-info); border-color: var(--mj-status-info); }
+
+@media (max-width: 640px) {
+  .erp-card {
+    flex-wrap: wrap;
+  }
+  .erp-card__actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+}

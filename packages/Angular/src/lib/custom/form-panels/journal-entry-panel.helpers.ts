@@ -1,6 +1,79 @@
+import type { PrimitiveTone } from '@memberjunction/ui-primitives-core';
 import { ToCalendarDay, FromCalendarDay, type CalendarDay } from '@mj-biz-apps/common-entities';
 import type { mjBizAppsAccountingJournalEntryEntity } from '@mj-biz-apps/accounting-entities';
-import type { JEStatus } from '../shared/je-rules';
+import { isBalanced, type JEStatus } from '../shared/je-rules';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type JournalBalanceState = 'Loading' | 'Balanced' | 'Unbalanced' | 'Error';
+
+export interface DeriveJournalBalanceInput {
+    LinesLoaded: boolean;
+    LinesError: boolean;
+    TotalDebits: number;
+    TotalCredits: number;
+}
+
+export interface JournalBalanceBadgePresentation {
+    State: JournalBalanceState;
+    Tone: PrimitiveTone;
+    Label: string;
+    IconName: 'activity' | 'check' | 'alert-triangle';
+}
+
+export interface JournalLineAmountRow {
+    ID: string;
+    DebitAmount: number | null;
+    CreditAmount: number | null;
+}
+
+/** Validates a plain UUID string (validate-don't-escape posture for ExtraFilter interpolation). */
+export function isValidAccountingUuid(value: string | null | undefined): value is string {
+    return typeof value === 'string' && UUID_RE.test(value.trim());
+}
+
+/**
+ * Derives the Journal Entry balance badge state from explicit load/error flags and totals.
+ * Never reports `Balanced` while `LinesLoaded` is false, even when totals are zero.
+ */
+export function deriveJournalBalanceState(input: DeriveJournalBalanceInput): JournalBalanceState {
+    if (input.LinesError) {
+        return 'Error';
+    }
+    if (!input.LinesLoaded) {
+        return 'Loading';
+    }
+    return isBalanced(input.TotalDebits, input.TotalCredits) ? 'Balanced' : 'Unbalanced';
+}
+
+/** Maps a derived balance state onto `@memberjunction/ui-primitives-core` badge presentation props. */
+export function deriveJournalBalanceBadge(input: DeriveJournalBalanceInput): JournalBalanceBadgePresentation {
+    const state = deriveJournalBalanceState(input);
+    switch (state) {
+        case 'Loading':
+            return { State: 'Loading', Tone: 'neutral', Label: 'Loading', IconName: 'activity' };
+        case 'Error':
+            return { State: 'Error', Tone: 'error', Label: 'Error', IconName: 'alert-triangle' };
+        case 'Balanced':
+            return { State: 'Balanced', Tone: 'success', Label: 'Balanced', IconName: 'check' };
+        case 'Unbalanced':
+            return { State: 'Unbalanced', Tone: 'warning', Label: 'Unbalanced', IconName: 'alert-triangle' };
+    }
+}
+
+/** Maps a Journal Entry `Status` value onto a `ui-primitives-core` semantic tone. */
+export function journalStatusTone(status: JEStatus | null | undefined): PrimitiveTone {
+    switch (status) {
+        case 'GLPosted':
+            return 'success';
+        case 'Batched':
+            return 'info';
+        case 'Pending':
+            return 'warning';
+        default:
+            return 'neutral';
+    }
+}
 
 const DATE_DISPLAY_OPTIONS: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' };
 

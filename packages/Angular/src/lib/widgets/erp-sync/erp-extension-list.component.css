@@ -14,3 +14,12 @@
 .erp-ext__code { font-size: var(--mj-text-xs); color: var(--mj-text-muted); }
 .erp-ext__actions { display: flex; gap: 8px; align-items: center; }
 .erp-ext__status { font-size: var(--mj-text-xs); font-weight: 600; color: var(--mj-text-secondary); }
+
+@media (max-width: 640px) {
+  .erp-ext__row {
+    flex-wrap: wrap;
+  }
+  .erp-ext__actions {
+    flex-wrap: wrap;
+  }
+}

@@ -1,6 +1,8 @@
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
+-- Hand-finished: restored spCreateJournalEntry / spUpdateJournalEntry after CASCADE
+-- view rebuild, and normalized schema references to lowercase __mj_bizappsaccounting.
 -- ============================================================================
 
 -- Extensions
@@ -9,12 +11,12 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Schema
 --
--- The schema name is quoted so it keeps its case. `mj migrate --schema` (Skyway) and the Open App
--- installer create the schema quoted, and MJ quotes it in runtime SQL. Unquoted, PostgreSQL folds it
--- to __mj_bizappsaccounting, a different and empty schema. The converter emits it unquoted, so the
+-- The schema name is emitted UNQUOTED in lowercase (__mj_bizappsaccounting), matching
+-- Skyway's defaultSchema and other BizApps PostgreSQL schemas so DDL, views, functions,
+-- grants, and migration history all live in the same lowercase schema. The converter emits it unquoted, so the
 -- quotes are added after conversion (see migrations-pg/README.md).
-CREATE SCHEMA IF NOT EXISTS "__mj_BizAppsAccounting";
-SET search_path TO "__mj_BizAppsAccounting", public;
+CREATE SCHEMA IF NOT EXISTS __mj_bizappsaccounting;
+SET search_path TO __mj_bizappsaccounting, public;
 
 -- Ensure backslashes in string literals are treated literally (not as escape sequences)
 SET standard_conforming_strings = on;
@@ -32,9 +34,9 @@ SET standard_conforming_strings = on;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsAccounting';
+  v_target_schema CONSTANT TEXT := '__mj_bizappsaccounting';
   v_target_name CONSTANT TEXT := 'vwJournalEntries';
-  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW "__mj_BizAppsAccounting"."vwJournalEntries"
+  vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_bizappsaccounting."vwJournalEntries"
 AS SELECT
     g.*,
     -- Engineered features for Predictive Studio anomaly detection modeling
@@ -62,13 +64,13 @@ AS SELECT
     CASE WHEN g."LinkedRecordID" IS NOT NULL THEN 1 ELSE 0 END AS "HasLinkedRecord",
     CASE WHEN g."FileID" IS NOT NULL THEN 1 ELSE 0 END AS "HasFile"
 FROM
-    "__mj_BizAppsAccounting"."vwJournalEntriesGenerated" AS g
+    __mj_bizappsaccounting."vwJournalEntriesGenerated" AS g
 LEFT OUTER JOIN (
     SELECT
         jel."JournalEntryID",
         SUM(jel."DebitAmount") AS "TotalDebitAmount",
         COUNT(*) AS "LineCount"
-    FROM "__mj_BizAppsAccounting"."JournalEntryLine" jel
+    FROM __mj_bizappsaccounting."JournalEntryLine" jel
     GROUP BY "jel"."JournalEntryID"
 ) AS "agg" ON agg."JournalEntryID" = g."ID"$vsql$;
   v_target_oid OID;
@@ -125,3 +127,200 @@ EXCEPTION WHEN invalid_table_definition THEN
   END IF;
 END;
 $do$;
+
+
+-- ============================================================
+-- Restore CRUD functions dropped by CASCADE view rebuild above
+-- ============================================================
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spCreateJournalEntry'
+               AND n.nspname = '__mj_bizappsaccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spCreateJournalEntry"(
+    p_id uuid DEFAULT NULL,
+    p_entrynumber character varying(40) DEFAULT NULL,
+    p_companyid uuid DEFAULT NULL,
+    p_effectivedate date DEFAULT NULL,
+    p_entrytypeid uuid DEFAULT NULL,
+    p_status character varying(20) DEFAULT NULL,
+    p_description_clear BOOLEAN DEFAULT FALSE,
+    p_description text DEFAULT NULL,
+    p_linkedentityid_clear BOOLEAN DEFAULT FALSE,
+    p_linkedentityid uuid DEFAULT NULL,
+    p_linkedrecordid_clear BOOLEAN DEFAULT FALSE,
+    p_linkedrecordid character varying(400) DEFAULT NULL,
+    p_reversesjournalentryid_clear BOOLEAN DEFAULT FALSE,
+    p_reversesjournalentryid uuid DEFAULT NULL,
+    p_reversedbyjournalentryid_clear BOOLEAN DEFAULT FALSE,
+    p_reversedbyjournalentryid uuid DEFAULT NULL,
+    p_journalentrybatchid_clear BOOLEAN DEFAULT FALSE,
+    p_journalentrybatchid uuid DEFAULT NULL,
+    p_glpostedat_clear BOOLEAN DEFAULT FALSE,
+    p_glpostedat timestamp with time zone DEFAULT NULL,
+    p_glreferenceid_clear BOOLEAN DEFAULT FALSE,
+    p_glreferenceid character varying(100) DEFAULT NULL,
+    p_fileid_clear BOOLEAN DEFAULT FALSE,
+    p_fileid uuid DEFAULT NULL,
+    p_predictedanomalyprobability_clear BOOLEAN DEFAULT FALSE,
+    p_predictedanomalyprobability numeric(5,4) DEFAULT NULL,
+    p_predictedanomalyriskband_clear BOOLEAN DEFAULT FALSE,
+    p_predictedanomalyriskband character varying(20) DEFAULT NULL,
+    p_predictedanomalyscoredat_clear BOOLEAN DEFAULT FALSE,
+    p_predictedanomalyscoredat timestamp with time zone DEFAULT NULL,
+    p_approvallevel_clear BOOLEAN DEFAULT FALSE,
+    p_approvallevel character varying(20) DEFAULT NULL,
+    p_approvalrequestedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvalrequestedbyuserid uuid DEFAULT NULL,
+    p_approvaltaskid_clear BOOLEAN DEFAULT FALSE,
+    p_approvaltaskid uuid DEFAULT NULL,
+    p_approvedat_clear BOOLEAN DEFAULT FALSE,
+    p_approvedat timestamp with time zone DEFAULT NULL,
+    p_approvedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvedbyuserid uuid DEFAULT NULL
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntries" AS $$
+DECLARE
+    v_new_id UUID := COALESCE(p_id, gen_random_uuid());
+BEGIN
+    INSERT INTO __mj_bizappsaccounting."JournalEntry" (
+        "ID", "EntryNumber", "CompanyID", "EffectiveDate", "EntryTypeID", "Status", "Description", "LinkedEntityID", "LinkedRecordID", "ReversesJournalEntryID", "ReversedByJournalEntryID", "JournalEntryBatchID", "GLPostedAt", "GLReferenceID", "FileID", "PredictedAnomalyProbability", "PredictedAnomalyRiskBand", "PredictedAnomalyScoredAt", "ApprovalLevel", "ApprovalRequestedByUserID", "ApprovalTaskID", "ApprovedAt", "ApprovedByUserID"
+    ) VALUES (
+        v_new_id,
+        p_entrynumber,
+        p_companyid,
+        p_effectivedate,
+        p_entrytypeid,
+        COALESCE(p_status, 'Pending'::character varying),
+        CASE WHEN p_description_clear THEN NULL ELSE p_description END,
+        CASE WHEN p_linkedentityid_clear THEN NULL ELSE p_linkedentityid END,
+        CASE WHEN p_linkedrecordid_clear THEN NULL ELSE p_linkedrecordid END,
+        CASE WHEN p_reversesjournalentryid_clear THEN NULL ELSE p_reversesjournalentryid END,
+        CASE WHEN p_reversedbyjournalentryid_clear THEN NULL ELSE p_reversedbyjournalentryid END,
+        CASE WHEN p_journalentrybatchid_clear THEN NULL ELSE p_journalentrybatchid END,
+        CASE WHEN p_glpostedat_clear THEN NULL ELSE p_glpostedat END,
+        CASE WHEN p_glreferenceid_clear THEN NULL ELSE p_glreferenceid END,
+        CASE WHEN p_fileid_clear THEN NULL ELSE p_fileid END,
+        CASE WHEN p_predictedanomalyprobability_clear THEN NULL ELSE p_predictedanomalyprobability END,
+        CASE WHEN p_predictedanomalyriskband_clear THEN NULL ELSE p_predictedanomalyriskband END,
+        CASE WHEN p_predictedanomalyscoredat_clear THEN NULL ELSE p_predictedanomalyscoredat END,
+        CASE WHEN p_approvallevel_clear THEN NULL ELSE p_approvallevel END,
+        CASE WHEN p_approvalrequestedbyuserid_clear THEN NULL ELSE p_approvalrequestedbyuserid END,
+        CASE WHEN p_approvaltaskid_clear THEN NULL ELSE p_approvaltaskid END,
+        CASE WHEN p_approvedat_clear THEN NULL ELSE p_approvedat END,
+        CASE WHEN p_approvedbyuserid_clear THEN NULL ELSE p_approvedbyuserid END
+    );
+
+    RETURN QUERY
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntries"
+    WHERE "ID" = v_new_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spCreateJournalEntry" TO "cdp_Developer", "cdp_Integration";
+
+DO $do$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = 'spUpdateJournalEntry'
+               AND n.nspname = '__mj_bizappsaccounting'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.sig::text;
+    END LOOP;
+END
+$do$;
+
+CREATE OR REPLACE FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry"(
+    p_id uuid,
+    p_entrynumber character varying(40) DEFAULT NULL,
+    p_companyid uuid DEFAULT NULL,
+    p_effectivedate date DEFAULT NULL,
+    p_entrytypeid uuid DEFAULT NULL,
+    p_status character varying(20) DEFAULT NULL,
+    p_description_clear BOOLEAN DEFAULT FALSE,
+    p_description text DEFAULT NULL,
+    p_linkedentityid_clear BOOLEAN DEFAULT FALSE,
+    p_linkedentityid uuid DEFAULT NULL,
+    p_linkedrecordid_clear BOOLEAN DEFAULT FALSE,
+    p_linkedrecordid character varying(400) DEFAULT NULL,
+    p_reversesjournalentryid_clear BOOLEAN DEFAULT FALSE,
+    p_reversesjournalentryid uuid DEFAULT NULL,
+    p_reversedbyjournalentryid_clear BOOLEAN DEFAULT FALSE,
+    p_reversedbyjournalentryid uuid DEFAULT NULL,
+    p_journalentrybatchid_clear BOOLEAN DEFAULT FALSE,
+    p_journalentrybatchid uuid DEFAULT NULL,
+    p_glpostedat_clear BOOLEAN DEFAULT FALSE,
+    p_glpostedat timestamp with time zone DEFAULT NULL,
+    p_glreferenceid_clear BOOLEAN DEFAULT FALSE,
+    p_glreferenceid character varying(100) DEFAULT NULL,
+    p_fileid_clear BOOLEAN DEFAULT FALSE,
+    p_fileid uuid DEFAULT NULL,
+    p_predictedanomalyprobability_clear BOOLEAN DEFAULT FALSE,
+    p_predictedanomalyprobability numeric(5,4) DEFAULT NULL,
+    p_predictedanomalyriskband_clear BOOLEAN DEFAULT FALSE,
+    p_predictedanomalyriskband character varying(20) DEFAULT NULL,
+    p_predictedanomalyscoredat_clear BOOLEAN DEFAULT FALSE,
+    p_predictedanomalyscoredat timestamp with time zone DEFAULT NULL,
+    p_approvallevel_clear BOOLEAN DEFAULT FALSE,
+    p_approvallevel character varying(20) DEFAULT NULL,
+    p_approvalrequestedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvalrequestedbyuserid uuid DEFAULT NULL,
+    p_approvaltaskid_clear BOOLEAN DEFAULT FALSE,
+    p_approvaltaskid uuid DEFAULT NULL,
+    p_approvedat_clear BOOLEAN DEFAULT FALSE,
+    p_approvedat timestamp with time zone DEFAULT NULL,
+    p_approvedbyuserid_clear BOOLEAN DEFAULT FALSE,
+    p_approvedbyuserid uuid DEFAULT NULL
+) RETURNS SETOF __mj_bizappsaccounting."vwJournalEntries" AS $$
+DECLARE
+    v_updated_count INTEGER;
+BEGIN
+    UPDATE __mj_bizappsaccounting."JournalEntry"
+    SET
+        "EntryNumber" = COALESCE(p_entrynumber, "EntryNumber"),
+        "CompanyID" = COALESCE(p_companyid, "CompanyID"),
+        "EffectiveDate" = COALESCE(p_effectivedate, "EffectiveDate"),
+        "EntryTypeID" = COALESCE(p_entrytypeid, "EntryTypeID"),
+        "Status" = COALESCE(p_status, "Status"),
+        "Description" = CASE WHEN p_description_clear THEN NULL ELSE COALESCE(p_description, "Description") END,
+        "LinkedEntityID" = CASE WHEN p_linkedentityid_clear THEN NULL ELSE COALESCE(p_linkedentityid, "LinkedEntityID") END,
+        "LinkedRecordID" = CASE WHEN p_linkedrecordid_clear THEN NULL ELSE COALESCE(p_linkedrecordid, "LinkedRecordID") END,
+        "ReversesJournalEntryID" = CASE WHEN p_reversesjournalentryid_clear THEN NULL ELSE COALESCE(p_reversesjournalentryid, "ReversesJournalEntryID") END,
+        "ReversedByJournalEntryID" = CASE WHEN p_reversedbyjournalentryid_clear THEN NULL ELSE COALESCE(p_reversedbyjournalentryid, "ReversedByJournalEntryID") END,
+        "JournalEntryBatchID" = CASE WHEN p_journalentrybatchid_clear THEN NULL ELSE COALESCE(p_journalentrybatchid, "JournalEntryBatchID") END,
+        "GLPostedAt" = CASE WHEN p_glpostedat_clear THEN NULL ELSE COALESCE(p_glpostedat, "GLPostedAt") END,
+        "GLReferenceID" = CASE WHEN p_glreferenceid_clear THEN NULL ELSE COALESCE(p_glreferenceid, "GLReferenceID") END,
+        "FileID" = CASE WHEN p_fileid_clear THEN NULL ELSE COALESCE(p_fileid, "FileID") END,
+        "PredictedAnomalyProbability" = CASE WHEN p_predictedanomalyprobability_clear THEN NULL ELSE COALESCE(p_predictedanomalyprobability, "PredictedAnomalyProbability") END,
+        "PredictedAnomalyRiskBand" = CASE WHEN p_predictedanomalyriskband_clear THEN NULL ELSE COALESCE(p_predictedanomalyriskband, "PredictedAnomalyRiskBand") END,
+        "PredictedAnomalyScoredAt" = CASE WHEN p_predictedanomalyscoredat_clear THEN NULL ELSE COALESCE(p_predictedanomalyscoredat, "PredictedAnomalyScoredAt") END,
+        "ApprovalLevel" = CASE WHEN p_approvallevel_clear THEN NULL ELSE COALESCE(p_approvallevel, "ApprovalLevel") END,
+        "ApprovalRequestedByUserID" = CASE WHEN p_approvalrequestedbyuserid_clear THEN NULL ELSE COALESCE(p_approvalrequestedbyuserid, "ApprovalRequestedByUserID") END,
+        "ApprovalTaskID" = CASE WHEN p_approvaltaskid_clear THEN NULL ELSE COALESCE(p_approvaltaskid, "ApprovalTaskID") END,
+        "ApprovedAt" = CASE WHEN p_approvedat_clear THEN NULL ELSE COALESCE(p_approvedat, "ApprovedAt") END,
+        "ApprovedByUserID" = CASE WHEN p_approvedbyuserid_clear THEN NULL ELSE COALESCE(p_approvedbyuserid, "ApprovedByUserID") END
+    WHERE "ID" = p_id;
+
+    GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+    IF v_updated_count = 0 THEN
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT * FROM __mj_bizappsaccounting."vwJournalEntries"
+    WHERE "ID" = p_id;
+END;
+$$ LANGUAGE plpgsql;
+GRANT EXECUTE ON FUNCTION __mj_bizappsaccounting."spUpdateJournalEntry" TO "cdp_Developer", "cdp_Integration";
+

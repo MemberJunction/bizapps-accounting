@@ -6,6 +6,22 @@ import { MJLeftNavSection } from '@memberjunction/ng-ui-components';
 import { CategoryShellBase } from './category-shell.base';
 import { PageRefreshService } from '../../transfer-pending/shell-refresh/page-refresh.service';
 
+export interface ReportCatalogItem {
+  id: string;
+  label: string;
+  summary: string;
+}
+
+const REPORT_CATALOG: readonly ReportCatalogItem[] = [
+  { id: 'ar-aging', label: 'AR Aging', summary: 'Open receivable balances bucketed by days past due.' },
+  { id: 'defrev', label: 'DefRev Rollforward', summary: 'Beginning, additions, recognized revenue, and ending deferred balances.' },
+  { id: 'trial-balance', label: 'Trial balance (AR)', summary: 'Debits, credits, and ending balance by GL account across subledger entries.' },
+  { id: 'recon', label: 'AR↔GL recon', summary: 'Subledger-to-ERP reconciliation by legal entity and posting batch.' },
+  { id: 'gl-detail', label: 'GL detail (subledger)', summary: 'Line-level debit and credit drilldown with source transaction lineage.' },
+  { id: 'dimension-pl', label: 'Dimension P&L', summary: 'Revenue and expense slicing across active analytical dimensions.' },
+  { id: 'sales-tax', label: 'Sales tax liability', summary: 'Accrued tax liabilities grouped by jurisdiction and authority.' },
+];
+
 /**
  * Reports category shell (UI plan §8.0). One of the five Explorer app nav items; hosts MJ's
  * <mj-left-nav> + this category's pages.
@@ -21,6 +37,7 @@ import { PageRefreshService } from '../../transfer-pending/shell-refresh/page-re
 @RegisterClass(BaseDashboard, 'ReportsCategoryDashboard')
 export class ReportsCategoryComponent extends CategoryShellBase {
   public CategoryTitle = 'Reports';
+  public readonly ReportCatalog: readonly ReportCatalogItem[] = REPORT_CATALOG;
   public override get CategoryIcon(): string {
     return 'fa-solid fa-chart-column';
   }
