@@ -70,17 +70,18 @@ jobs:
           cache: 'pnpm'
           cache-dependency-path: 'pnpm-lock.yaml'
 
-      - name: Install joined workspace (MJ next + common + tasks + accounting)
+      - name: Shallow-clone bizapps-orders into parent workspace before ci-install (catalog-world seed prerequisite)
+        run: |
+          rm -rf ../bizapps-orders
+          mkdir -p ../bizapps-orders
+          git -C ../bizapps-orders init -q
+          git -C ../bizapps-orders fetch -q --depth 1 --no-tags https://github.com/MemberJunction/bizapps-orders next
+          git -C ../bizapps-orders checkout -q FETCH_HEAD
+
+      - name: Install joined workspace (MJ next + common + tasks + accounting + orders)
         uses: ./.github/actions/ci-install
         with:
           mode: next
-
-      - name: Checkout bizapps-orders for catalog-world seed prerequisite
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: MemberJunction/bizapps-orders
-          ref: next
-          path: ../bizapps-orders
 
       - name: Build BizApps Accounting server/test packages, Orders seed, and MJAPI
         run: |
@@ -90,9 +91,11 @@ jobs:
             --filter=@mj-biz-apps/accounting-actions... \
             --filter=@mj-biz-apps/accounting-integration-tests...
           (cd .. && \
+            pnpm exec turbo build \
+              --filter=@mj-biz-apps/orders-server... \
+              --filter=@mj-biz-apps/orders-integration-tests... && \
             node MJ/packages/MJAPI/scripts/ensure-manifest.mjs && \
             pnpm --filter mj_api... run build)
-          (cd ../bizapps-orders && pnpm install --no-frozen-lockfile --ignore-scripts && pnpm exec turbo build --filter=@mj-biz-apps/orders-server... --filter=@mj-biz-apps/orders-integration-tests...)
 
       - name: Wait for SQL Server and create database
         run: |

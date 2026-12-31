@@ -53,6 +53,12 @@ test('integration.yml: preserves DAG order, registers dynamicPackages, seeds ord
     const sqlBlock = yml.split('\n  integration-sqlserver:\n')[1].split('\n  integration-postgres:\n')[0];
     const pgBlock = yml.split('\n  integration-postgres:\n')[1];
 
+    assert.doesNotMatch(sqlBlock, /uses:\s*actions\/checkout[\s\S]*?path:\s*\.\.\//, 'actions/checkout must not use a path outside GITHUB_WORKSPACE');
+    assert.doesNotMatch(sqlBlock, /bizapps-orders\s*&&\s*pnpm install/, 'bizapps-orders must join the parent workspace via ci-install instead of running a standalone install');
+    const cloneOrdersIdx = sqlBlock.indexOf('Shallow-clone bizapps-orders into parent workspace before ci-install');
+    const ciInstallIdx = sqlBlock.indexOf('uses: ./.github/actions/ci-install');
+    assert.ok(cloneOrdersIdx > 0 && ciInstallIdx > cloneOrdersIdx, 'bizapps-orders must be cloned before ci-install so it joins the single-copy workspace');
+
     const mjIdx = sqlBlock.indexOf('Apply MJ Core migrations');
     const commonIdx = sqlBlock.indexOf('Apply BizApps Common migrations');
     const tasksIdx = sqlBlock.indexOf('Apply BizApps Tasks migrations');
