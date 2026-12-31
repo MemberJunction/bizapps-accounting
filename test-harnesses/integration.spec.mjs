@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = join(HERE, '..');
 const HARNESS = join(HERE, 'integration.mjs');
 
 test('bizapps-accounting integration.mjs: --world-only selects acct-world', () => {
@@ -38,15 +39,36 @@ test('bizapps-accounting integration.mjs: invalid --shard args exit 2 cleanly', 
     }
 });
 
-test('integration.yml: preserves DAG order (MJ -> common -> tasks -> accounting) and world-before-shards', () => {
-    const yml = readFileSync(join(HERE, '..', '.github', 'workflows', 'integration.yml'), 'utf8');
-    assert.ok(yml.includes('integration-sqlserver:'));
-    assert.ok(yml.includes('integration-postgres:'));
-    const mjIdx = yml.indexOf('Apply MJ Core migrations');
-    const commonIdx = yml.indexOf('Apply BizApps Common migrations');
-    const tasksIdx = yml.indexOf('Apply BizApps Tasks migrations');
-    const acctIdx = yml.indexOf('Apply BizApps Accounting migrations');
-    const worldIdx = yml.indexOf('node test-harnesses/integration.mjs --world-only');
-    const shardIdx = yml.indexOf('node test-harnesses/integration.mjs --shard=1/2');
-    assert.ok(mjIdx > 0 && commonIdx > mjIdx && tasksIdx > commonIdx && acctIdx > tasksIdx && worldIdx > acctIdx && shardIdx > worldIdx);
+test('acct-batch.checks.ts does not depend on in-process WorldCompanies() across sharded processes', () => {
+    const src = readFileSync(
+        join(REPO_ROOT, 'packages', 'IntegrationTests', 'src', 'checks', 'acct-batch.checks.ts'),
+        'utf8',
+    );
+    assert.doesNotMatch(src, /\bWorldCompanies\(\)/, 'acct-batch must look up BCP via GraphQL so it runs safely in an isolated shard process');
+    assert.match(src, /CompanyCode\s*=\s*'BCP'/);
+});
+
+test('integration.yml: preserves DAG order, registers dynamicPackages, seeds orders catalog-world, and isolates 2 SQL shards', () => {
+    const yml = readFileSync(join(REPO_ROOT, '.github', 'workflows', 'integration.yml'), 'utf8');
+    const sqlBlock = yml.split('\n  integration-sqlserver:\n')[1].split('\n  integration-postgres:\n')[0];
+    const pgBlock = yml.split('\n  integration-postgres:\n')[1];
+
+    const mjIdx = sqlBlock.indexOf('Apply MJ Core migrations');
+    const commonIdx = sqlBlock.indexOf('Apply BizApps Common migrations');
+    const tasksIdx = sqlBlock.indexOf('Apply BizApps Tasks migrations');
+    const acctIdx = sqlBlock.indexOf('Apply BizApps Accounting migrations');
+    const ordersIdx = sqlBlock.indexOf('Apply BizApps Orders migrations/metadata and seed catalog-world');
+    const regIdx = sqlBlock.indexOf("PackageName: '@mj-biz-apps/accounting-server'");
+    const worldIdx = sqlBlock.indexOf('node test-harnesses/integration.mjs --world-only', regIdx);
+    const cloneIdx = sqlBlock.indexOf('Clone 2 isolated worker databases');
+    const shard1Idx = sqlBlock.indexOf('GRAPHQL_PORT=4001 MJAPI_URL=http://127.0.0.1:4001 node test-harnesses/integration.mjs --shard=1/2');
+    const shard2Idx = sqlBlock.indexOf('GRAPHQL_PORT=4002 MJAPI_URL=http://127.0.0.1:4002 node test-harnesses/integration.mjs --shard=2/2');
+    assert.ok(
+        mjIdx > 0 && commonIdx > mjIdx && tasksIdx > commonIdx && acctIdx > tasksIdx &&
+        ordersIdx > acctIdx && regIdx > ordersIdx && worldIdx > regIdx &&
+        cloneIdx > worldIdx && shard1Idx > cloneIdx && shard2Idx > shard1Idx,
+    );
+
+    assert.ok(pgBlock.includes("PackageName: '@mj-biz-apps/accounting-server'"));
+    assert.ok(pgBlock.includes('node test-harnesses/integration.mjs acct-world.AW1'));
 });

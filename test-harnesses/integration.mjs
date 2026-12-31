@@ -142,8 +142,8 @@ for (const request of requested) {
         continue;
     }
     const lifecycle = IntegrationCheckRegistry.Instance.GetLifecycle(b);
-    if (lifecycle?.Setup) await lifecycle.Setup(ctx);
     try {
+        if (lifecycle?.Setup) await lifecycle.Setup(ctx);
         for (const check of checks) {
             const t = Date.now();
             try {
@@ -155,8 +155,13 @@ for (const request of requested) {
                 fail++;
             }
         }
+    } catch (e) {
+        console.error(`  FAIL ${b}.<setup>  ${e instanceof Error ? e.message : e}`);
+        fail++;
     } finally {
-        if (lifecycle?.Teardown) await lifecycle.Teardown(ctx).catch(() => undefined);
+        if (lifecycle?.Teardown) {
+            await lifecycle.Teardown(ctx).catch((e) => console.warn(`  teardown warn (${b}): ${e instanceof Error ? e.message : e}`));
+        }
     }
 }
 
