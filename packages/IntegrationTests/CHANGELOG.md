@@ -1,5 +1,11 @@
 # @mj-biz-apps/accounting-integration-tests
 
+## 7.3.0
+
+### Patch Changes
+
+- @mj-biz-apps/accounting-entities@7.3.0
+
 ## 7.2.0
 
 ### Patch Changes
