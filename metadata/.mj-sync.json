@@ -17,6 +17,7 @@
     "api-scopes",
     "api-application-scopes",
     "applications",
+    "notification-types",
     "action-categories",
     "actions",
     "task-types",

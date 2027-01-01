@@ -1,5 +1,12 @@
 # @mj-biz-apps/accounting-actions
 
+## 7.3.0
+
+### Patch Changes
+
+- Updated dependencies [e774f01]
+  - @mj-biz-apps/accounting-core-entities-server@7.3.0
+
 ## 7.2.0
 
 ### Patch Changes

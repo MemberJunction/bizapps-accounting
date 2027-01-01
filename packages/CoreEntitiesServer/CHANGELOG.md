@@ -1,5 +1,21 @@
 # @mj-biz-apps/accounting-core-entities-server
 
+## 7.3.0
+
+### Minor Changes
+
+- e774f01: Add Wave 4A Unified Inbox notifications for BizApps Accounting:
+
+  - Seed `Accounting: Finance Exception Raised` and `Accounting: ERP Sync / Dispatch Failed` notification types in `metadata/notification-types/` (keeping JE Batch approvals delegated exclusively to `bizapps-tasks`).
+  - Route Finance Exception Raised notifications (strictly excluding `SourceCreatedByUserID` per `FinanceExceptionClearPolicy`), post-clear `ActionCompletedAt` sync (guarded for Edge 10+ schemas), and ERP Sync / Batch Dispatch failure alerts through `@memberjunction/notifications` (`NotificationEngine`).
+  - Register `JournalEntryBatchApprovalDetailPlugin` in `MJGlobal.Instance.ClassFactory` under `'MJ_BizApps_Accounting: Journal Entry Batches'` via a `StampClassName('BaseTaskApprovalDetailPlugin')` anchor and bootstrap it from `@mj-biz-apps/accounting-ng`.
+
+### Patch Changes
+
+- Updated dependencies [e774f01]
+  - @mj-biz-apps/accounting-engine-base@7.3.0
+  - @mj-biz-apps/accounting-entities@7.3.0
+
 ## 7.2.0
 
 ### Patch Changes

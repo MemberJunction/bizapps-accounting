@@ -1,0 +1,48 @@
+[
+  {
+    "_comments": [
+      "Sent by Accounting.RaiseFinanceExceptions when a new Open FinanceException is raised. Routed to authorized non-creator Finance reviewers (strictly excluding SourceCreatedByUserID per FinanceExceptionClearPolicy); ActionCompletedAt is auto-stamped when Accounting.ClearFinanceException clears the exception."
+    ],
+    "fields": {
+      "Name": "Accounting: Finance Exception Raised",
+      "Description": "Sent to authorized non-creator Finance reviewers when a new Open finance exception requires review or correction.",
+      "DefaultPriority": "High",
+      "DefaultNeedsAction": true,
+      "Icon": "fa-scale-unbalanced",
+      "Color": "#B3261E",
+      "DefaultInApp": true,
+      "DefaultEmail": true,
+      "DefaultSMS": false,
+      "AllowUserPreference": true,
+      "WrapInBrandKit": true,
+      "AutoExpireDays": 30,
+      "Priority": 10
+    },
+    "primaryKey": {
+      "ID": "9E4A6B12-3C7D-4E81-A5F2-1B8C9D4E7A01"
+    }
+  },
+  {
+    "_comments": [
+      "Sent when Accounting ERP master-data sync (RunERPSync / SyncMasterData) fails for one or more connections or approved journal entry batch dispatch (DispatchApprovedJournalEntryBatches) has failed or unposted batches requiring operator attention."
+    ],
+    "fields": {
+      "Name": "Accounting: ERP Sync / Dispatch Failed",
+      "Description": "Sent to Finance and Accounting administrators (and batch creators) when an ERP master-data sync or approved journal entry batch dispatch fails.",
+      "DefaultPriority": "High",
+      "DefaultNeedsAction": true,
+      "Icon": "fa-arrows-rotate",
+      "Color": "#D32F2F",
+      "DefaultInApp": true,
+      "DefaultEmail": true,
+      "DefaultSMS": false,
+      "AllowUserPreference": true,
+      "WrapInBrandKit": true,
+      "AutoExpireDays": 30,
+      "Priority": 15
+    },
+    "primaryKey": {
+      "ID": "9E4A6B12-3C7D-4E81-A5F2-1B8C9D4E7A02"
+    }
+  }
+]

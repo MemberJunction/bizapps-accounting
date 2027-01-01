@@ -29,6 +29,7 @@ import type {
   mjBizAppsAccountingJournalEntryLineEntity,
 } from '@mj-biz-apps/accounting-entities';
 import { AccountingEngine } from './AccountingEngine.js';
+import { NotifyERPSyncFailed } from './AccountingNotifications.js';
 import { FINANCE_EXCEPTION_TYPE_ENTITY, FinanceLedgerUser, RaiseFinanceExceptions } from './FinanceExceptions.js';
 import { CheckErpJournalInput, HasErpFieldLimits, LimitCheckUser } from './ErpFieldLimits.js';
 import {
@@ -173,7 +174,11 @@ export class AccountingERPEngine extends BaseSingleton<AccountingERPEngine> {
       results.push(await this.syncConnection(ci, objects, user, provider));
     }
     // A skipped connection's row carries Success true, so it cannot fail the run.
-    return { Success: results.every((r) => r.Success), Results: results };
+    const success = results.every((r) => r.Success);
+    if (!success) {
+      await NotifyERPSyncFailed(results, user, provider);
+    }
+    return { Success: success, Results: results };
   }
 
   /** One connection's master-data pull, with its sync extension hooks. */
