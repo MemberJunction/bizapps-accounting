@@ -16,3 +16,4 @@ export * from './decimal-money.js';
 export * from './asc606-revrec.js';
 export * from './asc842-lease.js';
 export * from './fx-revaluation.js';
+export * from './JournalEntryBatchApprovalDetailPlugin.js';

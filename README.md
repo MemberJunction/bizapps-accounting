@@ -249,6 +249,7 @@ pnpm run screenshots:refresh -- --url http://localhost:4208 --out docs/images/re
 | [README Screenshots Playbook](docs/README_SCREENSHOTS_PLAYBOOK.md) | Repeatable HiDPI screenshot capture & visual QA workflow |
 | [Master Plan](plans/bizapps-accounting-master.md) | Consolidated design doc & decision log (D1–D25, BA-D26+) |
 | [Architecture](docs/ARCHITECTURE.md) | Block-by-block system architecture |
+| [Notifications Guide](docs/NOTIFICATIONS.md) | Unified Inbox notification types (`Accounting: Finance Exception Raised`, `Accounting: ERP Sync / Dispatch Failed`), `JournalEntryBatchApprovalDetailPlugin`, JE Batch approval delegation to `bizapps-tasks`, and deduplication rules |
 | [ERD](docs/bizapps-accounting-erd.md) | Current database schema diagram |
 | [Lifecycle Hooks](docs/lifecycle-hooks.md) | Server-side `BaseEntity.Save()` hooks & engine rules |
 | [UI Architecture](docs/ui-architecture.md) | Binding Angular conventions (no data-access service layer) |

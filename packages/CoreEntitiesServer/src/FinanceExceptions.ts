@@ -76,6 +76,10 @@ import {
   ResolveFinanceExceptionClearRule,
   type FinanceExceptionClearContext,
 } from './FinanceExceptionClearPolicy.js';
+import {
+  NotifyFinanceExceptionRaised,
+  StampAccountingActionNotificationsCompleted,
+} from './AccountingNotifications.js';
 import { isSqlGuid } from './SqlGuards.js';
 
 /**
@@ -477,6 +481,30 @@ export async function RaiseFinanceExceptions(
       const existing = await loadExisting(resolved.filter(r => r.Type.IsActive), provider, ledger);
       return writeRaises(resolved, existing, provider, ledger);
     });
+    // Best-effort post-commit notification for newly created Open exceptions (strictly excluding SourceCreatedByUserID).
+    const resolvedByIndex = new Map(resolved.map(r => [r.Index, r]));
+    const clearContext = FinanceExceptionClearContextFor(provider);
+    for (const item of Results) {
+      if (!item.Created || !item.FinanceExceptionID) continue;
+      const raised = resolvedByIndex.get(item.Index);
+      if (!raised) continue;
+      await NotifyFinanceExceptionRaised(
+        {
+          financeExceptionId: item.FinanceExceptionID,
+          typeCode: raised.Type.Code,
+          sourceEntityName: raised.Input.SourceEntityName.trim(),
+          sourceRecordId: raised.Input.SourceRecordID.trim(),
+          companyId: raised.Input.CompanyID,
+          amount: raised.Input.Amount ?? null,
+          exceptionDate: raised.Input.ExceptionDate,
+          summary: raised.Input.Summary.trim(),
+          sourceCreatedByUserId: raised.Input.SourceCreatedByUserID ?? null,
+          creatorUnresolved: !!raised.Input.CreatorUnresolved,
+        },
+        clearContext,
+        ledger,
+      );
+    }
     return { Success: true, Results };
   } catch (e) {
     const Message = e instanceof Error ? e.message : String(e);
@@ -576,7 +604,12 @@ export async function ClearFinanceException(
   if (invalid || !input) return { Success: false, Errors: [invalid ?? { Code: 'MALFORMED_INPUT', Message: 'Input is required.' }] };
 
   try {
-    return await inTransaction(provider, 'Accounting.ClearFinanceException', () => clearLocked(input, provider, reviewer));
+    const result = await inTransaction(provider, 'Accounting.ClearFinanceException', () => clearLocked(input, provider, reviewer));
+    if (result.Success && (result.Status === 'Reviewed' || result.Status === 'Corrected')) {
+      // Best-effort post-commit sync: stamp ActionCompletedAt on open Unified Inbox notifications for this exception.
+      await StampAccountingActionNotificationsCompleted(input.FinanceExceptionID, FinanceLedgerUser(), provider);
+    }
+    return result;
   } catch (e) {
     const Message = e instanceof Error ? e.message : String(e);
     LogError(`Accounting.ClearFinanceException failed: ${Message}`);
