@@ -10,8 +10,8 @@ import {
     IntegrationCheckRegistry,
     type NamedCheck,
 } from '@memberjunction/testing-integration/registry';
-import { WorldCompanies } from './acct-world.checks.js';
-import { RemoteOps } from '../wire.js';
+import { ACCT_ENTITIES } from '../entity-names.js';
+import { RemoteOps, View } from '../wire.js';
 
 interface PreviewOutput {
     Candidates?: Array<{ ID: string; CompanyID: string; EntryNumber: string }>;
@@ -25,8 +25,20 @@ const checks: NamedCheck[] = [
         Name: 'AB1 — PreviewJournalEntryBatch sees pending candidates for BCP',
         RequiresMutation: true,
         Fn: async (ctx) => {
-            const bcp = WorldCompanies().find((c) => c.CompanyCode === 'BCP');
+            const bcpRes = await View(ctx).RunView<{ ID: string; CompanyCode: string; ApprovalCFOUserID: string | null }>(
+                {
+                    EntityName: ACCT_ENTITIES.Company,
+                    ExtraFilter: `CompanyCode = 'BCP'`,
+                    Fields: ['ID', 'CompanyCode', 'ApprovalCFOUserID'],
+                    MaxRows: 1,
+                    ResultType: 'simple',
+                },
+                ctx.User,
+            );
+            Assert(bcpRes.Success, bcpRes.ErrorMessage ?? 'Failed to query Accounting Company Profiles for BCP');
+            const bcp = bcpRes.Results?.[0];
             Assert(!!bcp, 'BCP company missing — run orders catalog-world.CW1 then acct-world.AW3');
+            Assert(!!bcp.ApprovalCFOUserID, 'BCP ApprovalCFOUserID missing — run acct-world.AW3 first');
 
             const preview = await RemoteOps(ctx).RouteOperation<
                 { CompanyIDs: string[] },

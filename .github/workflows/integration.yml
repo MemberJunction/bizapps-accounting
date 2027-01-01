@@ -1,0 +1,568 @@
+name: Integration Suite (SQL Server Sharded + PostgreSQL Wire Parity)
+
+# Dependency-ordered, isolated sharded integration suite for BizApps Accounting (Layer 3).
+#
+# Strict OpenApp DAG order:
+#   Layer 0: MemberJunction Core
+#   Layer 1: BizApps Common
+#   Layer 2: BizApps Tasks
+#   Layer 3: BizApps Accounting
+#   Seed World (SQL Server): BizApps Orders `catalog-world` (provisions BCP company profiles & pending JEs)
+#   Phase 1: Seed prerequisite `acct-world` (`--world-only`)
+#   Phase 2: Clone 2 isolated DBs (`bizapps_accounting_s1`, `bizapps_accounting_s2`), boot 2 isolated
+#            MJAPI instances (:4001 and :4002), and execute `--shard=1/2` and `--shard=2/2` in parallel.
+#
+# PostgreSQL note: `bizapps-orders/test-harnesses/integration.mjs` (`catalog-world`) is currently
+# SQL Server-only, so `integration-postgres` verifies the full 4-layer PG DAG migrations, metadata
+# push, RLS reconcile, MJAPI PG dynamicPackages boot + GraphQL introspection preflight, and `AW1`.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '45 7 * * *'
+  push:
+    branches: [next]
+  pull_request:
+    branches: [next]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  integration-sqlserver:
+    name: Integration Suite (SQL Server, 2 isolated shards)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DB_HOST: localhost
+      DB_PORT: '1433'
+      DB_DATABASE: bizapps_accounting_it
+      DB_USERNAME: sa
+      DB_PASSWORD: 'VeryStr0ngP@ssw0rd'
+      CODEGEN_DB_USERNAME: sa
+      CODEGEN_DB_PASSWORD: 'VeryStr0ngP@ssw0rd'
+      DB_TRUST_SERVER_CERTIFICATE: 'true'
+      MJ_CORE_SCHEMA: __mj
+      MJ_MIGRATION_REQUEST_TIMEOUT: '120000'
+      MJ_API_KEY: mj-acct-ci-${{ github.run_id }}
+      GRAPHQL_PORT: '4000'
+      MJAPI_URL: 'http://127.0.0.1:4000'
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: 'VeryStr0ngP@ssw0rd'
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: 'pnpm'
+          cache-dependency-path: 'pnpm-lock.yaml'
+
+      - name: Shallow-clone bizapps-orders into parent workspace before ci-install (catalog-world seed prerequisite)
+        run: |
+          rm -rf ../bizapps-orders
+          mkdir -p ../bizapps-orders
+          git -C ../bizapps-orders init -q
+          git -C ../bizapps-orders fetch -q --depth 1 --no-tags https://github.com/MemberJunction/bizapps-orders next
+          git -C ../bizapps-orders checkout -q FETCH_HEAD
+          # Temporary compatibility shim until bizapps-orders#1270 merges: MJ next requires an index
+          # signature on TemplateData passed to RenderTemplate.
+          node -e "
+            const fs = require('fs');
+            const p = '../bizapps-orders/packages/Server/src/services/renewal-payment-link.ts';
+            if (fs.existsSync(p)) {
+              const s = fs.readFileSync(p, 'utf8');
+              const n = s.replace(/RenderTemplate\((body, bodyContent|subject, subjectContent), data, true, true\)/g, 'RenderTemplate(\$1, { ...data }, true, true)');
+              if (n !== s) fs.writeFileSync(p, n);
+            }
+          "
+
+      - name: Install joined workspace (MJ next + common + tasks + accounting + orders)
+        uses: ./.github/actions/ci-install
+        with:
+          mode: next
+
+      - name: Build BizApps Accounting server/test packages, Orders seed, and MJAPI
+        run: |
+          pnpm exec turbo build \
+            --filter=@mj-biz-apps/accounting-server... \
+            --filter=@mj-biz-apps/accounting-core-entities-server... \
+            --filter=@mj-biz-apps/accounting-actions... \
+            --filter=@mj-biz-apps/accounting-integration-tests...
+          (cd .. && \
+            pnpm --filter @mj-biz-apps/orders-server... \
+              --filter @mj-biz-apps/orders-integration-tests... run build && \
+            node MJ/packages/MJAPI/scripts/ensure-manifest.mjs && \
+            pnpm --filter mj_api... run build)
+
+      - name: Wait for SQL Server and create database
+        run: |
+          node --input-type=module -e "
+            import { createRequire } from 'node:module';
+            const req = createRequire(process.cwd() + '/../MJ/packages/SQLServerDataProvider/package.json');
+            const sql = req('mssql');
+            const cfg = { server: 'localhost', port: 1433, user: 'sa', password: process.env.DB_PASSWORD, options: { encrypt: true, trustServerCertificate: true }, connectionTimeout: 5000 };
+            for (let attempt = 1; ; attempt += 1) {
+              try {
+                const pool = await new sql.ConnectionPool({ ...cfg, database: 'master' }).connect();
+                await pool.request().query('CREATE DATABASE [bizapps_accounting_it]');
+                await pool.request().query('ALTER DATABASE [bizapps_accounting_it] SET READ_COMMITTED_SNAPSHOT ON');
+                await pool.close();
+                break;
+              } catch (err) {
+                if (attempt >= 40) throw err;
+                await new Promise((r) => setTimeout(r, 3000));
+              }
+            }"
+
+      - name: Generate throwaway CI encryption key
+        run: echo "MJ_BASE_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
+      - name: Apply MJ Core migrations and metadata (DAG Layer 0)
+        run: |
+          (cd ../MJ && node packages/MJCLI/bin/run.js migrate)
+          node --input-type=module -e "
+            import { createRequire } from 'node:module';
+            const req = createRequire(process.cwd() + '/../MJ/packages/SQLServerDataProvider/package.json');
+            const sql = req('mssql');
+            const pool = await new sql.ConnectionPool({
+              server: 'localhost', port: 1433, database: 'master',
+              user: 'sa', password: process.env.DB_PASSWORD,
+              options: { encrypt: true, trustServerCertificate: true },
+            }).connect();
+            await pool.request().query(\`
+              IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'mj_rls_codegen')
+                CREATE LOGIN [mj_rls_codegen] WITH PASSWORD = N'MjCodegen!Str0ngP@ss1', CHECK_POLICY = OFF;
+              USE [bizapps_accounting_it];
+              IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'mj_rls_codegen')
+                CREATE USER [mj_rls_codegen] FOR LOGIN [mj_rls_codegen];
+              ALTER ROLE [db_owner] ADD MEMBER [mj_rls_codegen];
+              IF DATABASE_PRINCIPAL_ID(N'mj_rls_bypass') IS NOT NULL
+                ALTER ROLE [mj_rls_bypass] ADD MEMBER [mj_rls_codegen];
+            \`);
+            await pool.close();
+          "
+          echo "DB_USERNAME=mj_rls_codegen" >> "$GITHUB_ENV"
+          echo "DB_PASSWORD=MjCodegen!Str0ngP@ss1" >> "$GITHUB_ENV"
+          echo "CODEGEN_DB_USERNAME=mj_rls_codegen" >> "$GITHUB_ENV"
+          echo "CODEGEN_DB_PASSWORD=MjCodegen!Str0ngP@ss1" >> "$GITHUB_ENV"
+          (cd ../MJ && DB_USERNAME=mj_rls_codegen DB_PASSWORD='MjCodegen!Str0ngP@ss1' CODEGEN_DB_USERNAME=mj_rls_codegen CODEGEN_DB_PASSWORD='MjCodegen!Str0ngP@ss1' \
+            node packages/MJCLI/bin/run.js sync push --dir=metadata --ci)
+
+      - name: Apply BizApps Common migrations and metadata (DAG Layer 1)
+        working-directory: ../bizapps-common
+        run: |
+          node ../MJ/packages/MJCLI/bin/run.js migrate --schema __mj_BizAppsCommon --dir ./migrations
+          node ../MJ/packages/MJCLI/bin/run.js sync push --dir=metadata --ci
+
+      - name: Apply BizApps Tasks migrations and metadata (DAG Layer 2)
+        working-directory: ../bizapps-tasks
+        run: |
+          node ../MJ/packages/MJCLI/bin/run.js migrate --schema __mj_BizAppsTasks --dir ./migrations
+          node ../MJ/packages/MJCLI/bin/run.js sync push --dir=metadata --ci
+
+      - name: Apply BizApps Accounting migrations and metadata (DAG Layer 3)
+        run: |
+          node ../MJ/packages/MJCLI/bin/run.js migrate --schema __mj_BizAppsAccounting --dir ./migrations
+          node ../MJ/packages/MJCLI/bin/run.js sync push --dir=metadata --ci
+
+      - name: Apply BizApps Orders migrations/metadata and seed catalog-world (BCP company & pending JEs)
+        working-directory: ../bizapps-orders
+        run: |
+          node ../MJ/packages/MJCLI/bin/run.js migrate --schema __mj_BizAppsOrders --dir ./migrations
+          node ../MJ/packages/MJCLI/bin/run.js sync push --dir=metadata --ci
+          (cd ../MJ && node packages/MJCLI/bin/run.js rls reconcile --mode=sensitive --skip-classify)
+          node test-harnesses/integration.mjs catalog-world
+
+      - name: Configure MJAPI dynamicPackages and provision non-exempt service login
+        run: |
+          node --input-type=module -e "
+            import { createRequire } from 'node:module';
+            const req = createRequire(process.cwd() + '/../MJ/packages/SQLServerDataProvider/package.json');
+            const sql = req('mssql');
+            const pool = await new sql.ConnectionPool({
+              server: 'localhost', port: 1433, database: 'master',
+              user: 'sa', password: 'VeryStr0ngP@ssw0rd',
+              options: { encrypt: true, trustServerCertificate: true },
+            }).connect();
+            await pool.request().query(\`
+              IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'mj_api_svc')
+                CREATE LOGIN [mj_api_svc] WITH PASSWORD = N'MjApiSvc!Str0ngP@ss1', CHECK_POLICY = OFF;
+              USE [bizapps_accounting_it];
+              IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'mj_api_svc')
+                CREATE USER [mj_api_svc] FOR LOGIN [mj_api_svc];
+              GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE, VIEW DEFINITION ON SCHEMA::[__mj] TO [mj_api_svc];
+              GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE, VIEW DEFINITION ON SCHEMA::[__mj_BizAppsCommon] TO [mj_api_svc];
+              GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE, VIEW DEFINITION ON SCHEMA::[__mj_BizAppsTasks] TO [mj_api_svc];
+              GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE, VIEW DEFINITION ON SCHEMA::[__mj_BizAppsAccounting] TO [mj_api_svc];
+              GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE, VIEW DEFINITION ON SCHEMA::[__mj_BizAppsOrders] TO [mj_api_svc];
+              ALTER ROLE [cdp_UI] ADD MEMBER [mj_api_svc];
+              ALTER ROLE [cdp_Developer] ADD MEMBER [mj_api_svc];
+              ALTER ROLE [cdp_Integration] ADD MEMBER [mj_api_svc];
+            \`);
+            await pool.close();
+          "
+          mkdir -p ../MJ/packages/MJAPI/node_modules/@mj-biz-apps
+          ln -sfn "${{ github.workspace }}/../bizapps-common/packages/Server" ../MJ/packages/MJAPI/node_modules/@mj-biz-apps/common-server
+          ln -sfn "${{ github.workspace }}/../bizapps-tasks/packages/Server" ../MJ/packages/MJAPI/node_modules/@mj-biz-apps/tasks-server
+          ln -sfn "${{ github.workspace }}/packages/Server" ../MJ/packages/MJAPI/node_modules/@mj-biz-apps/accounting-server
+          ln -sfn "${{ github.workspace }}/packages/CoreEntitiesServer" ../MJ/packages/MJAPI/node_modules/@mj-biz-apps/accounting-core-entities-server
+          ln -sfn "${{ github.workspace }}/packages/Actions" ../MJ/packages/MJAPI/node_modules/@mj-biz-apps/accounting-actions
+          cat > ../MJ/packages/MJAPI/mj.config.cjs <<'EOF'
+          const base = require('../../mj.config.cjs');
+          module.exports = {
+            ...base,
+            apiKey: process.env.MJ_API_KEY,
+            enableIntrospection: true,
+            dynamicPackages: {
+              ...(base.dynamicPackages || {}),
+              server: [
+                ...((base.dynamicPackages && base.dynamicPackages.server) || []),
+                { PackageName: '@mj-biz-apps/common-server', StartupExport: 'LoadBizAppsCommonServer' },
+                { PackageName: '@mj-biz-apps/tasks-server', StartupExport: 'LoadBizAppsTasksServer' },
+                { PackageName: '@mj-biz-apps/accounting-server', StartupExport: 'LoadBizAppsAccountingServer' },
+                { PackageName: '@mj-biz-apps/accounting-core-entities-server' },
+                { PackageName: '@mj-biz-apps/accounting-actions' },
+              ],
+            },
+          };
+          EOF
+          sed -i 's/^          //' ../MJ/packages/MJAPI/mj.config.cjs
+
+      - name: Phase 1 — Boot MJAPI, verify Accounting schema loaded, and run acct-world (--world-only)
+        env:
+          DB_USERNAME: mj_api_svc
+          DB_PASSWORD: MjApiSvc!Str0ngP@ss1
+          ENABLE_INTROSPECTION: 'true'
+          MJ_DISABLE_TASK_GRAPH_DISPATCHER: '1'
+        run: |
+          (cd ../MJ/packages/MJAPI && exec node dist/index.js > /tmp/mjapi-acct-world.log 2>&1) &
+          MJAPI_PID=$!
+          trap 'kill "$MJAPI_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 36); do
+            kill -0 "$MJAPI_PID" 2>/dev/null || { echo "MJAPI exited early"; tail -100 /tmp/mjapi-acct-world.log; exit 1; }
+            curl -fsS http://127.0.0.1:4000/healthcheck >/dev/null 2>&1 && break
+            sleep 5
+          done
+          curl -fsS http://127.0.0.1:4000/healthcheck >/dev/null 2>&1 || { echo "MJAPI healthcheck timed out"; tail -100 /tmp/mjapi-acct-world.log; exit 1; }
+          node --input-type=module -e "
+            const res = await fetch('http://127.0.0.1:4000/', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', 'x-mj-api-key': process.env.MJ_API_KEY },
+              body: JSON.stringify({ query: '{ __schema { types { name } } }' }),
+            });
+            const body = await res.json();
+            const names = (body?.data?.__schema?.types || []).map((t) => t.name);
+            if (!res.ok || !names.some((n) => /BizApps_?Accounting|AccountingCompanyProfile/i.test(n))) {
+              console.error('Preflight failed: BizApps Accounting GraphQL types missing from MJAPI schema', { status: res.status, sampleCount: names.length, errors: body?.errors });
+              process.exit(1);
+            }
+            console.log('Preflight passed: BizApps Accounting GraphQL types loaded (' + names.length + ' total types)');
+          "
+          node test-harnesses/integration.mjs --world-only
+
+      - name: Clone 2 isolated worker databases from seeded acct-world
+        run: |
+          node --input-type=module -e "
+            import { createRequire } from 'node:module';
+            const req = createRequire(process.cwd() + '/../MJ/packages/SQLServerDataProvider/package.json');
+            const sql = req('mssql');
+            const pool = await new sql.ConnectionPool({
+              server: 'localhost', port: 1433, database: 'master',
+              user: 'sa', password: 'VeryStr0ngP@ssw0rd',
+              options: { encrypt: true, trustServerCertificate: true },
+              requestTimeout: 120000,
+            }).connect();
+            const files = await pool.request().query(\"SELECT name, type_desc FROM sys.master_files WHERE database_id = DB_ID('bizapps_accounting_it')\");
+            const dataLogical = files.recordset.find((f) => f.type_desc === 'ROWS').name;
+            const logLogical = files.recordset.find((f) => f.type_desc === 'LOG').name;
+            await pool.request().query(\"BACKUP DATABASE [bizapps_accounting_it] TO DISK='/var/opt/mssql/acct_world.bak' WITH COMPRESSION, INIT, FORMAT\");
+            for (const n of [1, 2]) {
+              const db = 'bizapps_accounting_s' + n;
+              await pool.request().query(
+                'RESTORE DATABASE [' + db + \"] FROM DISK='/var/opt/mssql/acct_world.bak' WITH REPLACE, \" +
+                \"MOVE '\" + dataLogical + \"' TO '/var/opt/mssql/data/\" + db + \".mdf', \" +
+                \"MOVE '\" + logLogical + \"' TO '/var/opt/mssql/data/\" + db + \"_log.ldf'\"
+              );
+            }
+            await pool.close();
+          "
+
+      - name: Phase 2 — Run sharded domain suites against 2 isolated DB + MJAPI pairs in parallel
+        env:
+          DB_USERNAME: mj_api_svc
+          DB_PASSWORD: MjApiSvc!Str0ngP@ss1
+          MJ_DISABLE_TASK_GRAPH_DISPATCHER: '1'
+        run: |
+          set -uo pipefail
+          (cd ../MJ/packages/MJAPI && DB_DATABASE=bizapps_accounting_s1 GRAPHQL_PORT=4001 ENABLE_INTROSPECTION=true exec node dist/index.js > /tmp/mjapi-acct-s1.log 2>&1) & PID1=$!
+          (cd ../MJ/packages/MJAPI && DB_DATABASE=bizapps_accounting_s2 GRAPHQL_PORT=4002 ENABLE_INTROSPECTION=true exec node dist/index.js > /tmp/mjapi-acct-s2.log 2>&1) & PID2=$!
+          trap 'kill "$PID1" "$PID2" 2>/dev/null || true' EXIT
+          wait_mjapi() {
+            local url="$1" log="$2" pid="$3"
+            for i in $(seq 1 36); do
+              kill -0 "$pid" 2>/dev/null || { echo "MJAPI ($url) exited early"; tail -100 "$log"; exit 1; }
+              curl -fsS "${url}/healthcheck" >/dev/null 2>&1 && return 0
+              sleep 5
+            done
+            echo "MJAPI ($url) healthcheck timed out"; tail -100 "$log"; exit 1
+          }
+          wait_mjapi http://127.0.0.1:4001 /tmp/mjapi-acct-s1.log "$PID1"
+          wait_mjapi http://127.0.0.1:4002 /tmp/mjapi-acct-s2.log "$PID2"
+          GRAPHQL_PORT=4001 MJAPI_URL=http://127.0.0.1:4001 node test-harnesses/integration.mjs --shard=1/2 > /tmp/acct-sql-shard1.log 2>&1 & S1=$!
+          GRAPHQL_PORT=4002 MJAPI_URL=http://127.0.0.1:4002 node test-harnesses/integration.mjs --shard=2/2 > /tmp/acct-sql-shard2.log 2>&1 & S2=$!
+          OVERALL=0
+          wait "$S1" || OVERALL=1
+          wait "$S2" || OVERALL=1
+          echo "::group::SQL Server Shard 1/2 (isolated DB s1 :4001)"
+          cat /tmp/acct-sql-shard1.log
+          echo "::endgroup::"
+          echo "::group::SQL Server Shard 2/2 (isolated DB s2 :4002)"
+          cat /tmp/acct-sql-shard2.log
+          echo "::endgroup::"
+          exit "$OVERALL"
+
+      - name: Dump MJAPI logs on failure
+        if: failure()
+        run: |
+          tail -100 /tmp/mjapi-acct-world.log || true
+          tail -100 /tmp/mjapi-acct-s1.log || true
+          tail -100 /tmp/mjapi-acct-s2.log || true
+
+  integration-postgres:
+    name: Integration Suite (PostgreSQL DAG + Wire Metadata Parity)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DB_PLATFORM: postgresql
+      DB_HOST: localhost
+      DB_PORT: '5432'
+      DB_DATABASE: bizapps_accounting_it
+      DB_USERNAME: postgres
+      DB_PASSWORD: testpass
+      PG_HOST: localhost
+      PG_PORT: '5432'
+      PG_DATABASE: bizapps_accounting_it
+      PG_USERNAME: postgres
+      PG_PASSWORD: testpass
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: testpass
+      PGDATABASE: bizapps_accounting_it
+      CODEGEN_DB_USERNAME: postgres
+      CODEGEN_DB_PASSWORD: testpass
+      MJ_CORE_SCHEMA: __mj
+      MJ_MIGRATION_REQUEST_TIMEOUT: '120000'
+      MJ_API_KEY: mj-acct-pg-ci-${{ github.run_id }}
+      GRAPHQL_PORT: '4000'
+      MJAPI_URL: 'http://127.0.0.1:4000'
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: testpass
+          POSTGRES_DB: bizapps_accounting_it
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: 'pnpm'
+          cache-dependency-path: 'pnpm-lock.yaml'
+
+      - name: Install joined workspace (MJ next + common + tasks + accounting)
+        uses: ./.github/actions/ci-install
+        with:
+          mode: next
+
+      - name: Build BizApps Accounting server/test packages and MJAPI
+        run: |
+          pnpm exec turbo build \
+            --filter=@mj-biz-apps/accounting-server... \
+            --filter=@mj-biz-apps/accounting-core-entities-server... \
+            --filter=@mj-biz-apps/accounting-actions... \
+            --filter=@mj-biz-apps/accounting-integration-tests...
+          (cd .. && \
+            node MJ/packages/MJAPI/scripts/ensure-manifest.mjs && \
+            pnpm --filter mj_api... run build)
+
+      - name: Generate throwaway CI encryption key
+        run: echo "MJ_BASE_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
+      - name: Bootstrap PostgreSQL roles and extensions
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN CREATE ROLE "cdp_UI" NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+          DO $$ BEGIN CREATE ROLE "cdp_Developer" NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+          DO $$ BEGIN CREATE ROLE "cdp_Integration" NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+          CREATE EXTENSION IF NOT EXISTS pgcrypto;
+          CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+          SQL
+
+      - name: Apply MJ Core PG migrations and metadata (DAG Layer 0)
+        run: |
+          (cd ../MJ && node packages/MJCLI/bin/run.js migrate)
+          (cd ../MJ && node packages/MJCLI/bin/run.js sync push --dir=metadata --ci)
+
+      - name: Apply BizApps Common PG migrations and metadata (DAG Layer 1)
+        working-directory: ../bizapps-common
+        run: |
+          node ../MJ/packages/MJCLI/bin/run.js migrate --schema __mj_bizappscommon --dir ./migrations-pg
+          # Heal virtual EntityField rows omitted in bizapps-common/migrations-pg/ so common metadata
+          # (including RecordDigestType rows referenced by bizapps-tasks) syncs cleanly on PostgreSQL.
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE
+            rec RECORD;
+            v_entity_id uuid;
+          BEGIN
+            FOR rec IN
+              SELECT * FROM (VALUES
+                ('MJ_BizApps_Common: Activities',               'ActivitySyncConnection',  'Activity Sync Connection',  'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activities',               'ActivityType',            'Activity Type',             'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activities',               '__mj_Latitude',           'Latitude',                  'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: Activities',               '__mj_Longitude',          'Longitude',                 'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: Activity Files',           'File',                    'File',                      'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activity Links',           'Entity',                  'Entity',                    'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activity Sync Connections','OwnerUser',               'Owner User',                'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activity Sync Rules',      'ActivitySyncConnection',  'Activity Sync Connection',  'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activity Sync Run Details','ActivitySyncExclusion',   'Activity Sync Exclusion',   'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activity Types',           'Parent',                  'Parent',                    'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activity Types',           'RootParentID',            'Root Parent ID',            'uniqueidentifier',  16,  0, 0),
+                ('MJ_BizApps_Common: Activity Types',           'ParentIDChildCount',      'Parent ID Child Count',     'int',                4, 10, 0),
+                ('MJ_BizApps_Common: Activity Types',           'ParentIDDepth',           'Parent ID Depth',           'int',                4, 10, 0),
+                ('MJ_BizApps_Common: Activity Types',           'ParentIDIsLeaf',          'Parent ID Is Leaf',         'bit',                1,  1, 0),
+                ('MJ_BizApps_Common: Activity Types',           'ParentIDPath',            'Parent ID Path',            'nvarchar',        4000,  0, 0),
+                ('MJ_BizApps_Common: Organizations',            'ParentIDChildCount',      'Parent ID Child Count',     'int',                4, 10, 0),
+                ('MJ_BizApps_Common: Organizations',            'ParentIDDepth',           'Parent ID Depth',           'int',                4, 10, 0),
+                ('MJ_BizApps_Common: Organizations',            'ParentIDIsLeaf',          'Parent ID Is Leaf',         'bit',                1,  1, 0),
+                ('MJ_BizApps_Common: Organizations',            'ParentIDPath',            'Parent ID Path',            'nvarchar',        4000,  0, 0),
+                ('MJ_BizApps_Common: Organizations',            'PrimaryAddressLatitude',  'Primary Address Latitude',  'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: Organizations',            'PrimaryAddressLongitude', 'Primary Address Longitude', 'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: Organizations',            '__mj_Latitude',           'Latitude',                  'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: Organizations',            '__mj_Longitude',          'Longitude',                 'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: People',                   '__mj_Latitude',           'Latitude',                  'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: People',                   '__mj_Longitude',          'Longitude',                 'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: Relationships',            'JobFunction',             'Job Function',              'nvarchar',         200,  0, 0),
+                ('MJ_BizApps_Common: Relationships',            'SeniorityLevel',          'Seniority Level',           'nvarchar',         200,  0, 0)
+              ) AS t(entity_name, name, display_name, ftype, flen, fprec, fscale)
+            LOOP
+              SELECT "ID" INTO v_entity_id FROM "__mj"."Entity" WHERE "Name" = rec.entity_name;
+              IF v_entity_id IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM "__mj"."EntityField"
+                WHERE "EntityID" = v_entity_id AND "Name" = rec.name
+              ) THEN
+                INSERT INTO "__mj"."EntityField" (
+                  "ID", "EntityID", "Sequence", "Name", "DisplayName", "Type", "Length", "Precision", "Scale",
+                  "AllowsNull", "AutoIncrement", "AllowUpdateAPI", "IsVirtual", "IsComputed", "IsNameField",
+                  "IncludeInUserSearchAPI", "IncludeRelatedEntityNameFieldInBaseView", "DefaultInView",
+                  "IsPrimaryKey", "IsUnique", "RelatedEntityDisplayType", "__mj_CreatedAt", "__mj_UpdatedAt"
+                ) VALUES (
+                  gen_random_uuid(), v_entity_id,
+                  (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "__mj"."EntityField" WHERE "EntityID" = v_entity_id),
+                  rec.name, rec.display_name, rec.ftype, rec.flen, rec.fprec, rec.fscale,
+                  TRUE, FALSE, FALSE, TRUE, FALSE, FALSE,
+                  FALSE, FALSE, FALSE,
+                  FALSE, FALSE, 'Search', NOW(), NOW()
+                );
+              END IF;
+            END LOOP;
+          END $$;
+          SQL
+          node ../MJ/packages/MJCLI/bin/run.js sync push --dir=metadata --ci
+
+      - name: Apply BizApps Tasks PG migrations and metadata (DAG Layer 2)
+        working-directory: ../bizapps-tasks
+        run: |
+          node ../MJ/packages/MJCLI/bin/run.js migrate --schema __mj_bizappstasks --dir ./migrations-pg
+          node ../MJ/packages/MJCLI/bin/run.js sync push --dir=metadata --ci
+
+      - name: Apply BizApps Accounting PG migrations, metadata, and RLS reconcile (DAG Layer 3)
+        run: |
+          node ../MJ/packages/MJCLI/bin/run.js migrate --schema __mj_bizappsaccounting --dir ./migrations-pg
+          node ../MJ/packages/MJCLI/bin/run.js sync push --dir=metadata --ci
+          (cd ../MJ && node packages/MJCLI/bin/run.js rls reconcile --mode=sensitive --skip-classify)
+
+      - name: Provision non-exempt PG login, boot MJAPI with dynamicPackages, and verify AW1 wire metadata
+        env:
+          DB_USERNAME: mj_api_svc
+          DB_PASSWORD: MjApiSvc!Str0ngP@ss1
+          PG_USERNAME: mj_api_svc
+          PG_PASSWORD: MjApiSvc!Str0ngP@ss1
+          MJ_DISABLE_TASK_GRAPH_DISPATCHER: '1'
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN
+            CREATE ROLE "mj_api_svc" LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'MjApiSvc!Str0ngP@ss1';
+          EXCEPTION WHEN duplicate_object THEN NULL;
+          END $$;
+          GRANT CONNECT, TEMPORARY ON DATABASE bizapps_accounting_it TO "mj_api_svc";
+          GRANT USAGE ON SCHEMA "__mj", "__mj_bizappscommon", "__mj_bizappstasks", "__mj_bizappsaccounting" TO "mj_api_svc";
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA "__mj", "__mj_bizappscommon", "__mj_bizappstasks", "__mj_bizappsaccounting" TO "mj_api_svc";
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA "__mj", "__mj_bizappscommon", "__mj_bizappstasks", "__mj_bizappsaccounting" TO "mj_api_svc";
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA "__mj", "__mj_bizappscommon", "__mj_bizappstasks", "__mj_bizappsaccounting" TO "mj_api_svc";
+          GRANT "cdp_UI", "cdp_Developer", "cdp_Integration" TO "mj_api_svc";
+          SQL
+          mkdir -p ../MJ/packages/MJAPI/node_modules/@mj-biz-apps
+          ln -sfn "${{ github.workspace }}/../bizapps-common/packages/Server" ../MJ/packages/MJAPI/node_modules/@mj-biz-apps/common-server
+          ln -sfn "${{ github.workspace }}/../bizapps-tasks/packages/Server" ../MJ/packages/MJAPI/node_modules/@mj-biz-apps/tasks-server
+          ln -sfn "${{ github.workspace }}/packages/Server" ../MJ/packages/MJAPI/node_modules/@mj-biz-apps/accounting-server
+          ln -sfn "${{ github.workspace }}/packages/CoreEntitiesServer" ../MJ/packages/MJAPI/node_modules/@mj-biz-apps/accounting-core-entities-server
+          ln -sfn "${{ github.workspace }}/packages/Actions" ../MJ/packages/MJAPI/node_modules/@mj-biz-apps/accounting-actions
+          cat > ../MJ/packages/MJAPI/mj.config.cjs <<'EOF'
+          const base = require('../../mj.config.cjs');
+          module.exports = {
+            ...base,
+            apiKey: process.env.MJ_API_KEY,
+            enableIntrospection: true,
+            dynamicPackages: {
+              ...(base.dynamicPackages || {}),
+              server: [
+                ...((base.dynamicPackages && base.dynamicPackages.server) || []),
+                { PackageName: '@mj-biz-apps/common-server', StartupExport: 'LoadBizAppsCommonServer' },
+                { PackageName: '@mj-biz-apps/tasks-server', StartupExport: 'LoadBizAppsTasksServer' },
+                { PackageName: '@mj-biz-apps/accounting-server', StartupExport: 'LoadBizAppsAccountingServer' },
+                { PackageName: '@mj-biz-apps/accounting-core-entities-server' },
+                { PackageName: '@mj-biz-apps/accounting-actions' },
+              ],
+            },
+          };
+          EOF
+          sed -i 's/^          //' ../MJ/packages/MJAPI/mj.config.cjs
+          (cd ../MJ/packages/MJAPI && ENABLE_INTROSPECTION=true exec node dist/index.js > /tmp/mjapi-acct-pg.log 2>&1) &
+          MJAPI_PID=$!
+          trap 'kill "$MJAPI_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 36); do
+            kill -0 "$MJAPI_PID" 2>/dev/null || { echo "MJAPI PG exited early"; tail -100 /tmp/mjapi-acct-pg.log; exit 1; }
+            curl -fsS http://127.0.0.1:4000/healthcheck >/dev/null 2>&1 && break
+            sleep 5
+          done
+          curl -fsS http://127.0.0.1:4000/healthcheck >/dev/null 2>&1 || { echo "MJAPI PG healthcheck timed out"; tail -100 /tmp/mjapi-acct-pg.log; exit 1; }
+          node test-harnesses/integration.mjs acct-world.AW1
+
+      - name: Dump MJAPI log on failure
+        if: failure()
+        run: tail -200 /tmp/mjapi-acct-pg.log || true
