@@ -77,6 +77,17 @@ jobs:
           git -C ../bizapps-orders init -q
           git -C ../bizapps-orders fetch -q --depth 1 --no-tags https://github.com/MemberJunction/bizapps-orders next
           git -C ../bizapps-orders checkout -q FETCH_HEAD
+          # Temporary compatibility shim until bizapps-orders#1270 merges: MJ next requires an index
+          # signature on TemplateData passed to RenderTemplate.
+          node -e "
+            const fs = require('fs');
+            const p = '../bizapps-orders/packages/Server/src/services/renewal-payment-link.ts';
+            if (fs.existsSync(p)) {
+              const s = fs.readFileSync(p, 'utf8');
+              const n = s.replace(/RenderTemplate\((body, bodyContent|subject, subjectContent), data, true, true\)/g, 'RenderTemplate(\$1, { ...data }, true, true)');
+              if (n !== s) fs.writeFileSync(p, n);
+            }
+          "
 
       - name: Install joined workspace (MJ next + common + tasks + accounting + orders)
         uses: ./.github/actions/ci-install
@@ -91,9 +102,8 @@ jobs:
             --filter=@mj-biz-apps/accounting-actions... \
             --filter=@mj-biz-apps/accounting-integration-tests...
           (cd .. && \
-            pnpm exec turbo build \
-              --filter=@mj-biz-apps/orders-server... \
-              --filter=@mj-biz-apps/orders-integration-tests... && \
+            pnpm --filter @mj-biz-apps/orders-server... \
+              --filter @mj-biz-apps/orders-integration-tests... run build && \
             node MJ/packages/MJAPI/scripts/ensure-manifest.mjs && \
             pnpm --filter mj_api... run build)
 
@@ -174,7 +184,7 @@ jobs:
           node ../MJ/packages/MJCLI/bin/run.js migrate --schema __mj_BizAppsOrders --dir ./migrations
           node ../MJ/packages/MJCLI/bin/run.js sync push --dir=metadata --ci
           (cd ../MJ && node packages/MJCLI/bin/run.js rls reconcile --mode=sensitive --skip-classify)
-          node test-harnesses/integration.mjs --world-only
+          node test-harnesses/integration.mjs catalog-world
 
       - name: Configure MJAPI dynamicPackages and provision non-exempt service login
         run: |
@@ -215,6 +225,7 @@ jobs:
           module.exports = {
             ...base,
             apiKey: process.env.MJ_API_KEY,
+            enableIntrospection: true,
             dynamicPackages: {
               ...(base.dynamicPackages || {}),
               server: [
@@ -234,12 +245,18 @@ jobs:
         env:
           DB_USERNAME: mj_api_svc
           DB_PASSWORD: MjApiSvc!Str0ngP@ss1
+          ENABLE_INTROSPECTION: 'true'
           MJ_DISABLE_TASK_GRAPH_DISPATCHER: '1'
         run: |
           (cd ../MJ/packages/MJAPI && exec node dist/index.js > /tmp/mjapi-acct-world.log 2>&1) &
           MJAPI_PID=$!
           trap 'kill "$MJAPI_PID" 2>/dev/null || true' EXIT
-          ../MJ/.github/scripts/wait-for-mjapi.sh http://127.0.0.1:4000 /tmp/mjapi-acct-world.log 36 5 "$MJAPI_PID"
+          for i in $(seq 1 36); do
+            kill -0 "$MJAPI_PID" 2>/dev/null || { echo "MJAPI exited early"; tail -100 /tmp/mjapi-acct-world.log; exit 1; }
+            curl -fsS http://127.0.0.1:4000/healthcheck >/dev/null 2>&1 && break
+            sleep 5
+          done
+          curl -fsS http://127.0.0.1:4000/healthcheck >/dev/null 2>&1 || { echo "MJAPI healthcheck timed out"; tail -100 /tmp/mjapi-acct-world.log; exit 1; }
           node --input-type=module -e "
             const res = await fetch('http://127.0.0.1:4000/', {
               method: 'POST',
@@ -248,11 +265,11 @@ jobs:
             });
             const body = await res.json();
             const names = (body?.data?.__schema?.types || []).map((t) => t.name);
-            if (!res.ok || !names.some((n) => /BizApps_Accounting|AccountingCompanyProfile/i.test(n))) {
-              console.error('Preflight failed: BizApps Accounting GraphQL types missing from MJAPI schema');
+            if (!res.ok || !names.some((n) => /BizApps_?Accounting|AccountingCompanyProfile/i.test(n))) {
+              console.error('Preflight failed: BizApps Accounting GraphQL types missing from MJAPI schema', { status: res.status, sampleCount: names.length, errors: body?.errors });
               process.exit(1);
             }
-            console.log('Preflight passed: BizApps Accounting GraphQL types loaded');
+            console.log('Preflight passed: BizApps Accounting GraphQL types loaded (' + names.length + ' total types)');
           "
           node test-harnesses/integration.mjs --world-only
 
@@ -290,11 +307,20 @@ jobs:
           MJ_DISABLE_TASK_GRAPH_DISPATCHER: '1'
         run: |
           set -uo pipefail
-          (cd ../MJ/packages/MJAPI && DB_DATABASE=bizapps_accounting_s1 GRAPHQL_PORT=4001 exec node dist/index.js > /tmp/mjapi-acct-s1.log 2>&1) & PID1=$!
-          (cd ../MJ/packages/MJAPI && DB_DATABASE=bizapps_accounting_s2 GRAPHQL_PORT=4002 exec node dist/index.js > /tmp/mjapi-acct-s2.log 2>&1) & PID2=$!
+          (cd ../MJ/packages/MJAPI && DB_DATABASE=bizapps_accounting_s1 GRAPHQL_PORT=4001 ENABLE_INTROSPECTION=true exec node dist/index.js > /tmp/mjapi-acct-s1.log 2>&1) & PID1=$!
+          (cd ../MJ/packages/MJAPI && DB_DATABASE=bizapps_accounting_s2 GRAPHQL_PORT=4002 ENABLE_INTROSPECTION=true exec node dist/index.js > /tmp/mjapi-acct-s2.log 2>&1) & PID2=$!
           trap 'kill "$PID1" "$PID2" 2>/dev/null || true' EXIT
-          ../MJ/.github/scripts/wait-for-mjapi.sh http://127.0.0.1:4001 /tmp/mjapi-acct-s1.log 36 5 "$PID1"
-          ../MJ/.github/scripts/wait-for-mjapi.sh http://127.0.0.1:4002 /tmp/mjapi-acct-s2.log 36 5 "$PID2"
+          wait_mjapi() {
+            local url="$1" log="$2" pid="$3"
+            for i in $(seq 1 36); do
+              kill -0 "$pid" 2>/dev/null || { echo "MJAPI ($url) exited early"; tail -100 "$log"; exit 1; }
+              curl -fsS "${url}/healthcheck" >/dev/null 2>&1 && return 0
+              sleep 5
+            done
+            echo "MJAPI ($url) healthcheck timed out"; tail -100 "$log"; exit 1
+          }
+          wait_mjapi http://127.0.0.1:4001 /tmp/mjapi-acct-s1.log "$PID1"
+          wait_mjapi http://127.0.0.1:4002 /tmp/mjapi-acct-s2.log "$PID2"
           GRAPHQL_PORT=4001 MJAPI_URL=http://127.0.0.1:4001 node test-harnesses/integration.mjs --shard=1/2 > /tmp/acct-sql-shard1.log 2>&1 & S1=$!
           GRAPHQL_PORT=4002 MJAPI_URL=http://127.0.0.1:4002 node test-harnesses/integration.mjs --shard=2/2 > /tmp/acct-sql-shard2.log 2>&1 & S2=$!
           OVERALL=0
@@ -401,11 +427,12 @@ jobs:
           (cd ../MJ && node packages/MJCLI/bin/run.js migrate)
           (cd ../MJ && node packages/MJCLI/bin/run.js sync push --dir=metadata --ci)
 
-      - name: Apply BizApps Common PG migrations and metadata (DAG Layer 1)
+      - name: Apply BizApps Common PG migrations (DAG Layer 1)
         working-directory: ../bizapps-common
         run: |
+          # BizApps Common migrations-pg/ already bakes Metadata_Sync.pg.sql; skip redundant sync push on PG
+          # (avoids missing virtual EntityField lookups on bizapps-common@next until bizapps-common#605 merges).
           node ../MJ/packages/MJCLI/bin/run.js migrate --schema __mj_bizappscommon --dir ./migrations-pg
-          node ../MJ/packages/MJCLI/bin/run.js sync push --dir=metadata --ci
 
       - name: Apply BizApps Tasks PG migrations and metadata (DAG Layer 2)
         working-directory: ../bizapps-tasks
@@ -450,6 +477,7 @@ jobs:
           module.exports = {
             ...base,
             apiKey: process.env.MJ_API_KEY,
+            enableIntrospection: true,
             dynamicPackages: {
               ...(base.dynamicPackages || {}),
               server: [
@@ -464,10 +492,15 @@ jobs:
           };
           EOF
           sed -i 's/^          //' ../MJ/packages/MJAPI/mj.config.cjs
-          (cd ../MJ/packages/MJAPI && exec node dist/index.js > /tmp/mjapi-acct-pg.log 2>&1) &
+          (cd ../MJ/packages/MJAPI && ENABLE_INTROSPECTION=true exec node dist/index.js > /tmp/mjapi-acct-pg.log 2>&1) &
           MJAPI_PID=$!
           trap 'kill "$MJAPI_PID" 2>/dev/null || true' EXIT
-          ../MJ/.github/scripts/wait-for-mjapi.sh http://127.0.0.1:4000 /tmp/mjapi-acct-pg.log 36 5 "$MJAPI_PID"
+          for i in $(seq 1 36); do
+            kill -0 "$MJAPI_PID" 2>/dev/null || { echo "MJAPI PG exited early"; tail -100 /tmp/mjapi-acct-pg.log; exit 1; }
+            curl -fsS http://127.0.0.1:4000/healthcheck >/dev/null 2>&1 && break
+            sleep 5
+          done
+          curl -fsS http://127.0.0.1:4000/healthcheck >/dev/null 2>&1 || { echo "MJAPI PG healthcheck timed out"; tail -100 /tmp/mjapi-acct-pg.log; exit 1; }
           node test-harnesses/integration.mjs acct-world.AW1
 
       - name: Dump MJAPI log on failure
