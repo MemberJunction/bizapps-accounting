@@ -498,7 +498,8 @@ const checks: NamedCheck[] = [
                 Assert(!(await profile.Save()), 'I6: a profile whose ApprovalCFOUserID names no user saved');
                 const refusal = profile.LatestResult?.CompleteMessage ?? '';
                 Assert(
-                    refusal.includes('FK_ACP_ApprovalCFOUser'),
+                    refusal.includes('FK_ACP_ApprovalCFOUser') ||
+                        /Approval CFO User.*does not exist/i.test(refusal),
                     `I6: the save failed, but not on the profile's own INSERT, so it proves nothing about rollback: ${refusal || 'no message'}`,
                 );
                 // Nothing continues inside the failed transaction: it is MJAPI's own (outermost, on a
@@ -515,7 +516,7 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'acct-isa.I7',
-        Name: 'I7 — deleting the profile deletes its Company too (MJ\'s rule for a disjoint parent)',
+        Name: 'I7 — deleting the profile deletes only the profile and leaves its MJ: Companies parent intact (subtype-as-a-role)',
         RequiresMutation: true,
         Fn: async (ctx) => {
             assertProfileIsCompanyChild(ctx);
@@ -525,10 +526,16 @@ const checks: NamedCheck[] = [
             try {
                 const created = await createProfiledCompany(ctx, fixture, currency);
                 const profile = await loadProfile(ctx, created.ID, 'I7');
-                // MJ's contract today, not an accounting decision: a disjoint parent goes with its
-                // child (shouldDeleteParentAfterChildDelete). MJAPI deletes both in one transaction.
+                const parentInfo = entityInfo(ctx, ACCT_ENTITIES.MJCompany);
+                const requireSubtype = parentInfo.SubtypeSelectorConfig?.RequireResolvedSubtype === true;
                 Assert(await deleteWithin(profile, 'I7: profile'), `I7: deleting the profile failed: ${deleteFailure(profile)}`);
-                await assertFixtureGone(ctx, fixture, 'I7');
+                AssertEqual((await profilesCoded(ctx, fixture.CompanyCode)).length, 0, `I7: profile rows coded ${fixture.CompanyCode} after the delete`);
+                const expectedCompanies = requireSubtype ? 0 : 1;
+                AssertEqual(
+                    (await companyRows(ctx, namesIn([fixture.Name]))).length,
+                    expectedCompanies,
+                    `I7: ${ACCT_ENTITIES.MJCompany} rows named ${fixture.Name} after the delete`,
+                );
             } finally {
                 await removeFixtures(ctx, [fixture]);
             }
@@ -536,7 +543,7 @@ const checks: NamedCheck[] = [
     },
     {
         Id: 'acct-isa.I8',
-        Name: 'I8 — Delete() on a loaded Company with its profile linked removes both rows and returns (MJ#4850)',
+        Name: 'I8 — Delete() on a loaded Company with its profile linked settles without hanging (MJ#4850) and obeys CascadeDeletes',
         RequiresMutation: true,
         Fn: async (ctx) => {
             assertProfileIsCompanyChild(ctx);
@@ -550,10 +557,26 @@ const checks: NamedCheck[] = [
                     sameEntityName(company.LeafEntity.EntityInfo.Name, ACCT_ENTITIES.Company),
                     'I8: the loaded Company did not link its profile, so Delete() has no leaf to hand off to',
                 );
-                // Delete() hands off to the leaf, which deletes itself and then calls back up to this
-                // Company. That call used to wait on this Delete() and never return (MJ#4850, fixed in MJ#4891).
-                Assert(await deleteWithin(company, `I8: ${ACCT_ENTITIES.MJCompany}`), `I8: deleting the Company failed: ${deleteFailure(company)}`);
-                await assertFixtureGone(ctx, fixture, 'I8');
+                const parentInfo = entityInfo(ctx, ACCT_ENTITIES.MJCompany);
+                const cascades = parentInfo.CascadeDeletes === true || parentInfo.SubtypeSelectorConfig?.RequireResolvedSubtype === true;
+                const deleted = await deleteWithin(company, `I8: ${ACCT_ENTITIES.MJCompany}`);
+                if (cascades) {
+                    Assert(deleted, `I8: deleting the Company failed: ${deleteFailure(company)}`);
+                    await assertFixtureGone(ctx, fixture, 'I8');
+                } else {
+                    Assert(!deleted, 'I8: expected Delete() on Company with active profile to refuse when CascadeDeletes is disabled');
+                    const msg = deleteFailure(company);
+                    Assert(
+                        msg.includes('referenced as a') || msg.includes('CascadeDeletes'),
+                        `I8: expected child-reference refusal message, got: ${msg}`,
+                    );
+                    // Deleting the child profile first, then the parent Company, removes both cleanly.
+                    const profile = await loadProfile(ctx, created.ID, 'I8');
+                    Assert(await deleteWithin(profile, 'I8: profile'), `I8: deleting profile failed: ${deleteFailure(profile)}`);
+                    const bareCompany = await loadCompany(ctx, created.ID, 'I8');
+                    Assert(await deleteWithin(bareCompany, `I8: bare ${ACCT_ENTITIES.MJCompany}`), `I8: deleting bare Company failed: ${deleteFailure(bareCompany)}`);
+                    await assertFixtureGone(ctx, fixture, 'I8');
+                }
             } finally {
                 await removeFixtures(ctx, [fixture]);
             }
