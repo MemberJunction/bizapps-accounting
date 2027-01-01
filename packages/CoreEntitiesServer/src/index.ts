@@ -306,3 +306,23 @@ export {
   type RecordManualJournalEntryDecisionInput,
   type RecordManualJournalEntryDecisionOutput,
 } from './ManualJournalEntryOperations.js';
+
+// Unified Inbox notifications (Wave 4A): NotificationEngine delivery for Finance Exceptions
+// and ERP Sync / Batch Dispatch failures, plus ActionCompletedAt sync on clear.
+export {
+  ACCOUNTING_APPLICATION_ID,
+  ACCOUNTING_FINANCE_EXCEPTION_RAISED_TYPE,
+  ACCOUNTING_ERP_SYNC_DISPATCH_FAILED_TYPE,
+  SendAccountingNotifications,
+  ResolveFinanceExceptionReviewerUserIDs,
+  ResolveAccountingAdminUserIDs,
+  NotifyFinanceExceptionRaised,
+  StampAccountingActionNotificationsCompleted,
+  NotifyERPSyncFailed,
+  NotifyBatchDispatchFailed,
+  type AccountingNotificationPriority,
+  type ExtendedSendNotificationParams,
+  type AccountingNotificationPayload,
+  type FinanceExceptionRaisedNotificationInput,
+  type FailedBatchDispatchSummary,
+} from './AccountingNotifications.js';

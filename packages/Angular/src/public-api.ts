@@ -9,6 +9,12 @@
 // Import entity package to trigger @RegisterClass decorators for entity subclasses
 import '@mj-biz-apps/accounting-entities';
 
+// Register the framework-agnostic JE Batch approval detail plugin for TaskApprovalNotificationCard
+import {
+    JournalEntryBatchApprovalDetailPlugin,
+    LoadJournalEntryBatchApprovalDetailPlugin,
+} from '@mj-biz-apps/accounting-engine-base';
+
 // Import generated form components (triggers @RegisterClass for form components)
 import './lib/generated/generated-forms.module';
 
@@ -329,4 +335,8 @@ export function LoadBizAppsAccountingClient(): void {
     void RecentJournalEntryBatchesWidgetComponent;
     LoadFinanceExceptionsQueueWidget();
     void FinanceExceptionsQueueWidgetComponent;
+
+    // Unified Inbox TaskApprovalNotificationCard detail plugin for JE Batches
+    LoadJournalEntryBatchApprovalDetailPlugin();
+    void JournalEntryBatchApprovalDetailPlugin;
 }

@@ -31,6 +31,7 @@
     "@memberjunction/generic-database-provider": "6.3.0-edge.4",
     "@memberjunction/actions": "6.3.0-edge.4",
     "@memberjunction/integration-engine": "6.3.0-edge.4",
+    "@memberjunction/notifications": "6.3.0-edge.4",
     "@mj-biz-apps/tasks-core": "7.0.0",
     "@mj-biz-apps/tasks-entities": "7.0.0",
     "@mj-biz-apps/common-entities": "7.0.0"
@@ -47,6 +48,7 @@
     "@memberjunction/generic-database-provider": ">=6.3.0-edge.4 <6.4.0",
     "@memberjunction/actions": ">=6.3.0-edge.4 <6.4.0",
     "@memberjunction/integration-engine": ">=6.3.0-edge.4 <6.4.0",
+    "@memberjunction/notifications": ">=6.3.0-edge.4 <6.4.0",
     "@mj-biz-apps/tasks-core": ">=7.0.0 <8.0.0",
     "@mj-biz-apps/tasks-entities": ">=7.0.0 <8.0.0",
     "@mj-biz-apps/common-entities": ">=7.0.0 <8.0.0"

@@ -13,6 +13,7 @@
  * the rest: each outcome is reported on its own.
  */
 import { IMetadataProvider, IRunViewProvider, LogError, UserInfo } from '@memberjunction/core';
+import { NotifyBatchDispatchFailed } from './AccountingNotifications.js';
 import { sendJournalEntryBatch, JournalEntryBatchSendRefusedError, type JournalEntryBatchTargetSystem } from './JournalEntryBatchEngine.js';
 import { sqlGuidLiteral } from './SqlGuards.js';
 
@@ -45,6 +46,8 @@ interface ApprovedBatchRow {
   JournalEntryBatchNumber: string;
   CompanyID: string;
   Company: string | null;
+  BatchedByUserID?: string | null;
+  ApprovedByUserID?: string | null;
 }
 
 const TARGET_SYSTEMS: ReadonlyArray<JournalEntryBatchTargetSystem> = ['BusinessCentral', 'NetSuite', 'Other', 'QuickBooks', 'Sage', 'Xero'];
@@ -74,7 +77,7 @@ export async function readApprovedJournalEntryBatches(
     EntityName: BATCH_ENTITY,
     ExtraFilter: approvedBatchFilter(filter),
     OrderBy: 'ApprovedAt ASC',
-    Fields: ['ID', 'JournalEntryBatchNumber', 'CompanyID', 'Company'],
+    Fields: ['ID', 'JournalEntryBatchNumber', 'CompanyID', 'Company', 'BatchedByUserID', 'ApprovedByUserID'],
     ResultType: 'simple',
     BypassCache: true,
     IgnoreMaxRows: true,
@@ -117,8 +120,29 @@ export async function dispatchApprovedJournalEntryBatches(
 ): Promise<ApprovedBatchDispatchOutcome[]> {
   const batches = await readApprovedJournalEntryBatches(filter, contextUser, provider);
   const outcomes: ApprovedBatchDispatchOutcome[] = [];
+  const batchById = new Map(batches.map(b => [b.ID, b]));
   for (const batch of batches) {
     outcomes.push(await dispatchApprovedJournalEntryBatch(batch, contextUser, provider));
+  }
+  const problems = outcomes.filter(o => o.needsAttention);
+  if (problems.length > 0) {
+    await NotifyBatchDispatchFailed(
+      problems.map(o => {
+        const row = batchById.get(o.batchId);
+        return {
+          batchId: o.batchId,
+          batchNumber: o.batchNumber,
+          companyId: o.companyId,
+          company: o.company,
+          status: o.status,
+          error: o.error,
+          batchedByUserId: row?.BatchedByUserID ?? null,
+          approvedByUserId: row?.ApprovedByUserID ?? null,
+        };
+      }),
+      contextUser,
+      provider,
+    );
   }
   return outcomes;
 }
