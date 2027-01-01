@@ -441,20 +441,33 @@ jobs:
           BEGIN
             FOR rec IN
               SELECT * FROM (VALUES
-                ('MJ_BizApps_Common: Activity Links',  'Entity',                  'Entity',                    'nvarchar',         510,  0, 0),
-                ('MJ_BizApps_Common: Activity Types',  'RootParentID',            'Root Parent ID',            'uniqueidentifier',  16,  0, 0),
-                ('MJ_BizApps_Common: Activity Types',  'ParentIDChildCount',      'Parent ID Child Count',     'int',                4, 10, 0),
-                ('MJ_BizApps_Common: Activity Types',  'ParentIDDepth',           'Parent ID Depth',           'int',                4, 10, 0),
-                ('MJ_BizApps_Common: Activity Types',  'ParentIDIsLeaf',          'Parent ID Is Leaf',         'bit',                1,  1, 0),
-                ('MJ_BizApps_Common: Activity Types',  'ParentIDPath',            'Parent ID Path',            'nvarchar',        4000,  0, 0),
-                ('MJ_BizApps_Common: Organizations',   'ParentIDChildCount',      'Parent ID Child Count',     'int',                4, 10, 0),
-                ('MJ_BizApps_Common: Organizations',   'ParentIDDepth',           'Parent ID Depth',           'int',                4, 10, 0),
-                ('MJ_BizApps_Common: Organizations',   'ParentIDIsLeaf',          'Parent ID Is Leaf',         'bit',                1,  1, 0),
-                ('MJ_BizApps_Common: Organizations',   'ParentIDPath',            'Parent ID Path',            'nvarchar',        4000,  0, 0),
-                ('MJ_BizApps_Common: Organizations',   'PrimaryAddressLatitude',  'Primary Address Latitude',  'decimal',            5,  9, 6),
-                ('MJ_BizApps_Common: Organizations',   'PrimaryAddressLongitude', 'Primary Address Longitude', 'decimal',            5,  9, 6),
-                ('MJ_BizApps_Common: Relationships',   'JobFunction',             'Job Function',              'nvarchar',         200,  0, 0),
-                ('MJ_BizApps_Common: Relationships',   'SeniorityLevel',          'Seniority Level',           'nvarchar',         200,  0, 0)
+                ('MJ_BizApps_Common: Activities',               'ActivitySyncConnection',  'Activity Sync Connection',  'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activities',               'ActivityType',            'Activity Type',             'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activities',               '__mj_Latitude',           'Latitude',                  'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: Activities',               '__mj_Longitude',          'Longitude',                 'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: Activity Files',           'File',                    'File',                      'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activity Links',           'Entity',                  'Entity',                    'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activity Sync Connections','OwnerUser',               'Owner User',                'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activity Sync Rules',      'ActivitySyncConnection',  'Activity Sync Connection',  'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activity Sync Run Details','ActivitySyncExclusion',   'Activity Sync Exclusion',   'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activity Types',           'Parent',                  'Parent',                    'nvarchar',         510,  0, 0),
+                ('MJ_BizApps_Common: Activity Types',           'RootParentID',            'Root Parent ID',            'uniqueidentifier',  16,  0, 0),
+                ('MJ_BizApps_Common: Activity Types',           'ParentIDChildCount',      'Parent ID Child Count',     'int',                4, 10, 0),
+                ('MJ_BizApps_Common: Activity Types',           'ParentIDDepth',           'Parent ID Depth',           'int',                4, 10, 0),
+                ('MJ_BizApps_Common: Activity Types',           'ParentIDIsLeaf',          'Parent ID Is Leaf',         'bit',                1,  1, 0),
+                ('MJ_BizApps_Common: Activity Types',           'ParentIDPath',            'Parent ID Path',            'nvarchar',        4000,  0, 0),
+                ('MJ_BizApps_Common: Organizations',            'ParentIDChildCount',      'Parent ID Child Count',     'int',                4, 10, 0),
+                ('MJ_BizApps_Common: Organizations',            'ParentIDDepth',           'Parent ID Depth',           'int',                4, 10, 0),
+                ('MJ_BizApps_Common: Organizations',            'ParentIDIsLeaf',          'Parent ID Is Leaf',         'bit',                1,  1, 0),
+                ('MJ_BizApps_Common: Organizations',            'ParentIDPath',            'Parent ID Path',            'nvarchar',        4000,  0, 0),
+                ('MJ_BizApps_Common: Organizations',            'PrimaryAddressLatitude',  'Primary Address Latitude',  'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: Organizations',            'PrimaryAddressLongitude', 'Primary Address Longitude', 'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: Organizations',            '__mj_Latitude',           'Latitude',                  'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: Organizations',            '__mj_Longitude',          'Longitude',                 'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: People',                   '__mj_Latitude',           'Latitude',                  'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: People',                   '__mj_Longitude',          'Longitude',                 'decimal',            5,  9, 6),
+                ('MJ_BizApps_Common: Relationships',            'JobFunction',             'Job Function',              'nvarchar',         200,  0, 0),
+                ('MJ_BizApps_Common: Relationships',            'SeniorityLevel',          'Seniority Level',           'nvarchar',         200,  0, 0)
               ) AS t(entity_name, name, display_name, ftype, flen, fprec, fscale)
             LOOP
               SELECT "ID" INTO v_entity_id FROM "__mj"."Entity" WHERE "Name" = rec.entity_name;
